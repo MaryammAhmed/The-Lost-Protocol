@@ -1,29 +1,60 @@
+/*
+ * Module: Daily Lifeline Energy Reserve
+ * Sets daily attempt capacity by learning path (7, 5, 4, or 3), decrements
+ * energy through Supabase RPCs during boss losses, displays UTC reset
+ * timers, and falls back to per learner local storage when offline.
+ */
+
 (function () {
   'use strict';
   var A = function () { return window.TLP_AUTH; };
 
 
+  /* 
+ DAILY CAPACITY TABLE
+ The lifeline is a small "energy reserve" that limits how many missions a
+ learner can fail in a day. Younger / shorter paths get more retries so a
+ single mistake never blocks progress, while the longer adult path stays
+ tighter. `capFor` falls back to 4 for unknown paths (e.g. brand new ones).
+ */
   var CAP = { g16: 7, g710: 5, g1112: 4, adult: 3 };
+  // Returns the maximum daily lifeline capacity for a given learning path.
   function capFor(path) { return CAP[path] || 4; }
+  // UTC calendar date as YYYY/MM/DD. The lifeline resets on UTC midnight (not
+  // local midnight) so every device sees the same reset moment and cloud and
+  // local state agree on which "day" a drain belongs to.
   function today() {
     var d = new Date();
     return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
   }
+  // Milliseconds remaining until the next UTC midnight, i.e. the next automatic
+  // refill. Using Date.UTC with day + 1 makes this correct across month and
+  // year boundaries without any special cases.
   function msToMidnight() {
     var d = new Date();
     return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1) - d.getTime();
   }
+  // Formats a duration in ms as "45m" or "2h 5m" for the refill countdown.
+  // Minutes are rounded up so the timer never shows a stale 0m while time is
+  // still left, and hours drop the minutes part when it is zero.
   function fmtDur(ms) {
     var h = Math.floor(ms / 3600000), m = Math.ceil((ms % 3600000) / 60000);
     if (h <= 0) return m + 'm';
     return h + 'h ' + (m ? m + 'm' : '');
   }
 
+  /*  Module state */
+  // state is the single source of truth once loaded; learnerId caches the cloud
+  // id; widgets lists mounted lifeline elements so a single drain can repaint
+  // all of them; mutationVersion is bumped on every local change so a slow
+  // cloud response from an older request can be ignored (last write wins).
   var state = null;
   var learnerId = null;
   var widgets = [];
   var mutationVersion = 0;
 
+  // Reads the learner's chosen path. The lifeline capacity depends on it, and
+  // g710 is the safe default used by the rest of the game.
   function path() {
     try { return localStorage.getItem('tlp-path') || 'g710'; } catch (e) { return 'g710'; }
   }
@@ -43,6 +74,9 @@
     return learnerId;
   }
 
+  // Local mirror of the lifeline. A stored record from a previous day is reset
+  // to a full reserve; if the learner changed path (and therefore the cap) the
+  // remaining count is clamped down so it can never exceed the new maximum.
   function localLoad() {
     try {
       var raw = JSON.parse(localStorage.getItem('tlp-lifeline') || 'null');
@@ -78,6 +112,7 @@
     return true;
   }
 
+  // Loads state from localStorage and merges any synced cloud data.
   function load() {
     if (state) return state;
     state = localLoad();
@@ -97,6 +132,7 @@
   }
 
 
+  // Consumes one lifeline segment via Supabase RPC or local fallback.
   function drain(why) {
     var s = load();
     mutationVersion++;
@@ -115,6 +151,7 @@
   }
 
 
+  // Fetches the latest conversations, invites, and block list from Supabase.
   function refresh() {
     var s = load();
     mutationVersion++;
@@ -135,6 +172,7 @@
 
 
   function cellCls(i, s) { return i < s.left ? 'on' : (i === s.left - 1 ? 'edge' : ''); }
+  // Renders the lifeline energy bar and guardian watch status.
   function renderWidget(el) {
     var s = load();
     var cells = '';
@@ -173,6 +211,7 @@
   }
 
 
+  // Render the equipped avatar SVG into a specified DOM container.
   function mount(el) {
     if (!el) return null;
     el.classList.add('lifeline');
@@ -200,6 +239,7 @@
     });
   }
 
+  // Expose the module public API on window.
   window.TLP_LIFE = {
     mount: mount,
     state: state_,

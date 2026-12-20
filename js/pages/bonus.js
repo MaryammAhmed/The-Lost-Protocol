@@ -1,5 +1,13 @@
+/*
+ * Module: Bonus Workshops and Mastery Missions
+ * Unlocks after the main campaign guardians are cleared, runs interactive
+ * logic gate and sorting or searching workshops with four hint tiers, and
+ * provides four optional Mastery chapters for advanced practice.
+ */
+
 const $ = (s, r) => (r || document).querySelector(s);
 const A = () => window.TLP_AUTH;
+// Escape HTML special characters before inserting dynamic text into markup.
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 
@@ -14,11 +22,14 @@ const uniq = (n, lo, hi) => { const s = new Set(); while (s.size < n) s.add(lo +
 
 let learnerId = 'local', prog = { done: {}, ach: [] };
 const pkey = () => 'tlp-bonus-' + learnerId;
+// Handle load local logic.
 function loadLocal() { try { const p = JSON.parse(localStorage.getItem(pkey()) || 'null'); if (p && p.done) prog = p; } catch (e) {} }
+// Handle save prog logic.
 async function saveProg() {
   try { localStorage.setItem(pkey(), JSON.stringify(prog)); } catch (e) {}
   try { if (A().isCloudConfigured() && learnerId !== 'local' && learnerId !== 'admin-preview') await A().supabase.from('bonus_progress').upsert({ learner_id: learnerId, data: prog }); } catch (e) {}
 }
+// Handle load cloud logic.
 async function loadCloud() {
   try { if (!A().isCloudConfigured() || learnerId === 'local' || learnerId === 'admin-preview') return; const { data } = await A().supabase.from('bonus_progress').select('data').eq('learner_id', learnerId).maybeSingle();
     if (data && data.data) { prog.ach = [...new Set([...(prog.ach || []), ...(data.data.ach || [])])]; prog.done = Object.assign({}, data.data.done, prog.done); } } catch (e) {}
@@ -31,8 +42,10 @@ let actx = null;
 
 
 
+// Handle tone logic.
 function tone(f, t, d, type) { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const o = actx.createOscillator(), g = actx.createGain(); o.type = type || 'sine'; o.frequency.value = f; g.gain.setValueAtTime(.0001, actx.currentTime + t); g.gain.exponentialRampToValueAtTime(.18, actx.currentTime + t + .02); g.gain.exponentialRampToValueAtTime(.0001, actx.currentTime + t + d); o.connect(g); g.connect(actx.destination); o.start(actx.currentTime + t); o.stop(actx.currentTime + t + d + .05); } catch (e) {} }
 const SONGS = [[523, 659, 784], [440, 554, 659, 880], [392, 523, 659], [349, 440, 523, 698], [587, 740, 880], [330, 415, 494, 659]];
+// Handle play song logic.
 function playSong(i) { (SONGS[i % SONGS.length]).forEach((f, k) => tone(f, k * .13, .3, i % 2 ? 'triangle' : 'square')); }
 const GATE_SHAPES = {
   AND: '<path d="M6 6H26A18 18 0 0 1 26 42H6Z"/>', OR: '<path d="M6 6Q26 6 46 24Q26 42 6 42Q18 24 6 6Z"/>', NOT: '<path d="M6 6L40 24L6 42Z"/><circle cx="46" cy="24" r="4"/>',
@@ -50,7 +63,9 @@ const ALG_ICONS = {
 };
 const ACHS = [];
 const PUZ_SHAPE = ['NOT', 'AND', 'NOT', 'OR', 'XOR', 'NAND', 'NOR', 'XNOR', 'AND', 'XNOR', 'AND', 'XOR', 'OR', 'XNOR', 'XNOR', 'AND'];
+// Handle ach svg logic.
 function achSvg(a) { return a.svg; }
+// Handle unlock logic.
 function unlock(id) {
   if (prog.ach.includes(id)) return; prog.ach.push(id);
   const a = ACHS.find((x) => x.id === id); if (!a) return; saveProg();
@@ -92,12 +107,14 @@ let comps = [], wires = [], pend = null, selC = null, selW = null, nid = 1, pidx
 
 
 let gateSaveT = null;
+// Handle save gate logic.
 function saveGate() {
   clearTimeout(gateSaveT);
   gateSaveT = setTimeout(() => {
     try { sessionStorage.setItem('tlp-bonus-gate', JSON.stringify({ p: pidx, n: nid, c: comps, w: wires })); } catch (e) {}
   }, 250);
 }
+// Handle restore gate logic.
 function restoreGate() {
   try {
     const s = JSON.parse(sessionStorage.getItem('tlp-bonus-gate') || 'null');
@@ -115,8 +132,11 @@ const PORT_Y = (t, k) => NIN(t) === 1 ? 24 : (k === 0 ? 14 : 34);
 
 
 
+// Handle add comp logic.
 function addComp(t, x, y) { const c = { id: nid++, t, x: x == null ? 150 + rnd(200) : x, y: y == null ? 40 + rnd(260) : y, v: 0 }; comps.push(c); drawCircuit(); return c; }
+// Handle inputs of logic.
 function inputsOf(c) { const arr = []; for (let k = 0; k < NIN(c.t); k++) { const w = wires.find((w) => w.to === c.id && w.port === k); arr.push(w ? w.from : null); } return arr; }
+// Handle eval circuit logic.
 function evalCircuit(sw) {
   const vals = {}, busy = {}; let cyc = false;
   const val = (id) => { if (id == null) return 0; if (id in vals) return vals[id]; if (busy[id]) { cyc = true; return 0; } busy[id] = 1; const c = comps.find((x) => x.id === id); let v = 0;
@@ -124,7 +144,9 @@ function evalCircuit(sw) {
     busy[id] = 0; vals[id] = v; return v; };
   comps.forEach((c) => val(c.id)); return { vals, cyc };
 }
+// Handle cur switch state logic.
 function curSwitchState() { const s = {}; comps.filter((c) => c.t === 'SW').forEach((c) => s[c.id] = c.v); return s; }
+// Handle draw circuit logic.
 function drawCircuit() {
   const svg = $('#cv'); if (!svg) return; const ev = evalCircuit(curSwitchState());
   let h = '';
@@ -145,11 +167,13 @@ function drawCircuit() {
   saveGate();
 }
 const swName = (c) => 'ABCDEFGH'[comps.filter((x) => x.t === 'SW').findIndex((x) => x.id === c.id)] || '?';
+// Handle table for logic.
 function tableFor() {
   const sws = comps.filter((c) => c.t === 'SW'), lamps = comps.filter((c) => c.t === 'LAMP'); if (!sws.length || sws.length > 4 || lamps.length !== 1) return null;
   const rows = []; for (let m = 0; m < (1 << sws.length); m++) { const s = {}; sws.forEach((c, i) => s[c.id] = (m >> (sws.length - 1 - i)) & 1); const ev = evalCircuit(s); rows.push({ ins: sws.map((c) => s[c.id]), out: ev.vals[lamps[0].id] }); }
   return rows;
 }
+// Handle render truth logic.
 function renderTruth() {
   const el = $('#truth'); if (!el) return; const p = PUZZLES[pidx], rows = tableFor();
   if (!rows) { el.innerHTML = '<p class="mm">The truth table appears when the circuit has 1 to 4 switches and exactly one bulb.</p>'; return; }
@@ -162,6 +186,7 @@ function renderTruth() {
 
 
 
+// Handle check puzzle logic.
 function checkPuzzle() {
   const p = PUZZLES[pidx], rows = tableFor(), fb = $('#gfb'), sws = comps.filter((c) => c.t === 'SW').length, gates = comps.filter((c) => !['SW', 'LAMP'].includes(c.t)).length;
   const say = (m, ok) => { fb.textContent = m; fb.className = 'fb ' + (ok ? 'good' : 'bad'); if (ok) { tone(660, 0, .1); tone(880, .12, .18); } else { buzz(); tone(150, 0, .14, 'square'); } };
@@ -174,13 +199,16 @@ function checkPuzzle() {
   $('#gnext').hidden = pidx >= PUZZLES.length - 1;
 }
 
+// Handle buzz logic.
 function buzz(){const cv=$('#cv');if(!cv)return;cv.classList.remove('shake');void cv.getBoundingClientRect();cv.classList.add('shake');setTimeout(()=>cv.classList.remove('shake'),500)}
+// Handle load puzzle logic.
 function loadPuzzle(i) {
   pidx = Math.max(0, Math.min(PUZZLES.length - 1, i)); hintLv = 0; comps = []; wires = []; nid = 1; pend = null; selC = null; selW = null; const p = PUZZLES[pidx];
   for (let k = 0; k < p.n; k++) addComp('SW', 40, 40 + k * 82); addComp('LAMP', 640, 150);
   $('#pTitle').textContent = 'Puzzle ' + (pidx + 1) + ' of ' + PUZZLES.length + ': ' + p.t; $('#pGoal').textContent = p.goal; $('#pHow').textContent = p.how; $('#ghint').textContent = ''; $('#gfb').textContent = ''; $('#gnext').hidden = true;
   $('#gprev').disabled = pidx === 0; drawCircuit();
 }
+// Handle build gate logic.
 function buildGate() {
   const el = $('#pGate'); if (el.dataset.b) return; el.dataset.b = 1;
   el.innerHTML = '<div class="bp"><h2>Gate Explorer</h2><p>A logic gate takes one or two signals, each either ON (1) or OFF (0), and produces one new signal. Computers are built from billions of them. Flip the inputs below and watch each gate respond.</p><div class="gg" id="gex"></div></div>' +
@@ -234,6 +262,7 @@ let curAlg = 0, curTier = 'n', st = null, watch = null, wTimer = null, hintN = 0
 const labelBox = (v, i, cls, idx) => '<button type="button" class="bx ' + (cls || '') + '" data-i="' + i + '" aria-label="Position ' + (i + 1) + (cls && cls.includes('hid') ? ', hidden' : ', value ' + v) + '">' + v + '<small>' + (i + 1) + '</small></button>';
 
 
+// Handle gen steps logic.
 function genSteps(id, arr, target) {
   const S = []; const a = arr.slice(); const snap = (o) => S.push(Object.assign({ arr: a.slice(), hl: [], range: null, sorted: 0, found: -1, note: '' }, o));
   if (id === 'linear') { for (let i = 0; i < a.length; i++) { if (a[i] === target) { snap({ hl: [i], found: i, note: 'Position ' + (i + 1) + ' holds ' + a[i] + ', which is the target. Found it after ' + (i + 1) + ' check' + (i ? 's' : '') + '.' }); return S; } snap({ hl: [i], note: 'Check position ' + (i + 1) + ': ' + a[i] + ' is not ' + target + ', so move on.' }); } snap({ note: 'The end of the list was reached: the target is not in it.' }); }
@@ -244,17 +273,22 @@ function genSteps(id, arr, target) {
   if (id === 'insertion') { const n = a.length; for (let i = 1; i < n; i++) { const key = a[i]; let j = i - 1; snap({ hl: [i], sorted: i, note: 'Take ' + key + ' and insert it into the sorted group on the left.' }); while (j >= 0 && a[j] > key) { a[j + 1] = a[j]; snap({ hl: [j], sorted: i, note: a[j + 1] + ' is bigger than ' + key + ', so shift it one place right.' }); j--; } a[j + 1] = key; snap({ hl: [j + 1], sorted: i + 1, note: key + ' goes into position ' + (j + 2) + '.' }); } snap({ sorted: n, note: 'Sorted.' }); }
   return S;
 }
+// Handle render watch logic.
 function renderWatch() {
   const w = watch, s = w.steps[w.i], el = $('#wArr');
   el.innerHTML = s.arr.map((v, i) => labelBox(v, i, (s.hl.includes(i) ? 'hl ' : '') + (s.found === i ? 'fnd ' : '') + (i < s.sorted && ALGS[curAlg].sorted === null ? 'srt ' : '') + (s.range && (i < s.range[0] || i > s.range[1]) ? 'dim ' : ''))).join('');
   $('#wNote').textContent = 'Step ' + (w.i + 1) + ' of ' + w.steps.length + '. ' + s.note;
   $('#wBack').disabled = w.i === 0; $('#wFwd').disabled = w.i >= w.steps.length - 1;
 }
+// Handle new watch logic.
 function newWatch() { const A0 = ALGS[curAlg]; let arr = A0.sorted === false ? shuffle(uniq(7, 10, 60)) : A0.sorted ? uniq(10, 5, 90).sort((x, y) => x - y) : shuffle(uniq(6, 10, 60)); const target = A0.sorted === null ? null : arr[rnd(arr.length)]; watch = { arr, target, steps: genSteps(A0.id, arr, target), i: 0 }; clearInterval(wTimer); $('#wGoal').textContent = A0.sorted === null ? 'Watch the list get sorted.' : 'Looking for the value ' + target + '.'; $('#wPlay').textContent = 'Play'; renderWatch(); }
+// Handle step watch logic.
 function stepWatch(d) { watch.i = Math.max(0, Math.min(watch.steps.length - 1, watch.i + d)); renderWatch(); }
+// Handle toggle play logic.
 function togglePlay() { if (wTimer) { clearInterval(wTimer); wTimer = null; $('#wPlay').textContent = 'Play'; return; } if (watch.i >= watch.steps.length - 1) watch.i = 0; $('#wPlay').textContent = 'Pause'; wTimer = setInterval(() => { if (watch.i >= watch.steps.length - 1) { clearInterval(wTimer); wTimer = null; $('#wPlay').textContent = 'Play'; return; } stepWatch(1); }, +$('#wSpeed').value); }
 
 
+// Handle new try logic.
 function newTry(tier) {
   const A0 = ALGS[curAlg], id = A0.id; curTier = tier || 'n'; const ch = curTier === 'c'; hintN = 0; $('#tHint').textContent = '';
   let arr; if (A0.sorted === false) arr = shuffle(uniq(ch ? 12 : curTier === 's' ? 6 : 8, 10, 99)); else if (A0.sorted) arr = uniq(id === 'binary' ? (curTier === 's' ? 7 : curTier === 'n' ? 9 : 13) : (ch ? 15 : (id === 'jump' ? (curTier === 's' ? 9 : 12) : (curTier === 's' ? 8 : 11))), 5, 99).sort((a, b) => a - b); else arr = shuffle(uniq(ch ? 7 : curTier === 's' ? 5 : 6, 10, 60));
@@ -268,8 +302,11 @@ function newTry(tier) {
   if (id === 'insertion') { st.k = 1; }
   drawTry();
 }
+// Handle fbk logic.
 function fbk(m, good) { const f = $('#tFb'); f.textContent = m; f.className = 'fb ' + (good ? 'good' : 'bad'); }
+// Handle goal text logic.
 function goalText() { const s = st; if (s.mode === 'freeSearch') return 'Challenge: find ' + s.target + ' using the fewest checks. The list is sorted, so you may use any method you like: click an item to reveal it.'; if (s.mode === 'freeSort') return 'Challenge: sort the list from smallest to largest. Click two items to swap them. Any method that ends sorted is correct; try to use few swaps.'; if (s.target != null) return 'Find the value ' + s.target + '. Reveal items by clicking them, the way ' + ALGS[curAlg].name + ' would.'; return { bubble: 'Sort from smallest to largest. The highlighted pair is being compared: choose Swap or Keep.', selection: 'Sort from smallest to largest. In each round click the smallest value among the items that are not yet sorted.', insertion: 'Sort from smallest to largest. The highlighted item is your card in hand: click the gap where it belongs among the sorted items on its left.' }[s.id]; }
+// Handle draw try logic.
 function drawTry() {
   const s = st, el = $('#tArr'), id = s.id; $('#tGoal').textContent = goalText(); let h = '';
   const search = s.target != null;
@@ -284,6 +321,7 @@ function drawTry() {
   if (id === 'bubble' && !s.ch && !s.done) ctl.innerHTML = '<button class="bb pri" data-bb="swap" type="button">Swap</button><button class="bb" data-bb="keep" type="button">Keep</button>';
   $('#tStat').textContent = search ? 'Checks so far: ' + s.checks + (id === 'binary' && !s.ch && !s.done && s.phase === 'pick' ? ' · Middle is position ' + (((s.lo + s.hi) >> 1) + 1) : '') : (s.swaps ? 'Swaps so far: ' + s.swaps : '');
 }
+// Handle finish try logic.
 function finishTry() {
   const s = st, A0 = ALGS[curAlg]; s.done = true; drawTry();
   let cmp = ''; const n = s.arr.length;
@@ -294,6 +332,7 @@ function finishTry() {
   if (s.tier === 'c') { prog.done['alg-ch-' + A0.id] = 1; } else { prog.done['alg-' + A0.id] = 1; unlock('alg-' + A0.id); }
   saveProg(); renderProg(); if (ALGS.every((a) => prog.done['alg-' + a.id]) && PUZZLES.every((_, i) => prog.done['gate' + i])) unlock('master');
 }
+// Handle on try click logic.
 function onTryClick(e) {
   const s = st; if (!s || s.done) return; const A0 = ALGS[curAlg], id = s.id;
   const dirB = e.target.closest('[data-dir]'), bb = e.target.closest('[data-bb]'), gap = e.target.closest('.gap'), box = e.target.closest('.bx');
@@ -327,7 +366,9 @@ const QUIZ = [
   { q: 'You guess a number from 1 to 100 and are told "higher" or "lower" after every guess.', a: 'binary', why: 'Each answer removes half the remaining numbers, which is binary search in disguise.' }
 ];
 let quizRun = null;
+// Handle start quiz logic.
 function startQuiz() { quizRun = { list: shuffle(QUIZ).slice(0, 5), i: 0, score: 0, answered: false, pick: null }; drawQuiz(); }
+// Handle draw quiz logic.
 function drawQuiz() {
   const q = quizRun, box = $('#quizBox'); if (!q || !box) return;
   if (q.i >= q.list.length) {
@@ -343,6 +384,7 @@ function drawQuiz() {
     $('#qNext').onclick = () => { q.i++; q.answered = false; q.pick = null; drawQuiz(); };
   } else box.querySelectorAll('.qopts button').forEach((b) => b.onclick = () => { q.pick = b.dataset.q; q.answered = true; if (q.pick === it.a) { q.score++; tone(660, 0, .1); tone(880, .12, .18); } else tone(150, 0, .14, 'square'); drawQuiz(); });
 }
+// Handle build alg logic.
 function buildAlg() {
   const el = $('#pAlg'); if (el.dataset.b) return; el.dataset.b = 1;
   el.innerHTML = '<div class="bp"><div class="nt" id="algNav" role="tablist" aria-label="Algorithms"></div><div id="algInfo"></div></div>' +
@@ -359,6 +401,7 @@ function buildAlg() {
   $('#pAlg').addEventListener('click', (e) => { if (e.target.closest('#tArr,#tCtl')) onTryClick(e); });
   loadAlg(); startQuiz();
 }
+// Handle load alg logic.
 function loadAlg() {
   const A0 = ALGS[curAlg]; clearInterval(wTimer); wTimer = null;
   $('#algInfo').innerHTML = '<h2>' + A0.name + '</h2><p><b>A real-world problem:</b> ' + esc(A0.real) + '</p><p><b>How it works:</b> ' + esc(A0.how) + '</p><p><b>When it is useful:</b> ' + esc(A0.when) + '</p><p><b>Its limitation:</b> ' + esc(A0.limit) + '</p>';
@@ -366,6 +409,7 @@ function loadAlg() {
 }
 
 
+// Handle build ach list logic.
 function buildAchList() {
   PUZZLES.forEach((p, i) => ACHS.push({ id: 'gate' + i, n: i, t: p.t, d: 'Solved logic gate puzzle ' + (i + 1) + '.', svg: '<svg viewBox="0 0 56 48">' + GATE_SHAPES[PUZ_SHAPE[i]] + '</svg>' }));
   ALGS.forEach((a, i) => ACHS.push({ id: 'alg-' + a.id, n: 10 + i, t: a.name + ' Expert', d: 'Completed the ' + a.name + ' activity.', svg: ALG_ICONS[a.id] }));
@@ -374,6 +418,7 @@ function buildAchList() {
 }
 
 
+// Handle render prog logic.
 function renderProg() {
   const el = $('#bprog'); if (!el) return;
   const gates = PUZZLES.filter((_, i) => prog.done['gate' + i]).length;
@@ -386,6 +431,7 @@ function renderProg() {
     '<div class="bseg"><b>Algorithm runs</b><span>' + algs + ' <small>/ ' + ALGS.length + ' · ' + chal + ' on challenge</small></span>' + bar(algs, ALGS.length) + '</div>' +
     '<div class="bseg"><b>Achievements</b><span>' + ach + ' <small>/ ' + ACHS.length + '</small></span>' + bar(ach, ACHS.length) + '</div>';
 }
+// Handle render ach logic.
 function renderAch() {
   const el = $('#pAch'); if (!el) return;
   el.innerHTML = '<div class="bp"><h2>Your achievements</h2><p class="mm">These are shown only here. They are separate from your score and do not affect any leaderboard, ranking.</p>' + ACHS.map((a) => '<div class="ach ' + (prog.ach.includes(a.id) ? '' : 'lk') + '">' + a.svg + '<br><b>' + esc(prog.ach.includes(a.id) ? a.t : 'Locked') + '</b><br><span class="mm">' + esc(a.d) + '</span></div>').join('') + '</div>';
@@ -402,6 +448,7 @@ const MASTERY = [
   { c: 28, t: 'Optimising', d: 'Do the same job with fewer blocks.' },
   { c: 29, t: 'The Origin', d: 'The first bug. Use everything you have learned.', boss: 1 }
 ];
+// Handle build mas logic.
 function buildMas() {
   const el = $('#pMas'); if (!el) return;
   el.innerHTML = '<div class="bp"><h2>Mastery missions</h2><p class="mm">Four extra chapters and one final guardian. They open with this page, after the five story sections. Stars and points count in the game like any mission, but none of this is needed to finish the story.</p><div class="mas">' +
@@ -410,6 +457,7 @@ function buildMas() {
 }
 
 
+// Handle is unlocked logic.
 async function isUnlocked(l, u) {
   if (u && u.isAdmin) return true;
   if (l && (l.completed_diffs || []).length) return true;
@@ -419,6 +467,7 @@ async function isUnlocked(l, u) {
     const need = TLP.BOSS_CH.filter((c) => !hid.includes(c) && c !== 29);
     return recs.some((r) => need.every((c) => Number((r.prog || {})[c + '-0']) >= 1)); } catch (e) { return false; }
 }
+// Handle tab logic.
 function tab(n) {
   ['Gate', 'Alg', 'Mas', 'Ach'].forEach((k) => { $('#t' + k).setAttribute('aria-selected', k === n); $('#p' + k).hidden = k !== n; });
   try { localStorage.setItem('tlp-bonus-tab', n); } catch (e) {}

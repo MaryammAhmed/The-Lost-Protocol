@@ -100,6 +100,30 @@ html[data-theme="light"] .edu {
   margin-top: 4px;
 }
 
+.chat-access-box {
+  margin: 16px 0;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--a) 30%, var(--hair));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--a) 7%, var(--card));
+}
+
+.chat-access-box b {
+  color: var(--a);
+  font-size: 14px;
+}
+
+.chat-access-box p {
+  margin: 8px 0 0;
+  color: var(--mut);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.chat-access-box .meta {
+  font-size: 11px;
+}
+
 
 .planding {
   display: grid;

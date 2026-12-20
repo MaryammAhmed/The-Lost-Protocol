@@ -15,7 +15,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,800;1,9..144,500;1,9..144,800&family=DM+Sans:wght@400;500;700&family=Caveat:wght@600&display=swap" rel="stylesheet">
 <script src="js/theme.js?v=15"></script>
 <link rel="stylesheet" href="css/style.css?v=34">
-<link rel="stylesheet" href="css/pages/friends.css?v=18">
+<link rel="stylesheet" href="css/pages/friends.css?v=19">
+<link rel="stylesheet" href="css/pages/chat.css?v=2">
 <link rel="stylesheet" href="css/premium.css?v=12">
 </head>
 <body data-music="home" data-activity="Browsing friends">
@@ -39,12 +40,22 @@
       <h1>Friends</h1>
       <p class="lead">Send a request, share progress and see when your friends are online.</p>
     </div>
-    <button class="fr-notif-btn" id="notifBtn" type="button" aria-expanded="false" aria-controls="notificationPanel">
-      <span aria-hidden="true">✦</span><span>Notifications</span><b id="notifCount" hidden>0</b>
-    </button>
+    <div class="fr-hero-actions">
+      <button class="fr-notif-btn" id="messagesBtn" type="button" aria-haspopup="dialog" aria-controls="chatShell" hidden>
+        <span aria-hidden="true">✦</span><span>Messages</span><b id="chatCount" hidden>0</b>
+      </button>
+      <button class="fr-notif-btn" id="notifBtn" type="button" aria-expanded="false" aria-controls="notificationPanel" disabled>
+        <span aria-hidden="true">✦</span><span>Notifications</span><b id="notifCount" hidden>0</b>
+      </button>
+    </div>
   </div>
   <div id="gate" class="pn" hidden></div>
   <div id="friendBanner" class="fr-banner" role="status" aria-live="polite" hidden></div>
+
+  <section class="pn fr-notifications" id="notificationPanel" role="region" aria-labelledby="notifTitle" hidden>
+    <div class="frhead"><h2 id="notifTitle" tabindex="-1">Notifications</h2><button class="btn ghost sm" id="markRead" type="button">Mark all read</button></div>
+    <div id="notificationList" class="fr-notification-list"></div>
+  </section>
 
   <div id="app" hidden>
     <div class="pn self">
@@ -78,16 +89,11 @@
       </section>
     </div>
 
-    <section class="pn fr-notifications" id="notificationPanel" role="region" aria-labelledby="notifTitle" hidden>
-      <div class="frhead"><h2 id="notifTitle" tabindex="-1">Notifications</h2><button class="btn ghost sm" id="markRead" type="button">Mark all read</button></div>
-      <div id="notificationList" class="fr-notification-list"></div>
-    </section>
-
     <section class="pn" aria-labelledby="friendsTitle">
       <div class="frhead"><h2 id="friendsTitle" tabindex="-1">Your friends</h2><span class="m" id="frCount"></span></div>
       <div id="frBoard" class="frboard" hidden></div>
       <div id="frList" class="frgrid"><p class="m frempty">No friends yet. Add a Player ID above.</p></div>
-      <div class="fr-safety" role="note"><b>Safety first</b><p>Blocking hides a player on this device only. Report opens a private feedback message for the site owner. Never share your password or personal details in a report.</p></div>
+      <div class="fr-safety" role="note"><b>Safety first</b><p>Blocking a friend here hides them on this device. Inside Messages, chat blocks sync across devices and remove shared chats and groups. Report opens a private message for the site owner. Never share your password or personal details.</p></div>
       <details id="blockedPanel" class="fr-blocked" hidden><summary>Blocked on this device <span id="blockedCount">0</span></summary><p class="m">This list stays in this browser. Unblocking does not add the player back as a friend.</p><div id="blockedList"></div></details>
     </section>
 
@@ -106,18 +112,84 @@
 </div>
 </main>
 
+<div class="chat-shell" id="chatShell" data-view="list" role="dialog" aria-modal="true" aria-labelledby="chatTitle" hidden>
+  <div class="chat-window">
+    <header class="chat-topbar">
+      <div class="chat-brand"><span class="chat-brand-mark" aria-hidden="true">››</span><div><b id="chatTitle">Messages</b><small>Friends only · private groups</small></div></div>
+      <div class="chat-top-actions"><span class="chat-status" id="chatStatus" role="status" aria-live="polite"></span><button class="chat-icon-btn" id="chatClose" type="button" aria-label="Close messages">×</button></div>
+    </header>
+    <div class="chat-body">
+      <aside class="chat-sidebar" aria-label="Conversations">
+        <div class="chat-sidebar-tools"><button class="btn" id="chatNewGroup" type="button">New group</button><button class="btn ghost" id="chatRefresh" type="button">Refresh</button></div>
+        <div class="chat-sidebar-scroll"><div id="chatInvites"></div><div id="chatConversations"></div></div>
+      </aside>
+      <section class="chat-thread" aria-label="Conversation">
+        <div class="chat-thread-empty" id="chatThreadEmpty"><div class="chat-empty-symbol" aria-hidden="true">››</div><h2>Your messages</h2><p>Choose a conversation, message a friend, or invite two to nine friends to a private group.</p></div>
+        <div class="chat-thread-active" id="chatThreadActive" hidden>
+          <header class="chat-thread-header">
+            <button class="chat-icon-btn chat-back" id="chatBack" type="button" aria-label="Back to conversations">‹</button>
+            <span class="chat-thread-avatar" id="chatThreadAvatar" aria-hidden="true"></span>
+            <div class="chat-thread-heading"><b id="chatThreadTitle">Conversation</b><small id="chatThreadSubtitle"></small></div>
+            <button class="chat-icon-btn" id="chatDetailsBtn" type="button" aria-label="Conversation details" aria-controls="chatDetails">⋯</button>
+          </header>
+          <div class="chat-clear-banner" id="chatClearBanner" role="status" aria-live="polite" hidden></div>
+          <div class="chat-messages" id="chatMessages" role="log" aria-label="Messages" aria-live="polite" aria-relevant="additions" tabindex="0"></div>
+          <div class="chat-older-wrap"><button class="btn ghost" id="chatOlder" type="button" hidden>Load earlier messages</button></div>
+          <form class="chat-composer" id="chatComposer" hidden>
+            <div class="chat-composer-row"><textarea id="chatMessageInput" maxlength="1000" rows="1" placeholder="Write a message. Links are not allowed." aria-label="Message"></textarea><button class="btn" id="chatSend" type="submit">Send</button></div>
+            <div class="chat-composer-meta"><span>Text only. Never share passwords or personal details.</span><span id="chatInputCount">0/1000</span></div>
+          </form>
+          <div class="chat-forming" id="chatForming" hidden><b>Group not open yet</b><br><span id="chatFormingText"></span></div>
+        </div>
+      </section>
+      <aside class="chat-details" id="chatDetails" aria-label="Conversation details" hidden>
+        <div class="chat-details-head"><h2>Details</h2><button class="chat-icon-btn" id="chatDetailsClose" type="button" aria-label="Close details">×</button></div>
+        <div id="chatDetailsContent"></div>
+      </aside>
+    </div>
+  </div>
+</div>
+
+<dialog class="chat-dialog" id="chatGroupDialog" aria-labelledby="chatGroupHeading">
+  <div class="chat-dialog-pan"><div class="chat-dialog-head"><h2 id="chatGroupHeading">New group</h2><button class="chat-icon-btn" type="button" data-chat-close="#chatGroupDialog" aria-label="Close">×</button></div>
+    <p>Choose 2 to 9 friends. With you, the group will have 3 to 10 learners. Everyone must accept before the group opens.</p>
+    <form id="chatGroupForm"><div class="fld"><label for="chatGroupTitle">Group name</label><input id="chatGroupTitle" type="text" maxlength="60" required autocomplete="off"></div><div class="chat-friend-list" id="chatGroupFriends"></div><p class="chat-selection-count" id="chatGroupCount">0/9 selected</p><p class="chat-form-message" id="chatGroupMessage" role="status" aria-live="polite"></p><div class="chat-dialog-actions"><button class="btn ghost" type="button" data-chat-close="#chatGroupDialog">Cancel</button><button class="btn" id="chatGroupCreate" type="submit">Create group</button></div></form>
+  </div>
+</dialog>
+
+<dialog class="chat-dialog" id="chatInviteDialog" aria-labelledby="chatInviteHeading">
+  <div class="chat-dialog-pan"><div class="chat-dialog-head"><h2 id="chatInviteHeading">Invite to group</h2><button class="chat-icon-btn" type="button" data-chat-close="#chatInviteDialog" aria-label="Close">×</button></div>
+    <p>Invite available friends. Pending invitations count toward the 10-learner limit.</p>
+    <form id="chatInviteForm"><div class="chat-friend-list" id="chatInviteFriends"></div><p class="chat-selection-count" id="chatInviteCount">0 selected</p><p class="chat-form-message" id="chatInviteMessage" role="status" aria-live="polite"></p><div class="chat-dialog-actions"><button class="btn ghost" type="button" data-chat-close="#chatInviteDialog">Cancel</button><button class="btn" id="chatInviteSend" type="submit">Send invitations</button></div></form>
+  </div>
+</dialog>
+
+<dialog class="chat-dialog" id="chatReportDialog" aria-labelledby="chatReportHeading">
+  <div class="chat-dialog-pan"><div class="chat-dialog-head"><h2 id="chatReportHeading">Report message</h2><button class="chat-icon-btn" type="button" data-chat-close="#chatReportDialog" aria-label="Close">×</button></div>
+    <p>This goes privately to the site owner. Do not include passwords, addresses or other private details.</p>
+    <div class="chat-report-preview" id="chatReportPreview"></div>
+    <form id="chatReportForm"><div class="fld"><label for="chatReportCategory">Category</label><select id="chatReportCategory" required><option value="bullying">Bullying</option><option value="harassment">Harassment</option><option value="hate">Hate speech</option><option value="sexual">Sexual content</option><option value="threat">Threat or danger</option><option value="spam">Spam</option><option value="other">Other</option></select></div><div class="fld"><label for="chatReportDetails">What happened?</label><textarea id="chatReportDetails" maxlength="1000" required></textarea></div><p class="chat-form-message" id="chatReportMessage" role="status" aria-live="polite"></p><div class="chat-dialog-actions"><button class="btn ghost" type="button" data-chat-close="#chatReportDialog">Cancel</button><button class="btn danger" id="chatReportSend" type="submit">Send report</button></div></form>
+  </div>
+</dialog>
+
+<dialog class="chat-dialog chat-confirm-dialog" id="chatConfirmDialog" aria-labelledby="chatConfirmTitle">
+  <div class="chat-dialog-pan"><div class="chat-dialog-head"><h2 id="chatConfirmTitle">Please confirm</h2><button class="chat-icon-btn" type="button" data-chat-close="#chatConfirmDialog" aria-label="Close">×</button></div><p id="chatConfirmText"></p><p class="chat-form-message" id="chatConfirmMessage" role="status" aria-live="polite"></p><div class="chat-dialog-actions"><button class="btn ghost" type="button" data-chat-close="#chatConfirmDialog">Cancel</button><button class="btn danger" id="chatConfirmGo" type="button">Continue</button></div></div>
+</dialog>
+<div class="sr-only" id="chatLive" aria-live="polite"></div>
+
 <footer><div class="wrap"><span>The Lost Protocol, an interactive educational game · <a href="privacy.html">Privacy notice</a></span></div></footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="js/config.js?v=13"></script>
-<script src="js/tlp-auth.js?v=20"></script>
-<script src="js/tlp-common.js?v=21"></script>
-<script src="js/tlp-arabic.js?v=51"></script>
+<script src="js/config.js?v=15"></script>
+<script src="js/tlp-auth.js?v=22"></script>
+<script src="js/tlp-common.js?v=22"></script>
+<script src="js/tlp-arabic.js?v=52"></script>
 <script src="js/tlp-background.js?v=14"></script>
-<script src="js/tlp-avatar.js?v=29"></script>
-<script src="js/tlp-presence.js?v=21"></script>
+<script src="js/tlp-avatar.js?v=30"></script>
+<script src="js/tlp-presence.js?v=22"></script>
+<script src="js/tlp-chat.js?v=2"></script>
 <script src="js/music.js?v=13"></script>
-<script src="js/pages/friends.js?v=16"></script>
+<script src="js/pages/friends.js?v=18"></script>
 <script src="js/tlp-look.js?v=13"></script>
 </body>
 </html>

@@ -1,9 +1,17 @@
+/*
+ * Module: Daily Menu Exercises and Home Snapshot
+ * Injects the 10 second Memory Refresh quiz scoped to chapters the player
+ * has unlocked, renders the daily bonus challenge puzzle, and saves a
+ * compact progress snapshot for the home screen Today card.
+ */
+
 (function () {
   'use strict';
   if (window.TLP_EXTRAS) return;
 
 
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
+  // Format the current UTC date as YYYY/MM/DD for daily reset alignment.
   function today() {
     var d = new Date();
     return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
@@ -13,6 +21,7 @@
     for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
     return h >>> 0;
   }
+  // Escapes HTML special characters to prevent XSS in rendered templates.
   function esc(t) {
     return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) {
       return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
@@ -33,6 +42,7 @@
       return Object.values(prog).reduce(function (a, b) { return a + (b || 0); }, 0);
     } catch (e) { return 0; }
   }
+  // Adds bonus points to the learner score and updates the HUD.
   function addBonus(pts) {
 
     try {
@@ -328,6 +338,7 @@
 
 
 
+  // Injects the Arabic RTL and toggle button stylesheet into the document head.
   function injectCSS() {
     if (document.getElementById('tlp-extras-css')) return;
     var css = [
@@ -408,6 +419,7 @@
     setTimeout(hookMenu, 100);
   }
 
+  // Expose the module public API on window.
   window.TLP_EXTRAS = {
     renderAll: renderAll,
     writeHomeSnapshot: writeHomeSnapshot

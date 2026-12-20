@@ -1,13 +1,39 @@
+/*
+ * Module: Sparks Currency, Quests, Shop, and Wheel
+ * Generates deterministic daily quests, awards Sparks with role multipliers,
+ * manages cosmetic shop purchases and titles, runs the weekly lucky wheel
+ * with duplicate conversion, and syncs wallet state through learner avatars.
+ */
+
 (function () {
   'use strict';
 
 
+  // Returns the active non guest learner ID for social and chat features.
+  // Resolves the wallet key for the current learner so each profile keeps its
+  // own balance, inventory and quest progress on the same device. Guests share
+  // a single 'guest' wallet. (The comment above predates the economy module;
+  // this id is used by the whole economy, not just social features.)
   function learnerId() {
     try { var l = window.TLP_AUTH && TLP_AUTH.getActiveLearner && TLP_AUTH.getActiveLearner(); if (l && l.id) return l.id; } catch (e) {}
     return 'guest';
   }
   function key() { return 'tlp-econ:' + learnerId(); }
   var RECENT_LIMIT = 4;
+  // Canonical (empty) wallet shape. Every wallet that is read from storage or
+  // from the cloud is normalised against this object so callers can always
+  // assume the same fields exist. Fields:
+  // sparks, current currency balance
+  // owned, map of purchased item keys ("av:<id>" or "title:<id>") to 1
+  // titles, legacy title ownership map kept for old saves
+  // titlePref, id of the equipped name plate, or '' / 'none'
+  // recent, last few wheel prizes (newest first, max RECENT_LIMIT)
+  // wheelDate, ISO week key of the last wheel reset
+  // spins, spins used this week
+  // quests, per day quest progress, keyed by YYYY/MM/DD
+  // coadmin, co admin application state: none | pending | approved
+  // lastDay, last day the daily login bonus was paid
+  // updatedAt, logical clock used to decide which copy wins on merge
   function blank() {
     return { sparks: 0, owned: {}, titles: {}, titlePref: '', recent: [], wheelDate: '', spins: 0, quests: {}, coadmin: 'none', lastDay: '', updatedAt: 0 };
   }
@@ -28,6 +54,10 @@
       return true;
     }).sort(function (a, b) { return b.at - a.at; }).slice(0, RECENT_LIMIT);
   }
+  // Repairs a raw wallet object: coerces numbers into safe positive values,
+  // drops malformed inventory entries and truncates user controlled strings.
+  // Everything that reaches a render or a sync goes through here first, which
+  // is why the rest of the module can trust S without extra checks.
   function walletFrom(raw) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return blank();
     var out = Object.assign(blank(), raw);
@@ -42,6 +72,11 @@
     if (['none', 'pending', 'approved'].indexOf(out.coadmin) < 0) out.coadmin = 'none';
     return out;
   }
+  // Three way merge for quest progress. Both local and cloud copies may hold
+  // different days, so we union the day keys, keep the last 7 days only, and
+  // inside each day take the maximum progress per quest plus any claim flag
+  // seen on either side. Max/OR merging is safe here because progress can only
+  // grow during a day and claims are one way.
   function mergeQuests(local, cloud) {
     var days = {}, out = {};
     [cloud, local].forEach(function (wallet) {
@@ -67,6 +102,10 @@
     });
     return out;
   }
+  // Merges a local and a cloud wallet. `updatedAt` is a logical clock, so the
+  // newer copy supplies the scalar fields (balance, equipped title, spins)
+  // while inventory and achievements are unioned so nothing is ever lost when
+  // two devices were offline at the same time.
   function mergeWallet(local, cloud) {
     var newer = (Number(local && local.updatedAt) || 0) >= (Number(cloud && cloud.updatedAt) || 0) ? local : cloud;
     var out = walletFrom(newer);
@@ -76,6 +115,10 @@
     out.recent = recentFrom(((local && local.recent) || []).concat((cloud && cloud.recent) || []));
     return out;
   }
+  // Projects the in memory wallet into the compact shape stored on the learner
+  // avatar (and therefore synced by the auth/avatar layer). Only shop backed
+  // items are copied, which drops stale keys from old versions of the shop, and
+  // legacy `titles` ownership is folded back into the same map.
   function syncedWallet() {
     var owned = {}, titles = {};
     SHOP.forEach(function (it) {
@@ -85,6 +128,11 @@
     });
     return { sparks: S.sparks, owned: owned, titles: titles, titlePref: S.titlePref, recent: S.recent, wheelDate: S.wheelDate, spins: S.spins, quests: mergeQuests(S, null), coadmin: S.coadmin, lastDay: S.lastDay, updatedAt: S.updatedAt };
   }
+  // Hydrates the wallet once per learner: blank to local record to avatar copy,
+  // merged where both exist. Then runs one time migrations and pays the daily
+  // login bonus. Cloud writes are intentionally not attempted here; persist()
+  // mirrors the result through the avatar layer.
+  // Loads state from localStorage and merges any synced cloud data.
   function load() {
     var id = learnerId();
     if (loaded && loadedLearner === id) return;
@@ -122,6 +170,7 @@
       persist();
     }
   }
+  // Saves state to localStorage and queues cloud synchronization.
   function persist() {
     S.updatedAt = Math.max(Date.now(), (Number(S.updatedAt) || 0) + 1);
     try { localStorage.setItem(key(), JSON.stringify(S)); } catch (e) {}
@@ -129,20 +178,25 @@
     try { document.dispatchEvent(new CustomEvent('tlp-econ-change')); } catch (e) {}
   }
   function dayKey() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  // Calculate milliseconds remaining until the next UTC midnight reset.
   function msToMidnight() { var d = new Date(); d.setHours(24, 0, 0, 0); return d - Date.now(); }
 
 
   function isAdmin() { try { return !!(window.TLP_AUTH && TLP_AUTH.isCurrentUserAdmin && TLP_AUTH.isCurrentUserAdmin()); } catch (e) { return false; } }
   function coadmin() { return S.coadmin === 'approved'; }
   function earnMult() { return coadmin() ? 1.25 : 1; }
+  // Apply role bonus multipliers to an earned Sparks amount.
   function earnAmount(n) { load(); return Math.round(n * earnMult()); }
+  // Awards Sparks to the learner with optional multiplier and toast notification.
   function earn(n, src, silent) {
     load(); n = earnAmount(n);
     S.sparks += n; persist();
     if (!silent) toast('+' + n + ' sparks' + (src ? ' — ' + src : ''));
     return S.sparks;
   }
+  // Deducts Sparks if the learner has sufficient balance.
   function spend(n) { load(); if (S.sparks < n) return false; S.sparks -= n; persist(); return true; }
+  // Checks whether the learner owns a given cosmetic or title item.
   function owns(k) { load(); return !!S.owned[k]; }
 
 
@@ -153,6 +207,7 @@
     { id: 'perfect',  icon: '◆', name: 'Flawless', desc: 'Score a 3-star run', goal: 1, ev: 'perfect', rw: 60 },
     { id: 'boss',     icon: '👑', name: 'Guardian slayer', desc: 'Defeat a guardian', goal: 1, ev: 'boss', rw: 70 }
   ];
+  // Generates the deterministic set of daily quests for the current date.
   function todayQuests() {
     var seed = dayKey().split('-').join('');
     var h = 0; for (var i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
@@ -174,6 +229,7 @@
     }
     return S.quests[t];
   }
+  // Publish current page activity on the Supabase Realtime presence channel.
   function track(ev, n) {
     load(); n = n || 1;
     todayQuests().forEach(function (q) {
@@ -183,6 +239,7 @@
     });
     persist();
   }
+  // Claim a completed daily quest reward and credit Sparks.
   function claimQuest(id) {
     var q = QUEST_POOL.filter(function (x) { return x.id === id; })[0];
     var st = qstate();
@@ -304,6 +361,7 @@
   }
   var shopCat = 'all', shopPreviewId = '', shopQuery = '';
   SHOP = SHOP.reduce(function (items, it) { var at = items.findIndex(function (x) { return x.id === it.id; }); if (at < 0) items.push(it); else if (it.price < items[at].price) items[at] = it; return items; }, []);
+  // Purchase a shop item using Sparks and optionally equip it immediately.
   function buy(id) {
     load();
     var it = SHOP.filter(function (x) { return x.id === id; })[0];
@@ -466,6 +524,7 @@
     } catch (e) {}
   }
   function wheelWin() { [523, 659, 784, 1047].forEach(function (f, i) { setTimeout(function () { blip(f, 0.16, 'triangle', 0.06); }, i * 90); }); }
+  // Spend wheel entry Sparks, select a weighted prize, animate spin, and grant rewards.
   function spinWheel() {
     load();
     if (spinning) return;
@@ -501,6 +560,7 @@
     renderWheel();
 
     var done = false;
+    // Handles mission completion, star calculation, and result modal display.
     function finish() {
       if (done) return;
       if (learnerId() !== spinLearner) {
@@ -826,6 +886,7 @@
 
 
   var modal = null, tab = 'quests';
+  // Escapes HTML special characters to prevent XSS in rendered templates.
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function toast(msg) {
     var m = document.getElementById('econToast');
@@ -835,6 +896,7 @@
   }
   function sndTick() { try { if (window.TLP_COMMON && TLP_COMMON.snd) TLP_COMMON.snd('chime'); } catch (e) {} }
 
+  // Render today daily quests and claim buttons inside the Economy modal.
   function renderQuests() {
     var el = modal && modal.querySelector('#econPane-quests'); if (!el) return;
     var st = qstate();
@@ -847,6 +909,7 @@
     }).join('');
     el.querySelectorAll('[data-q]').forEach(function (b) { b.onclick = function () { claimQuest(b.dataset.q); }; });
   }
+  // Render featured showcase, category filters, and purchasable cosmetics.
   function renderShop() {
     var el = modal && modal.querySelector('#econPane-shop'); if (!el) return;
     load();
@@ -894,6 +957,7 @@
     el.querySelectorAll('[data-buy]').forEach(function (button) { button.onclick = function () { buy(button.dataset.buy); }; });
     el.querySelectorAll('[data-wear]').forEach(function (button) { button.onclick = function () { var parts = button.dataset.wear.split(':'); if (window.TLP_AVATAR) TLP_AVATAR.set(parts[0], parts[1]); toast('Equipped ' + selected.name); }; });
   }
+  // Render the conic gradient Lucky Wheel, countdown timer, and prize history.
   function renderWheel() {
     if (!modal || modal.hidden) return;
     load();
@@ -1058,6 +1122,7 @@
     wheelTimerInt = setInterval(function () { if (modal && !modal.hidden && tab === 'wheel') renderWheel(); }, 1000);
     renderWheel();
   }
+  // Open the avatar customization modal and bind focus trapping.
   function open(tabName) {
     load();
     if (!modal) buildModal();
@@ -1082,6 +1147,7 @@
   }
 
 
+  // Mount the floating Sparks balance button at the bottom right corner.
   function injectButton() {
     if (document.getElementById('econBtn')) return;
     var b = document.createElement('button');
@@ -1092,6 +1158,7 @@
     document.body.appendChild(b);
     updateBadge();
   }
+  // Update unread message count badges on page chat buttons.
   function updateBadge() {
     var n = document.getElementById('econBtnN');
     if (n) n.textContent = S.sparks;
@@ -1100,6 +1167,7 @@
 
 
 
+  // Mount the Quests, Shop, and Lucky Wheel quick bar inside the game menu.
   function injectMenuBar() {
     if (document.getElementById('econBar')) return;
     var host = document.querySelector('#menu .dashrow') || document.querySelector('#menu .how') || document.getElementById('menu');
@@ -1157,6 +1225,7 @@
     if (spinning) cancelSpin('Spin interrupted. Your Sparks were refunded.');
   });
 
+  // Expose the module public API on window.
   window.TLP_ECONOMY = {
     open: open, earn: earn, earnAmount: earnAmount, spend: spend, sparks: function () { load(); return S.sparks; },
     track: track, claimQuest: claimQuest, owns: owns, buy: buy,

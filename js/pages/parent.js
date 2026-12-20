@@ -1,5 +1,13 @@
+/*
+ * Module: Parent and Educator Dashboard Controller
+ * Allows parents and teachers to create managed learner accounts, mint QR
+ * sign in codes, reset passwords, review daily progress digests, print or
+ * email reports, and inspect rankings scoped to their own learners.
+ */
+
 const $ = (s) => document.querySelector(s);
 const A = () => window.TLP_AUTH;
+// Escape HTML special characters before inserting dynamic text into markup.
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const PN = { g16: 'Grades 1 to 6', g710: 'Grades 7 to 10', g1112: 'Grades 11 to 12', adult: 'College and adult' };
 const DN = { beg: 'Beginner', int: 'Intermediate', pro: 'Professional' };
@@ -8,14 +16,20 @@ const DHELP = { beg: 'Beginner: the learner completes Beginner first. Finishing 
   pro: 'Professional: hints are restricted. After finishing, Beginner and Intermediate become available.' };
 
 
+// Guardian mission keys (chapter boss). There are five guardians, so the parent
+// dashboard can show an "x of 5" progress bar without loading the story map.
 const BOSS_KEYS = ['3-0', '9-0', '14-0', '19-0', '24-0'];
-let learners = [], selected = null;
+let learners = [], selected = null, chatControl = null, chatOpener = null;
 
+// Modal helpers and close wiring shared by every dialog on this page. Escape
+// closes the panels and returns focus to the button that opened chat access.
 const open = (id) => { $(id).hidden = false; }, close = (id) => { $(id).hidden = true; };
-['add', 'pw', 'del', 'qr'].forEach((k) => { $('#' + k + 'X').onclick = () => { close('#' + k + 'M'); qrShut(); }; });
+['add', 'pw', 'del', 'qr', 'chat'].forEach((k) => { $('#' + k + 'X').onclick = () => { close('#' + k + 'M'); qrShut(); if (k === 'chat' && chatOpener) chatOpener.focus(); }; });
 $('#aCancel').onclick = () => close('#addM'); $('#pwCancel').onclick = () => close('#pwM'); $('#delCancel').onclick = () => close('#delM'); $('#cClose').onclick = () => { close('#addM'); load(); };
+$('#chatClose').onclick = () => { close('#chatM'); if (chatOpener) chatOpener.focus(); };
 $('#qrClose').onclick = () => { close('#qrM'); qrShut(); };
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { ['#addM', '#pwM', '#delM', '#qrM'].forEach(close); qrShut(); } });
+// Register global listener to keep UI state synchronized.
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { const chatWasOpen = !$('#chatM').hidden; ['#addM', '#pwM', '#delM', '#qrM', '#chatM'].forEach(close); qrShut(); if (chatWasOpen && chatOpener) chatOpener.focus(); } });
 
 
 
@@ -23,6 +37,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { ['#addM'
 
 
 
+/** * Reduces raw progress_records for one learner to dashboard numbers. * Stars are capped at three per mission, guardians are counted from BOSS_KEYS, * and "below" counts missions that have not yet reached three stars. * @param {object} l Learner row. * @param {Array<object>} recs Progress records for all learners. * @returns {{stars:number,missions:number,bosses:number,score:number,below:number,lastActive:string|null}} */
 function summarize(l, recs) {
   const mine = recs.filter((r) => r.learner_id === l.id);
   const cur = mine.find((r) => r.learning_path === (l.assigned_path) && r.game_diff === l.current_diff) || mine[0];
@@ -41,18 +56,24 @@ function summarize(l, recs) {
 
 
 
+// Daily grade copy shown next to each learner. Grades are derived from the
+// digest delta in dailyDigest(), never stored, so they reset with the day.
 const GRADE_WHY = {
   A: 'A strong session today: 300 or more points, or a guardian defeated.',
   B: 'Progress today: new stars or missions.',
   C: 'Active in the last three days, but nothing new today.',
   D: 'No activity for three days or more.'
 };
+// Local calendar day key (YYYY/MM/DD) used by the per learner daily digest.
 function dayId() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+// Handle snapshot logic.
 function snapshot(s) { return { score: s.score, stars: s.stars, missions: s.missions, bosses: s.bosses }; }
+// Handle difference logic.
 function difference(a, b) {
   const cut = (x, y) => Math.max(0, (Number(x) || 0) - (Number(y) || 0));
   return { score: cut(a.score, b.score), stars: cut(a.stars, b.stars), missions: cut(a.missions, b.missions), bosses: cut(a.bosses, b.bosses) };
 }
+/** * Compares today's snapshot with the first snapshot of the day to estimate * progress since midnight. The baseline lives in localStorage per learner, so * this works offline and needs no extra database writes. * @param {object} l Learner row (used for the storage key). * @param {object} s Summary from summarize(). * @returns {{delta:object, grade:'A'|'B'|'C'|'D', days:number}} */
 function dailyDigest(l, s) {
   const key = 'tlp-digest:' + l.id;
   let box = null;
@@ -70,6 +91,7 @@ function dailyDigest(l, s) {
   else if (days <= 2) grade = 'C';
   return { delta, grade, days };
 }
+// Human readable "last active" label. Invalid or future dates return ''.
 function timeAgo(d) {
   const n = Date.now() - new Date(d).getTime();
   if (!isFinite(n)) return '';
@@ -81,6 +103,8 @@ function timeAgo(d) {
   const dd = Math.round(h / 24);
   return dd + ' day' + (dd === 1 ? '' : 's') + ' ago';
 }
+// Picks one concrete next step for the learner, from the first chapter to
+// Hardcore mode, based on stars, guardians and remaining low star missions.
 function adviceFor(l, s) {
   const kid = l.assigned_path === 'g16';
   if (!s.missions) return kid ? 'Start with the first chapter together and read the lesson out loud before building the script.' : 'No missions finished yet. Start with Chapter 1 and read the lesson before building the script.';
@@ -89,6 +113,7 @@ function adviceFor(l, s) {
   if (l.assigned_path === 'g1112' || l.assigned_path === 'adult') return 'All three stars everywhere. Try the next difficulty, then switch on Hardcore mode for the 1.5x score bonus.';
   return 'Every mission is at three stars. The Bonus sections and practice missions are the next challenge.';
 }
+/** * Builds the plain text daily report used by the email and copy report buttons. * @param {object} l Learner row. * @param {object} s Summary from summarize(). * @returns {string} Multi line report. */
 function reportText(l, s) {
   const g = dailyDigest(l, s);
   return [
@@ -109,6 +134,8 @@ function reportText(l, s) {
 
 
 
+// Suggests a readable temporary password (word + digits + short word) for a
+// new learner; the parent can replace it before saving.
 function genPw() {
   const w = ['Robot', 'Signal', 'Comet', 'Circuit', 'Planet', 'Rocket', 'Pixel', 'Orbit'];
   return w[Math.floor(Math.random() * w.length)] + (100 + Math.floor(Math.random() * 900)) + w[Math.floor(Math.random() * w.length)].slice(0, 3).toLowerCase();
@@ -119,6 +146,7 @@ function genPw() {
 
 
 let sums = [];
+/** * Renders the learner list from the cached `sums` array, applying the search * box filter locally. Every learner provided string is escaped before insertion. */
 function paint() {
   const q = ($('#pSearch').value || '').trim().toLowerCase();
   const shown = sums.filter(({ l }) => !q || String(l.name).toLowerCase().includes(q) || String(l.player_id).toLowerCase().includes(q));
@@ -140,10 +168,12 @@ function paint() {
       '<div class="chips"><span class="chip">' + s.stars + ' stars</span><span class="chip">' + s.missions + ' missions</span><span class="chip">' + s.bosses + ' of 5 guardians</span><span class="chip">' + s.score + ' points</span><span class="chip today">+' + g.delta.score + ' today</span></div>' +
       '<div class="pbar" role="progressbar" aria-valuemin="0" aria-valuemax="5" aria-valuenow="' + s.bosses + '" aria-label="Guardians defeated"><i style="width:' + Math.round(s.bosses / 5 * 100) + '%"></i></div>' +
       '<div class="digest"><b>Daily report · grade ' + g.grade + '</b><span>' + esc(GRADE_WHY[g.grade]) + '</span><span>' + esc(adviceFor(l, s)) + '</span></div>' +
-      '<div class="row2"><button class="btn ghost sm" data-act="pw" type="button">Reset password</button><button class="btn ghost sm" data-act="qr" type="button">Sign-in QR</button><button class="btn ghost sm" data-act="del" type="button">Delete</button><button class="btn ghost sm" data-act="mail" type="button">Email report</button><button class="btn ghost sm" data-act="copyrep" type="button">Copy report</button></div></div>';
+      '<div class="row2">' + (window.TLP_CONFIG && TLP_CONFIG.CHAT_ENABLED && l.created_by_educator ? '<button class="btn ghost sm" data-act="chat" type="button">Chat access</button>' : '') + '<button class="btn ghost sm" data-act="pw" type="button">Reset password</button><button class="btn ghost sm" data-act="qr" type="button">Sign-in QR</button><button class="btn ghost sm" data-act="del" type="button">Delete</button><button class="btn ghost sm" data-act="mail" type="button">Email report</button><button class="btn ghost sm" data-act="copyrep" type="button">Copy report</button></div></div>';
   }).join('');
 }
 
+// Loads state from localStorage and merges any synced cloud data.
+/** * Loads learners owned by the signed in parent, fetches their progress * summaries in one call, then paints the cards and the family ranking table. * Cloud data is the source of truth; a failed summary call degrades to zeros. */
 async function load() {
   try { const v = localStorage.getItem('tlp-parent-search'); if (v) { const inp = $('#pSearch'); if (inp) inp.value = v; } } catch (e) {}
   $('#list').innerHTML = '<p class="meta">Loading...</p>';
@@ -162,12 +192,15 @@ async function load() {
     }).join('') + '</tbody>';
 }
 
+// Delegated handler for the per learner buttons (copy, reset password, chat
+// access, QR, delete, email/copy report). Finds the learner from the card.
 $('#list').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-act]'); if (!b) return;
   const l = learners.find((x) => x.id === b.closest('.lc2').dataset.id); if (!l) return;
   selected = l;
   if (b.dataset.act === 'copy') { try { navigator.clipboard.writeText(l.player_id); b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy', 1400); } catch (x) {} }
   if (b.dataset.act === 'pw') { $('#pwWho').textContent = l.name + ' (' + l.player_id + ')'; $('#pwNew').value = ''; $('#pwMsg').textContent = ''; open('#pwM'); }
+  if (b.dataset.act === 'chat') { chatOpener = b; openChatControl(l); }
   if (b.dataset.act === 'qr') {
     $('#qrWho').textContent = 'Code for ' + l.name + ' (' + l.player_id + ').';
     $('#qrImg').innerHTML = ''; $('#qrUrl').value = ''; $('#qrStatus').textContent = ''; $('#qrStatus').className = 'qrstat'; qrNote('');
@@ -191,8 +224,61 @@ $('#list').addEventListener('click', (e) => {
 
 
 
+/** * Thin wrapper around the chat access RPCs. The database and RPCs decide what * the caller may read or change; this only normalises the error shape. * @param {string} name RPC name. * @param {object} args RPC arguments. * @returns {Promise<any>} RPC payload. */
+async function chatRpc(name, args) {
+  const { data, error } = await A().supabase.rpc(name, args);
+  if (error) throw new Error(error.message || 'Could not update chat access.');
+  return data;
+}
+
+// Reflects the current chat enabled flag on the modal toggle.
+function paintChatControl() {
+  const enabled = Boolean(chatControl && chatControl.enabled);
+  $('#chatToggle').textContent = enabled ? 'Turn chat off' : 'Turn chat on';
+  $('#chatToggle').setAttribute('aria-pressed', String(enabled));
+  $('#chatToggle').classList.toggle('danger', enabled);
+}
+
+/** * Loads a learner's chat setting before showing the modal. The server returns * can_edit=false for learners the caller did not create, which is enforced in * the database rather than relying on this page. * @param {object} learner Learner row. */
+async function openChatControl(learner) {
+  chatControl = null;
+  $('#chatWho').textContent = learner.name + ' (' + learner.player_id + ')';
+  $('#chatControlMsg').textContent = 'Loading chat setting…';
+  $('#chatToggle').disabled = true;
+  $('#chatToggle').textContent = 'Loading…';
+  $('#chatToggle').setAttribute('aria-pressed', 'false');
+  open('#chatM');
+  $('#chatClose').focus();
+  try {
+    chatControl = await chatRpc('chat_get_parent_control', { p_learner_id: learner.id });
+    if (!chatControl.can_edit) throw new Error('You can only change chat access for learners you created.');
+    $('#chatControlMsg').textContent = chatControl.enabled ? 'Chat is on for this learner.' : 'Chat is off for this learner.';
+    paintChatControl();
+  } catch (error) {
+    chatControl = null;
+    $('#chatControlMsg').textContent = error.message;
+    $('#chatToggle').textContent = 'Unavailable';
+  } finally { $('#chatToggle').disabled = !chatControl; }
+}
+
+$('#chatToggle').onclick = async () => {
+  if (!chatControl) return;
+  const enabled = !chatControl.enabled;
+  $('#chatToggle').disabled = true;
+  $('#chatControlMsg').textContent = enabled ? 'Turning chat on…' : 'Turning chat off…';
+  try {
+    chatControl = await chatRpc('chat_set_parent_control', { p_learner_id: chatControl.learner_id, p_enabled: enabled });
+    $('#chatControlMsg').textContent = enabled ? 'Chat is on. The learner can now use friend-only messages and groups.' : 'Chat is off. Sending is paused for this learner.';
+    paintChatControl();
+  } catch (error) { $('#chatControlMsg').textContent = error.message; }
+  finally { $('#chatToggle').disabled = false; }
+};
+
+/*
+ * QR sign in state. The parent only sees the short lived token and a countdown; * polling asks the edge function whether the learner's device has redeemed it. * qrSeq invalidates in flight responses when the modal is reopened or closed. */
 let qrLearner = null, qrToken = '', qrExpires = 0, qrCount = null, qrPoll = null, qrSeq = 0;
 
+// Stops the countdown and status timers, if any are running.
 function qrStop() {
   clearInterval(qrCount);
   clearInterval(qrPoll);
@@ -201,11 +287,13 @@ function qrStop() {
 
 
 
+// Handle qr shut logic.
 function qrShut() {
   qrStop();
   qrSeq += 1;
 }
 
+// Updates the expiry countdown once per second and stops polling at zero.
 function qrTick() {
   const left = qrExpires - Date.now();
   if (left <= 0) {
@@ -219,12 +307,14 @@ function qrTick() {
 }
 
 
+// Writes the small status line under the QR image.
 function qrNote(text, ok) {
   const m = $('#qrMsg');
   m.textContent = text;
   m.className = 'msg2' + (ok ? ' ok' : '');
 }
 
+/** * Polls the edge function for redemption state. Used or expired codes stop the * timers; transient errors are ignored so a brief network blip does not end the * flow while the code is still valid. */
 async function qrCheck() {
   if (!qrToken) return;
   try {
@@ -244,6 +334,7 @@ async function qrCheck() {
   } catch (e) {                                                     }
 }
 
+/** * Creates a one time sign in code for a learner and renders it as a QR plus a * copyable link. If the QR library is missing the link is still usable. * @param {object} [l] Learner to target; defaults to the current selection. */
 async function qrMake(l) {
   if (l) qrLearner = l;
   if (!qrLearner) return;
@@ -296,14 +387,39 @@ $('#qrCopy').onclick = () => {
 };
 $('#qrUrl').onfocus = () => $('#qrUrl').select();
 
-$('#addBtn').onclick = () => { $('#addF').hidden = false; $('#aDone').hidden = true; $('#addF').reset(); $('#aMsg').textContent = ''; $('#aDiffHelp').textContent = DHELP.int; open('#addM'); };
+/** * Derives the starting path from the birth month/year typed by a parent. * Managed profiles use the relaxed under 13 rule because a guardian is present. * @returns {{age:number,path:string}|null} null when inputs are incomplete or invalid. */
+function managedBirthPath() {
+  const monthValue = $('#aBirthMonth').value, yearValue = $('#aBirthYear').value;
+  const output = $('#aPath');
+  if (!monthValue && !yearValue) {
+    output.textContent = 'Enter a birth month and year to see the starting path.';
+    return null;
+  }
+  try {
+    const birth = A().validateBirth(Number(monthValue), Number(yearValue), { managed: true });
+    output.textContent = 'Age ' + birth.age + ' · ' + PN[birth.path];
+    return birth;
+  } catch (e) {
+    output.textContent = e.message;
+    return null;
+  }
+}
+$('#aBirthMonth').addEventListener('input', managedBirthPath);
+$('#aBirthYear').addEventListener('input', managedBirthPath);
+
+// "Add a learner" opens the form in create mode and resets its previous state.
+$('#addBtn').onclick = () => { $('#addF').hidden = false; $('#aDone').hidden = true; $('#addF').reset(); managedBirthPath(); $('#aMsg').textContent = ''; $('#aDiffHelp').textContent = DHELP.int; open('#addM'); };
 $('#aDiff').onchange = () => { $('#aDiffHelp').textContent = DHELP[$('#aDiff').value]; };
 $('#aGen').onclick = () => { $('#aPw').value = genPw(); };
+/*
+ * Creates a managed learner through the learner admin edge function, which * issues the Player ID and login account. Error codes from that function are * mapped to guidance a parent can act on instead of raw provider text. */
 $('#addF').addEventListener('submit', async (e) => {
   e.preventDefault(); const btn = $('#aGo'); btn.disabled = true; $('#aMsg').textContent = 'Creating...';
   try {
+    const birth = managedBirthPath();
+    if (!birth) { $('#aMsg').textContent = $('#aPath').textContent; return; }
     const pw = $('#aPw').value;
-    const r = await A().createLearnerViaFunction({ name: $('#aName').value, gradeRange: $('#aPath').value, startDiff: $('#aDiff').value, password: pw });
+    const r = await A().createLearnerViaFunction({ name: $('#aName').value, gradeRange: birth.path, startDiff: $('#aDiff').value, password: pw });
     $('#cPid').textContent = r.playerId; $('#cPw').textContent = pw; $('#addF').hidden = true; $('#aDone').hidden = false;
   } catch (err) {
     const m = String(err.message || '');
@@ -313,12 +429,16 @@ $('#addF').addEventListener('submit', async (e) => {
 });
 $('#cCopy').onclick = () => { try { navigator.clipboard.writeText('Player ID: ' + $('#cPid').textContent + '\nPassword: ' + $('#cPw').textContent); $('#cCopy').textContent = 'Copied'; } catch (e) {} };
 
+// Resets a learner's password. The new password is shown once in the modal so
+// the parent can hand it over; it is not stored anywhere on this page.
 $('#pwGo').onclick = async () => {
   const pw = $('#pwNew').value; if (pw.length < 6) return ($('#pwMsg').textContent = 'The password must be at least 6 characters.');
   $('#pwGo').disabled = true; $('#pwMsg').textContent = 'Saving...';
   try { await A().resetLearnerPassword(selected.id, pw); $('#pwMsg').textContent = 'Saved. The new password is: ' + pw; }
   catch (err) { $('#pwMsg').textContent = 'Could not save: ' + err.message; } finally { $('#pwGo').disabled = false; }
 };
+// Deletion requires typing the learner's Player ID; the confirm button stays
+// disabled until the text matches (case insensitive) the selected learner.
 $('#delTxt').addEventListener('input', () => { $('#delGo').disabled = $('#delTxt').value.trim().toUpperCase() !== (selected && selected.player_id); });
 $('#delGo').onclick = async () => {
   $('#delGo').disabled = true; $('#delMsg').textContent = 'Deleting...';
@@ -329,6 +449,7 @@ $('#delGo').onclick = async () => {
 $('#pSearch').addEventListener('input', () => { try { localStorage.setItem('tlp-parent-search', $('#pSearch').value || ''); } catch (e) {} paint(); });
 $('#pPrint').onclick = () => window.print();
 
+/** * Page bootstrap. Requires a signed in Parent/Educator account (administrators * are pointed at the admin dashboard), warns when cloud sync is unavailable, * then loads the learner list. */
 (async function boot() {
   const g = $('#gate');
   try {
@@ -348,4 +469,5 @@ $('#pPrint').onclick = () => window.print();
     $('#app').hidden = false; await load();
   } catch (e) { g.hidden = false; g.textContent = 'Something went wrong: ' + (e && e.message || e); }
 })();
+// Surface unexpected async failures instead of leaving a blank dashboard.
 window.addEventListener('unhandledrejection', (e) => { const g = $('#gate'); g.hidden = false; g.textContent = 'Something went wrong: ' + ((e.reason && e.reason.message) || e.reason); });

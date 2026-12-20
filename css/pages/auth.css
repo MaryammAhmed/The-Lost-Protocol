@@ -467,6 +467,18 @@
   box-shadow: 0 0 24px color-mix(in srgb, #3ddc84 18%, transparent);
 }
 
+.confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.alert .confirm-status {
+  min-height: 20px;
+  margin: 8px 0 0;
+}
+
 .idbox {
   display: flex;
   gap: 12px;

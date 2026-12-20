@@ -1,10 +1,21 @@
+/*
+ * Module: Password Strength and Breach Checker
+ * Adds visibility toggles to password fields, calculates local complexity
+ * feedback, and queries the k anonymity prefix endpoint to warn against
+ * leaked passwords without transmitting raw user credentials.
+ */
+
 (function () {
   'use strict';
 
+  // Minimum accepted length. The strength meter (score) and the final policy
+  // check (check) both read this, so the hint text and the submitted rule agree.
   var MIN = 10;
 
 
 
+  /*
+ * Small local blocklist of passwords that show up constantly in real * breaches. Checking here first keeps obvious guesses off the network and * gives an instant, actionable answer when the breach API is unreachable. */
   var COMMON = {
     '1234567890': 1, 'password123': 1, 'qwertyuiop': 1, '123456789': 1,
     '12345678': 1, '12345678910': 1, 'password1': 1, 'iloveyou': 1,
@@ -21,6 +32,8 @@
 
 
 
+  // Calculates total score across cleared missions, stars, and bonuses.
+  /** * Grades password strength from 0 (too weak) to 4 (strong). * Length earns up to two points, then mixed case, digits and symbols add one * each; very long passphrases are floored at 3 so length always counts. * @param {string} pw Raw password. * @returns {number} Score in the 0 to 4 range used by the meter and check(). */
   function score(pw) {
     pw = String(pw || '');
     if (!pw) return 0;
@@ -35,12 +48,16 @@
     return Math.min(4, s);
   }
 
+  // Converts an ArrayBuffer to upper case hex, the format the breach API uses.
   function toHex(buf) {
     var b = new Uint8Array(buf), out = '';
     for (var i = 0; i < b.length; i++) out += ('0' + b[i].toString(16)).slice(-2);
     return out.toUpperCase();
   }
 
+  // SHA 1 of the password, computed in the browser via Web Crypto. Returns ''
+  // when SubtleCrypto is unavailable (for example on an insecure origin) so
+  // callers can degrade to "not checked" instead of throwing.
   async function sha1(text) {
     if (!window.crypto || !crypto.subtle || !window.TextEncoder) return '';
     var buf = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(text));
@@ -50,6 +67,7 @@
 
 
 
+  /** * Queries the Have I Been Pwned range API without sending the password. * Only the first five hex characters of the SHA 1 leave the device * (k anonymity); the full hash is matched locally against the returned list. * A 3.5 second AbortController timeout keeps the form responsive, and any * network or crypto failure reports checked=false rather than blocking sign up. * @param {string} pw Raw password. * @returns {Promise<{checked: boolean, count: number}>} Breach occurrence count. */
   async function breachCount(pw) {
     var timer = null;
     try {
@@ -80,6 +98,7 @@
   }
 
 
+  /** * Applies the full sign up policy: minimum length, common password blocklist, * then the optional breach lookup. The message is written for the learner and * the strength score is returned so the caller can style the meter. * @param {string} pw Raw password. * @returns {Promise<{ok: boolean, msg: string, strength: number, checked: boolean}>} */
   async function check(pw) {
     pw = String(pw || '');
     var strength = score(pw);
@@ -96,5 +115,6 @@
     return { ok: true, msg: b.checked ? '' : 'Could not reach the breach check. You can continue, but a longer passphrase is safer.', strength: strength, checked: b.checked };
   }
 
+  // Public surface consumed by js/pages/auth.js for the meters and submit checks.
   window.TLP_PASSWORD = { MIN: MIN, score: score, check: check };
 })();

@@ -1,13 +1,24 @@
+/*
+ * Module: Friends Directory Page Controller
+ * Lets signed in learners search Player IDs, send and respond to friend
+ * requests, track online activity, block unwanted contacts, view a shared
+ * friends leaderboard, and open the moderated chat drawer.
+ */
+
 const $ = (s) => document.querySelector(s);
 const A = () => window.TLP_AUTH, P = () => window.TLP_PRESENCE;
+// Escape HTML special characters before inserting dynamic text into markup.
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const say = (t, bad) => { const m = $('#addMsg'); m.textContent = t || ''; m.style.color = bad ? '#ef7a8c' : ''; };
 let currentList = [], lookupTimer = 0, lookupSeq = 0, pendingRemove = '', pendingAction = 'remove', bannerTimer = 0;
 let boardSig = '', boardReq = 0, boardTimer = 0;
 let safetyOpener = null, bodyOverflow = '', blocked = [], blockedOwner = '';
 
+// Handle pid key logic.
 function pidKey(pid) { return String(pid || '').trim().toUpperCase(); }
-function blockStorageKey() { const l = A().getActiveLearner(); return 'tlp-blocked-players:' + ((l && l.id) || 'default'); }
+// Handle block storage key logic.
+function blockStorageKey() { const l = A().getFriendsLearner(); return 'tlp-blocked-players:' + ((l && l.id) || 'default'); }
+// Handle load blocked logic.
 function loadBlocked() {
   const key = blockStorageKey();
   if (blockedOwner === key) { if (P().setBlockedPlayers) P().setBlockedPlayers(blocked); return; }
@@ -18,14 +29,18 @@ function loadBlocked() {
   } catch (e) {}
   if (P().setBlockedPlayers) P().setBlockedPlayers(blocked);
 }
+// Handle save blocked logic.
 function saveBlocked() { try { localStorage.setItem(blockStorageKey(), JSON.stringify(blocked)); } catch (e) {} if (P().setBlockedPlayers) P().setBlockedPlayers(blocked); }
+// Handle is blocked logic.
 function isBlocked(pid) { return blocked.some((x) => x.pid === pidKey(pid)); }
+// Handle render blocked logic.
 function renderBlocked() {
   $('#blockedCount').textContent = blocked.length;
   $('#blockedPanel').hidden = !blocked.length;
   $('#blockedList').innerHTML = blocked.map((x) => '<div class="fr-blocked-row"><span><b>' + esc(x.name) + '</b><small>' + esc(x.pid) + '</small></span><button class="btn ghost sm" type="button" data-unblock="' + esc(x.pid) + '">Unblock</button></div>').join('');
 }
 
+// Handle avatar html logic.
 function avatarHtml(cfg, px, name) {
   try {
     if (cfg && typeof cfg === 'object' && Object.keys(cfg).length && window.TLP_AVATAR && TLP_AVATAR.mini) return TLP_AVATAR.mini(cfg, px || 44);
@@ -34,6 +49,7 @@ function avatarHtml(cfg, px, name) {
   return '<span class="avatar-fallback">' + esc(initial) + '</span>';
 }
 
+// Handle time ago logic.
 function timeAgo(ts) {
   const t = typeof ts === 'string' ? Date.parse(ts) : Number(ts || 0);
   const s = Math.max(0, Math.round((Date.now() - t) / 1000));
@@ -44,6 +60,7 @@ function timeAgo(ts) {
   return 'Seen ' + Math.round(s / 86400) + ' days ago';
 }
 
+// Handle card logic.
 function card(f) {
   const status = f.online ? 'Online' : 'Offline';
   const detail = f.online ? (f.activity || 'Signed in') : timeAgo(f.at);
@@ -53,11 +70,13 @@ function card(f) {
     '<span class="fdot"><i></i>' + status + '</span>' +
     '<p class="fact">' + esc(detail) + '</p>' +
     '<div class="fcard-actions"><span class="flocal">' + (f.legacy ? 'On this device' : 'Synced friend') + '</span><span class="fcard-buttons">' +
+    (f.learner_id && window.TLP_CHAT && TLP_CHAT.isEnabled() ? '<button class="btn ghost sm" type="button" data-message="' + esc(f.learner_id) + '" data-name="' + esc(f.name) + '" aria-label="Message ' + esc(f.name) + '">Message</button>' : '') +
     '<button class="btn ghost sm danger" type="button" data-del="' + esc(f.pid) + '" data-name="' + esc(f.name) + '" aria-label="Remove ' + esc(f.name) + ' from friends">Remove</button>' +
     '<button class="btn ghost sm" type="button" data-block="' + esc(f.pid) + '" data-name="' + esc(f.name) + '" aria-label="Block ' + esc(f.name) + ' on this device">Block</button>' +
     '<button class="btn ghost sm" type="button" data-report="' + esc(f.pid) + '" data-name="' + esc(f.name) + '" aria-label="Report a concern about ' + esc(f.name) + '">Report</button></span></div></article>';
 }
 
+// Handle request card logic.
 function requestCard(r, incoming) {
   return '<article class="frequest' + (incoming ? ' incoming' : ' outgoing') + '" data-request="' + esc(r.request_id) + '">' +
     '<div class="fava" aria-hidden="true">' + avatarHtml(r.avatar, 42, r.name) + '</div>' +
@@ -68,17 +87,19 @@ function requestCard(r, incoming) {
       '<button class="btn ghost sm" type="button" data-cancel="' + esc(r.request_id) + '">Cancel request</button>') + '</div></article>';
 }
 
+// Handle notification item logic.
 function notificationItem(n) {
   return '<article class="fnotification' + (n.read_at ? '' : ' unread') + '">' +
     '<div class="fava" aria-hidden="true">' + avatarHtml(n.actor_avatar, 38, n.actor_name) + '</div>' +
     '<div><b>' + esc(n.title || 'Friends notification') + '</b><p>' + esc(n.body || '') + '</p><small>' + esc(timeAgo(n.created_at)) + '</small></div></article>';
 }
 
+// Handle render friends logic.
 function renderFriends(list) {
   const box = $('#frList');
   const active = document.activeElement;
   const activeWrap = active && active.closest ? active.closest('.fcard-wrap') : null;
-  const focusKey = activeWrap && active.dataset ? activeWrap.dataset.pid + ':' + ['del', 'block', 'report'].find((k) => active.dataset[k]) : '';
+  const focusKey = activeWrap && active.dataset ? activeWrap.dataset.pid + ':' + ['message', 'del', 'block', 'report'].find((k) => active.dataset[k]) : '';
   const existing = {};
   box.querySelectorAll('.fcard-wrap').forEach((el) => { existing[el.dataset.pid] = el; });
   const keep = {};
@@ -116,6 +137,7 @@ function renderFriends(list) {
   }, 0);
 }
 
+// Handle render requests logic.
 function renderRequests() {
   const req = P().requests();
   const incoming = (req.incoming || []).filter((r) => !isBlocked(r.player_id));
@@ -141,6 +163,7 @@ function renderRequests() {
   restore();
 }
 
+// Handle render notifications logic.
 function renderNotifications() {
   const list = P().notifications().filter((n) => !isBlocked(n.actor_player_id || n.actor_pid || n.player_id));
   const unread = list.filter((n) => !n.read_at).length;
@@ -150,6 +173,7 @@ function renderNotifications() {
   $('#notificationList').innerHTML = list.length ? list.map(notificationItem).join('') : '<p class="m">No notifications yet. Requests and friend updates will appear here.</p>';
 }
 
+// Handle render me logic.
 function renderMe() {
   const me = P().me();
   if (!me) return;
@@ -163,6 +187,7 @@ function renderMe() {
   $('#meActivity').textContent = (here && here.activity) || 'Browsing friends';
 }
 
+// Renders the current block script into the workspace drop zone.
 function render(list) {
   loadBlocked();
   currentList = (list || P().friends()).filter((f) => !isBlocked(f.pid));
@@ -175,6 +200,7 @@ function render(list) {
   loadBoard(currentList).catch(() => {});
 }
 
+// Handle banner logic.
 function banner(text, bad) {
   const el = $('#friendBanner');
   el.textContent = text;
@@ -184,6 +210,7 @@ function banner(text, bad) {
   bannerTimer = setTimeout(() => { el.hidden = true; }, 6500);
 }
 
+// Handle toast logic.
 function toast(text) {
   const el = $('#friendToast');
   el.textContent = text;
@@ -192,13 +219,14 @@ function toast(text) {
   el._t = setTimeout(() => el.classList.remove('on'), 3800);
 }
 
+// Handle load board logic.
 async function loadBoard(list, force) {
   const box = $('#frBoard');
   if (!box) return;
   list = (list || P().friends()).filter((f) => !isBlocked(f.pid));
-  const l = A().getActiveLearner();
+  const l = A().getFriendsLearner();
   const me = l && l.player_id;
-  if (!l || l.isGuest || !me || !A().isCloudConfigured()) { box.hidden = true; return; }
+  if (!l || l.isGuest || l.social_only || !me || !A().isCloudConfigured()) { box.hidden = true; return; }
   const avatarSig = (cfg) => JSON.stringify(cfg || {});
   const sig = [me, avatarSig(l.avatar)].concat(list.map((f) => f.pid + ':' + (f.name || '') + ':' + avatarSig(f.avatar))).join(',');
   if (!force && sig === boardSig) return;
@@ -238,6 +266,7 @@ async function loadBoard(list, force) {
     (!scored.some((r) => !r.isMe) ? '<p class="fbnote">A friend joins this board after one mission at your age group and difficulty.</p>' : '');
 }
 
+// Handle schedule lookup logic.
 function scheduleLookup() {
   clearTimeout(lookupTimer);
   const seq = ++lookupSeq;
@@ -256,6 +285,7 @@ function scheduleLookup() {
   }, 320);
 }
 
+// Handle add friend logic.
 async function addFriend() {
   const raw = $('#addPid').value;
   const button = $('#addBtn');
@@ -281,11 +311,12 @@ async function addFriend() {
   finally { button.disabled = false; button.textContent = 'Send request'; }
 }
 
+// Handle open safety logic.
 function openSafety(action, pid, name) {
   pendingAction = action; pendingRemove = pid; safetyOpener = document.activeElement;
   bodyOverflow = document.body.style.overflow;
   document.body.style.overflow = 'hidden';
-  $('#app').inert = true; $('#notifBtn').inert = true;
+  $('#app').inert = true; $('#notifBtn').inert = true; $('#notificationPanel').inert = true;
   $('#removeYes').classList.toggle('danger', action !== 'report');
   if (action === 'block') {
     $('#removeTitle').textContent = 'Block on this device?';
@@ -303,14 +334,16 @@ function openSafety(action, pid, name) {
   $('#removeConfirm').hidden = false;
   $('#removeNo').focus();
 }
+// Handle close safety logic.
 function closeSafety() {
   if ($('#removeConfirm').hidden) return;
   $('#removeConfirm').hidden = true;
   pendingRemove = ''; pendingAction = 'remove';
   document.body.style.overflow = bodyOverflow;
-  $('#app').inert = false; $('#notifBtn').inert = false;
+  $('#app').inert = false; $('#notifBtn').inert = false; $('#notificationPanel').inert = false;
   if (safetyOpener && document.documentElement.contains(safetyOpener)) safetyOpener.focus();
 }
+// Handle trap safety focus logic.
 function trapSafetyFocus(e) {
   if (e.key !== 'Tab') return;
   const items = [$('#removeNo'), $('#removeYes')], first = items[0], last = items[1];
@@ -340,8 +373,9 @@ $('#syncRetry').onclick = async () => {
   finally { $('#syncRetry').disabled = false; $('#syncRetry').textContent = 'Retry connection'; }
 };
 $('#frList').addEventListener('click', (e) => {
-  const del = e.target.closest('[data-del]'), block = e.target.closest('[data-block]'), report = e.target.closest('[data-report]');
-  if (del) openSafety('remove', del.dataset.del, del.dataset.name);
+  const del = e.target.closest('[data-del]'), block = e.target.closest('[data-block]'), report = e.target.closest('[data-report]'), message = e.target.closest('[data-message]');
+  if (message && window.TLP_CHAT) TLP_CHAT.openDm(message.dataset.message).catch((err) => toast(err && err.message ? err.message : 'Could not open chat.'));
+  else if (del) openSafety('remove', del.dataset.del, del.dataset.name);
   else if (block) openSafety('block', block.dataset.block, block.dataset.name);
   else if (report) openSafety('report', report.dataset.report, report.dataset.name);
 });
@@ -357,6 +391,7 @@ $('#blockedList').addEventListener('click', (e) => {
 $('#removeNo').onclick = closeSafety;
 $('#removeConfirm').addEventListener('click', (e) => { if (e.target === $('#removeConfirm')) closeSafety(); });
 $('#removeConfirm').addEventListener('keydown', trapSafetyFocus);
+// Register global listener to keep UI state synchronized.
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#removeConfirm').hidden) { e.preventDefault(); closeSafety(); } });
 $('#removeYes').onclick = async () => {
   if (!pendingRemove) return;
@@ -408,6 +443,7 @@ $('#requestPanel').addEventListener('click', async (e) => {
   } catch (err) { toast(err && err.message ? err.message : 'Could not update the request.'); render(P().friends()); }
   finally { button.disabled = false; }
 });
+// Handle close notifications logic.
 function closeNotifications(returnFocus) {
   const panel = $('#notificationPanel');
   if (panel.hidden) return;
@@ -421,15 +457,19 @@ $('#notifBtn').onclick = () => {
   $('#notifBtn').setAttribute('aria-expanded', String(!panel.hidden));
   if (!panel.hidden) P().markNotificationsRead().catch(() => {});
 };
+// Register global listener to keep UI state synchronized.
 document.addEventListener('click', (e) => {
   if (!$('#notificationPanel').hidden && !$('#notificationPanel').contains(e.target) && !$('#notifBtn').contains(e.target)) closeNotifications(false);
 });
+// Register global listener to keep UI state synchronized.
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !$('#notificationPanel').hidden && $('#removeConfirm').hidden) { e.preventDefault(); closeNotifications(true); }
 });
 $('#markRead').onclick = () => { P().markNotificationsRead().then(() => renderNotifications()).catch((e) => toast(e.message)); };
 
+// Register global listener to keep UI state synchronized.
 document.addEventListener('tlp-avatar-change', () => { if (!$('#app').hidden) render(P().friends()); });
+// Register global listener to keep UI state synchronized.
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#app').hidden) loadBoard(P().friends(), true).catch(() => {}); });
 
 (async function boot() {
@@ -438,18 +478,20 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && !$
     await A().init();
     const u = A().getCurrentUser();
     if (!A().isCloudConfigured()) { g.hidden = false; g.textContent = 'Friends needs the online version of the site.'; return; }
-    if (!u) { g.hidden = false; g.innerHTML = 'Please <a href="auth.html">sign in</a> with a learner account to use Friends.'; return; }
-    if (u.role !== 'learner') { g.hidden = false; g.innerHTML = 'Friends is available with a learner account. <a href="parent.html">Back to the Parent and Educator area</a>.'; return; }
-    if (u.isAdmin) { g.hidden = false; g.textContent = 'The administrator account has no learner profile, so it has no friends list. Use a learner account to test this page.'; return; }
-    const l = A().getActiveLearner();
+    if (!u) { g.hidden = false; g.innerHTML = 'Please <a href="auth.html">sign in</a> with a learner or administrator account to use Friends.'; return; }
+    if (u.role !== 'learner' && !A().isCurrentUserAdmin()) { g.hidden = false; g.innerHTML = 'Friends is available with a learner or administrator account. <a href="parent.html">Back to the Parent and Educator area</a>.'; return; }
+    if (A().isCurrentUserAdmin()) await A().ensureSocialLearner();
+    const l = A().getFriendsLearner();
     if (!l || l.isGuest) { g.hidden = false; g.innerHTML = 'Sign in with a learner account to keep a friend list. <a href="auth.html">Sign in</a>.'; return; }
     loadBlocked();
     await P().start({ activity: 'Browsing friends' });
     const me = P().me();
     if (!me) { g.hidden = false; g.textContent = 'Your learner profile could not be loaded, so Friends is unavailable right now.'; return; }
     $('#app').hidden = false;
+    $('#notifBtn').disabled = false;
     P().onChange(render);
     render(P().friends());
+    if (window.TLP_CHAT) TLP_CHAT.start().catch(() => {});
     boardTimer = setInterval(() => { if (!document.hidden) loadBoard(P().friends(), true).catch(() => {}); }, 45000);
   } catch (e) {
     g.hidden = false; g.textContent = 'Something went wrong: ' + (e && e.message ? e.message : e);

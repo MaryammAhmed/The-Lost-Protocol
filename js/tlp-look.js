@@ -1,7 +1,22 @@
+/*
+ * Module: Site Appearance Customization Modal
+ * Lets learners customize font family, text color, heading effects, panel
+ * surfaces, and block styles across all pages while gating premium items
+ * behind progress milestones and saving selections with the avatar look.
+ */
+
 (function () {
   'use strict';
 
 
+  /* 
+ APPEARANCE OPTION TABLES
+ Every row is [value, label] and the value becomes a CSS class suffix
+ (see PREFIX below). An empty value means "theme default" / "off" and is
+ therefore never turned into a class. FONTS, COLORS, EFFECTS, SURFS,
+ BLOCKS, SCALES and SITEBGS are read by both the settings modal and
+ apply(), so the option lists and the preview stay in sync automatically.
+ */
   var FONTS = [['', 'Default'], ['mono', 'Monospace'], ['serif', 'Classic serif'], ['round', 'Rounded'], ['hand', 'Handwriting'], ['cond', 'Condensed'], ['type', 'Typewriter'], ['eleg', 'Elegant'], ['tech', 'Tech'], ['play', 'Playful'], ['gothic', 'Gothic'], ['script', 'Script']];
   var COLORS = [['', 'Theme default'], ['warm', 'Warm cream'], ['mint', 'Mint'], ['ice', 'Ice blue'], ['rose', 'Rose'], ['amber', 'Amber'], ['viol', 'Violet'], ['mono', 'Terminal green'], ['cyan', 'Cyan'], ['gold', 'Gold'], ['snow', 'Snow']];
   var EFFECTS = [['', 'None'], ['glow', 'Soft glow'], ['flow', 'Color flow'], ['pulse', 'Breathing glow'], ['rainbow', 'Rainbow'], ['sparkle', 'Sparkle'], ['scan', 'Shine sweep'], ['wave', 'Color wave']];
@@ -10,6 +25,14 @@
   var SCALES = [['sm', 'Compact'], ['md', 'Comfortable'], ['lg', 'Large']];
   var SITEBGS = [['auto', 'Classic orbs + grid'], ['stars', 'Starfield'], ['aurora', 'Aurora sky'], ['waves', 'Wave lines'], ['nebula', 'Nebula drift'], ['matrix', 'Digital rain'], ['bokeh', 'Bokeh'], ['orbit', 'Orbit nodes'], ['comets', 'Comet shower'], ['fireflies', 'Fireflies'], ['prism', 'Prism'], ['none', 'Clean flat']];
 
+  /* 
+ PREMIUM UNLOCKS
+ Keyed by "<row>:<value>" (e.g. "font:tech"). Each entry stores the hint
+ text shown in the select ("7 day streak") and an `ok(stats)` predicate.
+ Anything missing from this table is free. `stats()` is recalculated on
+ every check so unlocks appear as soon as the learner earns them; admins
+ bypass the checks in premiumOK().
+ */
   var PREMIUM = {
     'font:eleg': { t: 'Earn 30 stars', ok: function (s) { return s.stars >= 30; } },
     'font:tech': { t: '7-day streak', ok: function (s) { return s.streak >= 7; } },
@@ -40,6 +63,9 @@
     'sitebg:prism': { t: 'Clear 10 chapters', ok: function (s) { return s.ch >= 10; } }
   };
 
+  // Rows rendered in the settings modal: [setting key, label, options, default].
+  // apply() reuses the same order, so adding a row here automatically adds the
+  // matching preview/preference handling as long as PREFIX has an entry.
   var ROWS = [
     ['sitebg', 'Site background', SITEBGS, 'auto'],
     ['font', 'Typeface', FONTS, ''],
@@ -49,18 +75,32 @@
     ['blocks', 'Block style', BLOCKS, 'soft'],
     ['uiscale', 'Text size', SCALES, 'md']
   ];
+  // Maps a setting key to the CSS class prefix its values use on <body>.
+  // The CSS is expected to define every combination (e.g. .fnt mono, .txf glow);
+  // `uiz` is listed for future text size work but currently has no row.
   var PREFIX = { font: 'fnt-', fontcolor: 'ftc-', textfx: 'txf-', surface: 'surf-', blocks: 'blks-', uiz: 'uiz-' };
+  // Flat list of every class we might have added, used by apply() to remove
+  // stale classes in one operation before re adding the current selection.
   var ALL_CLASSES = [];
   ROWS.forEach(function (r) {
     r[2].forEach(function (o) { if (PREFIX[r[0]] && o[0]) ALL_CLASSES.push(PREFIX[r[0]] + o[0]); });
   });
 
 
+  /*  Settings persistence 
+ Look settings live in their own localStorage record per learner, are
+ merged on read with the device wide defaults and with the look stored on
+ the avatar (so a synced account carries its appearance to a new device),
+ and are mirrored back into the avatar record on every write.
+ */
   function settingsKey() {
     var id = 'guest';
     try { var l = window.TLP_AUTH && TLP_AUTH.getActiveLearner && TLP_AUTH.getActiveLearner(); if (l && l.id) id = l.id; } catch (e) {}
     return 'tlp-settings:' + id;
   }
+  // Merged view of the appearance settings. Precedence, lowest to highest:
+  // device defaults to avatar stored look to this learner's local record.
+  // The result is a plain object safe to hand to pref()/setPref().
   function settingsAll() {
     try {
       var own = JSON.parse(localStorage.getItem(settingsKey()) || '{}');
@@ -74,7 +114,11 @@
       return Object.assign(merged, own);
     } catch (e) { return {}; }
   }
+  // Read a single gameplay or accessibility preference with fallback default.
   function pref(k, def) { var v = settingsAll()[k]; return v === undefined ? def : v; }
+  // Writes one preference and fans the change out: a storage write, a DOM event
+  // for other modules (e.g. live previews), and a mirror onto the avatar look so
+  // the choice follows the account to other devices.
   function setPref(k, v) {
     var p = settingsAll(); p[k] = v;
     try { localStorage.setItem(settingsKey(), JSON.stringify(p)); } catch (e) {}
@@ -112,6 +156,7 @@
 
 
   var modal = null;
+  // Escapes HTML special characters to prevent XSS in rendered templates.
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function buildModal() {
     modal = document.createElement('div');
@@ -154,6 +199,7 @@
     };
     modal.addEventListener('click', function (e) { if (e.target === modal) close(); });
   }
+  // Open the avatar customization modal and bind focus trapping.
   function open() {
     if (!modal) buildModal();
 
@@ -171,6 +217,7 @@
   function close() { if (modal) modal.hidden = true; document.body.classList.remove('tlpm-open'); }
 
 
+  // Mount the floating Sparks balance button at the bottom right corner.
   function injectButton() {
     if (document.getElementById('lookBtn')) return;
     var b = document.createElement('button');
@@ -191,5 +238,6 @@
   window.addEventListener('tlp-auth-ready', apply);
   window.addEventListener('tlp-prefs-change', apply);
 
+  // Expose the module public API on window.
   window.TLP_LOOK = { apply: apply, open: open, pref: pref, set: setPref, premiumOK: premiumOK };
 })();

@@ -1,6 +1,16 @@
+/*
+ * Module: Campaign Narrative and Act Dialogue
+ * Holds the five story acts, guardian encounters, opening sequence, and
+ * victory finale adapted for four reading levels (Grades 1 to 6, Grades 7
+ * to 10, Grades 11 to 12, and College and Adult) along with lookup helpers.
+ */
+
 (function () {
   'use strict';
 
+  /* ==== Cast ==== */
+  // Speaker table: single letter keys keep the dialogue data compact. cls is
+  // the CSS class that styles each character's line in the story overlay.
   var WHO = {
     r: { name: 'R-067', cls: 'sp-r' },
     u: { name: 'RoboUnison', cls: 'sp-u' },
@@ -8,10 +18,17 @@
     s: { name: 'System log', cls: 'sp-s' }
   };
 
+  // Age adaptation. "g16" (grades 1 to 6) gets the gentler "k" variant; every
+  // other path uses the standard "d" text. pick() falls back to d whenever a
+  // scene has no child specific copy.
   var isKid = function (path) { return path === 'g16'; };
   var pick = function (path, o) { return isKid(path) && o.k ? o.k : o.d; };
 
 
+  /* ==== Story data ==== */
+  // Opening cinematic. Each scene is an array of [speaker, text] pairs; the
+  // d/k split provides the standard and child friendly versions of the same
+  // beat. objective and button are consumed by the cinematic renderer.
   var OPENING = {
     title: 'System Restart',
     scenes: [
@@ -40,6 +57,10 @@
   };
 
 
+  // One entry per main section. "d" and "k" are the intro lines, "end" holds
+  // the act ending lines. Act 4 also has an "n" variant selected for the two
+  // older paths where the island reveal is told differently; Act 6 ends empty
+  // because the finale handles it.
   var ACTS = [
     { title: 'Act 1 · The Basics',
       d: [['l', 'Start with the local systems. Every big machine begins with small, ordered steps.'],
@@ -117,6 +138,8 @@
   ];
 
 
+  // Per chapter briefing (b) and victory (w) lines. "wn" is an alternate win
+  // line used for the two older paths, selected in the win() API below.
   var CH = {
     4:  { b: [['u', 'Instructions run in order, top to bottom. Let us restart the power terminal.']],
           w: [['s', 'Local power restored. A damaged facility map flickers on.']] },
@@ -183,6 +206,7 @@
   };
 
 
+  // Guardian intro (i) and outro (o) dialogue, keyed by chapter index.
   var BOSS = {
     3:  { i: [['u', 'The Glitch is a corrupted leftover of the emergency sequence. It remembers every move.']],
           o: [['l', 'It was trying to isolate a failing part, but the safeguards were bypassed.']] },
@@ -202,6 +226,8 @@
   };
 
 
+  // Finale after the last guardian. Like the opening, each scene has standard
+  // and child friendly variants.
   var ENDING = {
     title: 'The Lost Protocol, restored',
     scenes: [
@@ -228,6 +254,8 @@
   };
 
 
+  // Failure nudges are shown in rotation rather than at random so the same
+  // learner does not see the same line twice in a row.
   var FAIL = [
     ['u', 'Not yet. Read the mission once more, then change just one block.'],
     ['u', 'Close! Check the order of your blocks.'],
@@ -240,6 +268,8 @@
 
 
 
+  // "What you learned" summaries, one array per chapter. These are also fed to
+  // the narration and the post mission learned panel.
   var LEARN = [
     ['A variable is a labelled box that remembers a value.',
      'set puts a value in the box. change adds to it: change by 3 is addition, and change by minus 1 is subtraction.',
@@ -336,13 +366,23 @@
   ];
 
 
+  /* ==== Rendering helpers ==== */
+  // Builds one styled dialogue line. d is a stagger delay in seconds so lines
+  // fade in one after another; the inline animation keeps the markup portable
+  // across pages without extra CSS class setup.
   function line(pair, d) {
     var w = WHO[pair[0]] || WHO.s;
     return '<div class="sline ' + w.cls + '" style="opacity:0;transform:translateY(10px);animation:storyLineIn .5s ' + (d || 0) + 's ease both"><b>' + w.name + '</b><span>' + pair[1] + '</span></div>';
   }
+  // lines renders a whole array with a 0.38s stagger; plain flattens the same
+  // array into "Speaker: text" for speech synthesis and aria live output.
   function lines(arr) { return (arr || []).map(function (p, i) { return line(p, i * 0.38); }).join(''); }
+  // Handle plain logic.
   function plain(arr) { return (arr || []).map(function (p) { return (WHO[p[0]] || WHO.s).name + ': ' + p[1]; }).join(' '); }
 
+  /* ==== Progression aware lookups ==== */
+  // Finds which section a chapter belongs to by scanning the shared SEC table.
+  // Returns the section's stable id (or its index) and 1 when not found.
   function sectionOf(ci) {
     var SECS = (typeof SEC !== 'undefined') ? SEC : [];
     for (var i = 0; i < SECS.length; i++) {
@@ -351,6 +391,8 @@
     }
     return -1;
   }
+  // Returns the section index only when ci is the first chapter in it, so the
+  // act intro is shown once rather than on every mission.
   function firstInSection(ci) {
     var si = sectionOf(ci), SECS = (typeof SEC !== 'undefined') ? SEC : [], sx = null;
     for (var i = 0; i < SECS.length; i++) if ((SECS[i].id !== undefined ? SECS[i].id : i) === si) sx = SECS[i];
@@ -358,6 +400,8 @@
   }
 
 
+  // True when every mission in the section has at least one star. Used to gate
+  // act dialogue and act endings. Progress keys are "chapter level" pairs.
   function sectionCompleted(si) {
     try {
       var prog = JSON.parse(localStorage.getItem('tlp-prog') || '{}');
@@ -373,12 +417,17 @@
   }
 
 
+  // Admin preview bypasses story gating so staff can read any act early.
   function isAdmin() {
     try {
       return localStorage.getItem('tlp-admin') === '1' || document.body.classList.contains('admin-mode');
     } catch (e) { return false; }
   }
 
+  /* ==== Public API ==== */
+  // Everything the game page needs: path adapted scenes, act/brief/win text,
+  // boss lines, failure nudge rotation, and the "seen" flags that stop the
+  // opening or ending playing twice.
   window.TLP_STORY = {
     WHO: WHO,
     opening: function (path) {

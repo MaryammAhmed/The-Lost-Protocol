@@ -1,3 +1,10 @@
+/*
+ * Module: SVG Robot Avatar Builder and Unlocks
+ * Constructs layered SVG robot portraits with customizable palettes, hats,
+ * visors, speech plates, and animations. Checks star, streak, and boss
+ * unlock requirements and persists changes via the save_avatar RPC.
+ */
+
 (function () {
   'use strict';
   var A = function () { return window.TLP_AUTH; };
@@ -157,6 +164,7 @@
     { key: 'pet',    title: 'Pet',       items: PETS },
     { key: 'anim',   title: 'Animation', items: ANIMS }
   ];
+  // Locate a block object and its parent list in the script tree by ID.
   function find(group, id) {
     var g = GROUPS.filter(function (x) { return x.key === group; })[0];
     if (!g) return null;
@@ -210,6 +218,7 @@
   function isAdmin() {
     try { return !!(A() && A().isCurrentUserAdmin && A().isCurrentUserAdmin()); } catch (e) { return false; }
   }
+  // Checks whether an avatar cosmetic item is unlocked for the learner.
   function unlocked(item, stats, group) {
     if (adminMode && !viewAsPlayer) return true;
 
@@ -218,6 +227,7 @@
     } catch (e) {}
     return item.req(stats);
   }
+  // Return the human readable unlock hint for a locked cosmetic item.
   function hintFor(item, stats, group) {
     if (adminMode && !viewAsPlayer) return 'Unlocked for administrators.';
     if (unlocked(item, stats, group)) return 'Unlocked — equip it below.';
@@ -226,10 +236,13 @@
 
   var cfg = { animal: 'robot', b: 'blue', gear: 'none', hat: 'none', face: 'std', speech: '', pet: 'none', anim: 'idle', pal: null, look: {}, updatedAt: 0 };
   var loaded = false, loadedLearner = '', lookT = null, saveSeq = 0, syncNoticeAt = 0;
+  // Returns the active non guest learner ID for social and chat features.
   function learnerId() {
     try { var l = A() && A().getActiveLearner ? A().getActiveLearner() : null; return l && l.id || 'default'; } catch (e) { return 'default'; }
   }
+  // Build the localStorage key for storing a learner avatar configuration.
   function avatarKey(id) { return 'tlp-avatar:' + id; }
+  // Read the saved avatar object from localStorage safely.
   function localAvatar(id) {
     var raw = null;
     try { raw = localStorage.getItem(avatarKey(id)); } catch (e) {}
@@ -272,6 +285,7 @@
     return out;
   }
 
+  // Normalizes an avatar configuration object with safe defaults.
   function normalize(c) {
     c = c || {};
     var out = {};
@@ -286,6 +300,7 @@
     out.updatedAt = avatarTime(c.updatedAt);
     return out;
   }
+  // Loads state from localStorage and merges any synced cloud data.
   function load() {
     var id = learnerId();
     if (loaded && loadedLearner === id) return;
@@ -301,6 +316,7 @@
     cfg = normalize(mergeAvatar(local, av && typeof av === 'object' ? av : null));
     try { localStorage.setItem(avatarKey(id), JSON.stringify(cfg)); } catch (e) {}
   }
+  // Saves the avatar configuration locally and syncs it via Supabase RPC.
   function save() {
     load();
     var id = loadedLearner;
@@ -327,6 +343,7 @@
       cfg.updatedAt = avatarTime(synced.updatedAt) || cfg.updatedAt;
       try { localStorage.setItem(avatarKey(id), JSON.stringify(cfg)); } catch (e) {}
       try { l.avatar = synced; } catch (e) {}
+      try { document.dispatchEvent(new CustomEvent('tlp-avatar-change')); } catch (e) {}
       if (label) label.textContent = 'AUTO-SAVED';
     }).catch(function () {
       if (learnerId() !== id || request !== saveSeq) return;
@@ -338,6 +355,7 @@
       }
     });
   }
+  // Display a temporary notification banner above the workspace.
   function showToast(text) {
     var m = document.getElementById('avToast');
     if (!m) {
@@ -349,6 +367,7 @@
     clearTimeout(m._t);
     m._t = setTimeout(function () { m.classList.remove('on'); }, 4200);
   }
+  // Apply a newly unlocked or purchased avatar option and refresh mounted previews.
   function equip(group, id) {
     var it = find(group, id);
     if (!it) return;
@@ -752,6 +771,7 @@
     return '<g transform="' + hatTransform(fit) + '">' + hat + '</g>';
   }
   var svgSeq = 0;
+  // Build the full inline SVG robot or animal avatar portrait string.
   function svg(cfgIn, px) {
     var c = normalize(cfgIn || cfg);
     var b = bodyOf(c), h = hatOf(c), f = faceOf(c), s = speechOf(c), an = animalOf(c);
@@ -795,6 +815,7 @@
       '<radialGradient id="' + gid + 'core" cx="32%" cy="25%"><stop offset="0" stop-color="#fff"/><stop offset=".36" stop-color="' + rc2 + '"/><stop offset="1" stop-color="' + shade(rc2, -40) + '"/></radialGradient></defs>' +
       '</svg>';
   }
+  // Escapes HTML special characters to prevent XSS in rendered templates.
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function animClass(cfgIn, fxEnabled) {
   var c = normalize(cfgIn || cfg);
@@ -804,6 +825,7 @@
 
 
 
+  // Render a compact inline SVG avatar badge suitable for headers and leaderboards.
   function mini(cfgIn, px) {
     var c = normalize(cfgIn || {});
     var fx = true;
@@ -829,6 +851,7 @@
     if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   }
+  // Create the avatar customization modal DOM on first open.
   function ensureModal() {
     if (modal) return modal;
     modal = document.createElement('div');
@@ -857,6 +880,7 @@
     };
     return modal;
   }
+  // Render category tabs, preview canvas, and unlock cards inside the avatar modal.
   function renderOpen() {
     if (!modal || modal.hidden) return;
     var st = todayProg();
@@ -948,6 +972,7 @@
     }, 600);
   }
 
+  // Open the avatar customization modal and bind focus trapping.
   function open() {
     ensureModal();
     load();
@@ -966,6 +991,7 @@
 
 
 
+  // Render the equipped avatar SVG into a specified DOM container.
   function mount(el) {
     if (!el || el.querySelector('.av-btn')) return el && el.querySelector('.av-btn');
     load();
@@ -1002,6 +1028,7 @@
     renderOpen();
     try { document.dispatchEvent(new CustomEvent('tlp-avatar-change')); } catch (e) {}
   });
+  // Expose the module public API on window.
   window.TLP_AVATAR = {
     mount: mount, open: open, mini: mini, svg: svg,
 

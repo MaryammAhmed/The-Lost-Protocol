@@ -1,3 +1,10 @@
+/*
+ * Module: Realtime Presence and Friends Directory
+ * Tracks online learners over Supabase Realtime channels, shares current
+ * page activity labels, manages friend requests and blocks, and notifies
+ * connected learners when friend status or notifications change.
+ */
+
 (function () {
   'use strict';
   if (window.TLP_PRESENCE) return;
@@ -12,9 +19,11 @@
   var generation = 0, reloadQueue = Promise.resolve(), serverError = '', serverBlocked = false;
   var dataChannelReady = false, dataChannelError = '';
 
+  // Normalize Player ID input by uppercasing and stripping spaces.
   function normPid(v) {
     return String(v == null ? '' : v).trim().toUpperCase().replace(/\s+/g, '');
   }
+  // Verify that a Player ID matches the expected format.
   function validPid(v) { return /^TLP-[A-Z0-9-]{4,24}$/.test(v); }
   function storeKey() { return 'tlp-friends:' + (me ? me.id : 'guest'); }
   function readList() {
@@ -26,28 +35,30 @@
   }
   function writeList(v) { try { localStorage.setItem(storeKey(), JSON.stringify(v.slice(0, 100))); } catch (e) {} }
   function requireMe() {
-    if (!me) throw new Error('Sign in with a learner account first.');
+    if (!me) throw new Error('Sign in with a learner or administrator account first.');
   }
   function rpcUnavailable(error) {
     var code = error && error.code;
     var message = String(error && error.message || '');
     return code === 'PGRST202' || code === '42883' || /could not find.*function|schema cache/i.test(message);
   }
+  // Extracts a user friendly error message from an RPC or network error.
   function errorText(error) {
     return String(error && error.message || error || 'Something went wrong. Please try again.');
   }
-  function avatarOf(learner) {
-    if (learner && learner.avatar && typeof learner.avatar === 'object') return learner.avatar;
-    try {
-      if (window.TLP_AVATAR && TLP_AVATAR.get) return TLP_AVATAR.get();
-    } catch (e) {}
-    return null;
+  function friendLearner() {
+    return A() && A().getFriendsLearner ? A().getFriendsLearner() : null;
   }
+  function avatarOf(learner) {
+    return learner && learner.avatar && typeof learner.avatar === 'object' ? learner.avatar : null;
+  }
+  // Read the active learner name and Player ID.
   function currentIdentity(id, gen) {
-    return generation === gen && !!me && me.id === id && !!A() && !!A().getActiveLearner && String(A().getActiveLearner().id) === id;
+    var learner = friendLearner();
+    return generation === gen && !!me && me.id === id && !!learner && String(learner.id) === id;
   }
   function requireCurrent(id, gen) {
-    if (!currentIdentity(id, gen)) throw new Error('Your active learner changed. Refresh Friends before trying again.');
+    if (!currentIdentity(id, gen)) throw new Error('Your Friends profile changed. Refresh Friends before trying again.');
   }
   function requireServer() {
     requireMe();
@@ -59,12 +70,13 @@
       learner_id: me.id,
       player_id: me.player_id,
       name: me.name,
-      avatar: avatarOf(A().getActiveLearner && A().getActiveLearner()),
+      avatar: avatarOf(friendLearner()),
       activity: activity || 'Browsing the Nexus',
       page: location.pathname.split('/').pop() || 'index.html',
       at: Date.now()
     };
   }
+  // Publish current page activity on the Supabase Realtime presence channel.
   function track() {
     if (!ch || !me) return;
     try { ch.track(payload()); } catch (e) {}
@@ -182,6 +194,7 @@
     serverBlocked = true;
     emit();
   }
+  // Fetch accepted friends, pending requests, and notifications from Supabase.
   function reload(silent) {
     if (!serverMode || !me || !A() || !A().supabase) return Promise.resolve();
     var id = me.id, gen = generation;
@@ -268,7 +281,7 @@
       if (!A() || !A().init) return;
       return A().init().then(function () {
         if (!A().isCloudConfigured || !A().isCloudConfigured()) return;
-        var l = A().getActiveLearner && A().getActiveLearner();
+        var l = friendLearner();
         if (!l || l.isGuest || !l.id) return;
         me = {
           id: String(l.id),
@@ -293,7 +306,7 @@
     track();
   }
   function meInfo() {
-    return me ? { id: me.id, name: me.name, player_id: me.player_id, avatar: avatarOf(A().getActiveLearner && A().getActiveLearner()) } : null;
+    return me ? { id: me.id, name: me.name, player_id: me.player_id, avatar: avatarOf(friendLearner()) } : null;
   }
   function friends() {
     if (!me) return [];
@@ -343,6 +356,7 @@
     friendRequests.incoming = friendRequests.incoming.filter(function (r) { return r.request_id !== requestId; });
     friendRequests.outgoing = friendRequests.outgoing.filter(function (r) { return r.request_id !== requestId; });
   }
+  // Send a friend request by Player ID via the send_friend_request RPC.
   async function sendFriendRequest(pid) {
     await booted;
     requireMe();
@@ -389,6 +403,7 @@
     list.push(entry); writeList(list); emit();
     return entry;
   }
+  // Accept or decline an incoming friend request via RPC.
   async function respondRequest(requestId, accept) {
     await booted;
     requireServer();
@@ -405,6 +420,7 @@
     scheduleReload();
     return result;
   }
+  // Cancel an outgoing friend request via RPC.
   async function cancelRequest(requestId) {
     await booted;
     requireServer();
@@ -417,6 +433,7 @@
     scheduleReload();
     return res.data || { status: 'cancelled' };
   }
+  // Remove an existing friendship symmetrically via RPC.
   async function removeFriend(pid) {
     await booted;
     requireMe();
@@ -444,6 +461,7 @@
   }
   function notificationList() { return notifications.slice(); }
   function unreadCount() { return notifications.filter(function (n) { return n && !n.read_at; }).length; }
+  // Mark unread friend notifications as read.
   async function markNotificationsRead() {
     if (!serverMode) return 0;
     requireServer();
@@ -469,6 +487,7 @@
     if (!A() || !A().getPublicPlayer) return null;
     return A().getPublicPlayer(pid);
   }
+  // Fetches the latest conversations, invites, and block list from Supabase.
   async function refresh() {
     await booted;
     if (serverBlocked) await retryServer();
@@ -496,6 +515,7 @@
     };
   }
 
+  // Expose the module public API on window.
   window.TLP_PRESENCE = {
     start: start, setActivity: setActivity, me: meInfo, friends: friends,
     addFriend: addFriend, sendFriendRequest: sendFriendRequest, removeFriend: removeFriend,
@@ -508,8 +528,8 @@
   };
 
   window.addEventListener('tlp-auth-ready', function () {
-    if (me && A() && A().getActiveLearner) {
-      var l = A().getActiveLearner();
+    if (me && A() && A().getFriendsLearner) {
+      var l = A().getFriendsLearner();
       if (!l || String(l.id) !== me.id) {
         generation++;
         if (beat) clearInterval(beat);

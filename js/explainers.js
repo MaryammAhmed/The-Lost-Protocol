@@ -1,14 +1,27 @@
+/*
+ * Module: Interactive Lesson Explainers
+ * Renders step by step visual diagrams inside mission briefings for core
+ * concepts including variables, loops, conditionals, functions, scope,
+ * arrays, recursion, and binary operations with synchronized narration.
+ */
+
 (function () {
   'use strict';
 
+  /* Small HTML builders. Every element carries data at="step" so the renderer can light up the pieces that belong to the current explanation step. */
   const el = (cls, at, html) => '<span class="ex-el ' + cls + '" data-at="' + at + '">' + html + '</span>';
   const ln = (at, cls) => '<i class="ex-el ln ' + (cls || '') + '" data-at="' + at + '"></i>';
+  // Strips markup and collapses whitespace before text goes to speech output.
   const text = (s) => String(s).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 
 
 
 
 
+  /* ==== Scene catalogue ==== */
+  // Each scene is a tiny diagram plus 2 to 3 caption steps. "stage" is the markup
+  // with data at step numbers, and "steps" holds the matching captions. Scenes
+  // are pure data so they can be reused across chapters and age paths.
   const SCENES = {
     box: {
       name: 'A variable',
@@ -257,12 +270,22 @@
 
 
 
+  /* ==== Chapter mapping ==== */
+  // Index = chapter number, value = scene id. Boss and review chapters reuse a
+  // nearby concept, which is why some ids repeat ("boss" appears five times).
   const MAP = ['box', 'loop', 'fork', 'boss', 'seq', 'lock', 'type', 'cast', 'string', 'boss',
     'op', 'array', 'io', 'note', 'boss', 'func', 'scope', 'recurs', 'bits', 'boss',
     'byte', 'convert', 'binmath', 'bitops', 'boss', 'bug', 'search', 'best', 'slim', 'boss'];
 
+  /* ==== Runtime state ==== */
+  // cur is the mounted scene (or null). run is a monotonically increasing token:
+  // async narration captures its value and refuses to update the UI after a
+  // stop/remount, which prevents stale timers from touching a new figure.
   let cur = null, run = 0;
 
+  // Moves the explainer to step n. The clamp keeps callers safe at the ends;
+  // each data at node gets one of three states (done/current/future) and the
+  // caption, counter, dots and button disabled states are kept in sync.
   function setStep(n) {
     if (!cur) return;
     const steps = cur.scene.steps;
@@ -282,6 +305,9 @@
     cur.next.disabled = step === steps.length - 1;
   }
 
+  // Mounts the explainer for a chapter into a <figure>. Returns the state
+  // object, or null when the figure or scene is missing. Existing narration is
+  // stopped first, and the generated controls are wired to setStep.
   function mount(fig, chapter) {
     stop();
     const id = MAP[chapter];
@@ -307,12 +333,17 @@
     return cur;
   }
 
+  // Cancels any running narration and invalidates in flight async work by
+  // bumping the run token. Voice is optional (it may not be loaded on a page).
   function stop() {
     run++;
     if (cur) cur.playing = false;
     try { if (window.TLP && TLP.Voice) TLP.Voice.stop(); } catch (e) {}
   }
 
+  // Narrates the remaining steps using the shared Voice module, falling back to
+  // a timer when speech is unavailable. The captured run token makes the
+  // callback a no op if the user stops or remounts mid way.
   function narrate(onend) {
     if (!cur) { if (onend) onend(); return; }
     stop();
@@ -320,6 +351,7 @@
     if (cur.step >= cur.scene.steps.length - 1) setStep(0);
     const from = cur.step, steps = cur.scene.steps.slice(from);
     cur.playing = true;
+    // Evaluate mission completion, calculate stars from block efficiency, and open the result modal.
     const finish = () => { if (currentRun !== run || !cur) return; cur.playing = false; if (onend) onend(); };
     if (window.TLP && TLP.Voice && TLP.Voice.speakSteps) {
       TLP.Voice.speakSteps(steps.map(text), (i) => { if (currentRun === run) setStep(from + i); }, finish);
@@ -329,6 +361,9 @@
     }
   }
 
+  /* ==== Public API ==== */
+  // has/html let the game decide whether to reserve space for the figure;
+  // mounted lets the lesson's "Narrate" button reuse the active explainer.
   window.TLP_EXPLAIN = {
     has: (chapter) => !!SCENES[MAP[chapter]],
     html: (chapter) => SCENES[MAP[chapter]] ? '<figure class="ex" id="ex" aria-label="Lesson explainer"></figure>' : '',

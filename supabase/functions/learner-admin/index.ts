@@ -1,13 +1,28 @@
 // deno-lint-ignore-file
+
+/*
+ * Edge Function: Parent and Educator Learner Administration
+ * Verifies the caller JWT and parent role, enforces per educator learner
+ * caps, creates managed learner credentials on the server using the service
+ * role key, and handles educator initiated password resets.
+ */
+
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
+// CORS is locked to ALLOWED_ORIGIN when that secret is set; the wildcard is a
+// convenience for local development only.
 const CORS = {
   "Access-Control-Allow-Origin": Deno.env.get("ALLOWED_ORIGIN") ?? "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
+// Small JSON response helper so every branch returns CORS headers consistently.
 const json = (b, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
+// Strips control characters and angle brackets (log/HTML injection), collapses
+// whitespace, then truncates. Used for every free text field from the client.
 const clean = (v, n) => String(v ?? "").replace(/[\u0000-\u001f\u007f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
+// Managed learners sign in with a synthetic email built from their Player ID.
+// Path and difficulty ids must match the values the client and database expect.
 const DOMAIN = "learner.lostprotocol.app";
 const PATHS = ["g16", "g710", "g1112", "adult"];
 const DIFFS = ["beg", "int", "pro"];

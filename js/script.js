@@ -1,12 +1,26 @@
+/*
+ * Module: Home Page Controller
+ * Powers index.html with the canvas rain effect, skippable intro sequence,
+ * glitch title triggers, hash routing for the About view, PWA install tips,
+ * the live player tally, Today summary card, and offline feedback queue.
+ */
+
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const root = document.documentElement;
 const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+/*
+ * Home page controller. * * The page is mostly atmosphere: a mood hue system that recolours the whole * site through the CSS custom property h, a code rain canvas, pointer * effects, and scroll reveals. On top of that sit the functional pieces: the * intro sequence, a tiny hash router, the today card backed by saved progress, * the install prompt, and the feedback modal (which posts to a Google Apps * Script endpoint and queues failures locally). */
+
+/* ==== Mood / appearance state ==== */
+// Each mood is a name plus a hue in degrees. The hue drives every accent colour.
 const MOODS = [["Ocean", 200], ["Dusk", 265], ["Rose", 340], ["Amber", 32], ["Moss", 145]];
 let hue = 200;
 let auto = true;
 let saved = null;
 
+// Restore the previously chosen mood. Storage can throw in private browsing,
+// so a failed read simply falls back to the drifting "auto" mode.
 try {
     saved = localStorage.getItem('tlp-mood');
 } catch (e) {
@@ -17,6 +31,8 @@ if (saved && saved !== 'auto') {
     hue = +saved;
 }
 
+// Applies a hue to the document and keeps the module level value in sync.
+// Everything visual reads h, so one write repaints the theme.
 const setHue = h => {
     hue = h;
     root.style.setProperty('--h', h.toFixed(1));
@@ -24,6 +40,8 @@ const setHue = h => {
 
 $('#themes').insertAdjacentHTML('beforeend', MOODS.map(([n, h]) => `<button class="sw" data-v="${h}" title="${n}" aria-label="${n}" style="background:hsl(${h} 75% 58%)"></button>`).join('') + '<button class="sw auto" data-v="auto" title="Drift between moods" aria-label="Drift between moods"></button>');
 
+// Reflects the current selection on the swatch buttons: in auto mode only the
+// "drift" swatch is active, otherwise the matching hue swatch is highlighted.
 function mark() {
     $$('.sw').forEach(s => s.classList.toggle('on', auto ? s.dataset.v === 'auto' : s.dataset.v == String(hue)));
 }
@@ -31,6 +49,9 @@ function mark() {
 let tw;
 let tweening = false;
 
+// Animates the hue to a target over 700ms. The delta is wrapped into the
+// shortest arc ( 180..180) so a jump from 340 to 20 does not spin the long way
+// round the colour wheel; the cubic ease out makes the change feel soft.
 function goHue(t) {
     cancelAnimationFrame(tw);
     tweening = true;
@@ -49,6 +70,8 @@ function goHue(t) {
     })(t0);
 }
 
+// Wire each swatch: pick a random drift target for auto, otherwise go to the
+// swatch's hue, persist the choice, and refresh the active indicator.
 $$('.sw').forEach(s => s.onclick = () => {
     const v = s.dataset.v;
     auto = v === 'auto';
@@ -63,12 +86,19 @@ $$('.sw').forEach(s => s.onclick = () => {
 setHue(hue);
 mark();
 
+// Slow automatic colour drift. 50ms ticks with a 0.6 degree step give a calm,
+// continuous shift without touching layout; disabled for reduced motion or
+// while a manual tween is already running.
 setInterval(() => {
     if (auto && !still && !tweening) {
         setHue((hue + .6) % 360);
     }
 }, 50);
 
+/* ==== Code rain canvas ==== */
+// One falling character per column. Columns remember their vertical position
+// in font size units; the background colour is sampled periodically so the
+// rain blends with whichever theme is active.
 const cv = $('#rain');
 const cx = cv.getContext('2d');
 const GL = '01{}[]<>/=+;()#$%&LOGIC';
@@ -84,6 +114,8 @@ let bgm = [8, 12, 16];
 
 
 
+// Resizes the canvas to the viewport and rebuilds the column array. A random
+// starting height staggers the drops instead of releasing them in one row.
 function fit() {
     cv.width = innerWidth;
     cv.height = innerHeight;
@@ -94,6 +126,9 @@ addEventListener('resize', fit);
 addEventListener('pointermove', e => mx = e.clientX);
 fit();
 
+// Draws one rain frame. A translucent fill fades the previous frame to create
+// trails, then each column prints a glyph tinted by hue and proximity to the
+// pointer (the "near" value brightens characters around the cursor).
 function rain() {
     if (document.hidden || document.body.classList.contains('calm')) {
         return;
@@ -117,8 +152,12 @@ function rain() {
     });
 }
 
+// Frame throttle at roughly 20fps: the rain is decorative, so skipping frames
+// keeps the canvas cheap on low powered devices while requestAnimationFrame
+// still pauses automatically in background tabs.
 let rl = 0;
 
+// Handle loop logic.
 function loop(t) {
     if (t - rl > 50) {
         rl = t;
@@ -134,6 +173,8 @@ if (!still) {
 let lastG = 0;
 let lastB = 0;
 
+// Spawns a single short lived glyph that flies outward and fades. Used for the
+// cursor trail and the click burst; the element removes itself on finish.
 function glyph(x, y, dx, dy, dur) {
     const g = document.createElement('span');
     g.className = 'glyph';
@@ -143,6 +184,11 @@ function glyph(x, y, dx, dy, dur) {
     g.animate([{ transform: 'translate(0,0) scale(1)', opacity: .95 }, { transform: `translate(${dx}px,${dy}px) scale(.4) rotate(${dx}deg)`, opacity: 0 }], { duration: dur, easing: 'ease-out' }).onfinish = () => g.remove();
 }
 
+/* ==== Pointer and scroll effects ==== */
+// Pointer move does three jobs: it feeds parallax ( px/ py), emits a sparse
+// glyph trail for mouse users, and tilts nearby buttons by storing a small
+// offset ( bx/ by) that CSS reads. Timestamps gate the work so a high rate
+// pointer does not flood the main thread.
 addEventListener('pointermove', e => {
     if (still || document.body.classList.contains('calm')) {
         return;
@@ -171,6 +217,8 @@ addEventListener('pointermove', e => {
     }
 });
 
+// Click anywhere (except on interactive controls) for a nine glyph radial
+// burst. Angles are spread by 9 and jittered so the pattern never looks canned.
 addEventListener('pointerdown', e => {
     if (still || document.body.classList.contains('calm') || e.target.closest('.btn,.sw')) {
         return;
@@ -182,11 +230,16 @@ addEventListener('pointerdown', e => {
     }
 });
 
+// Reading progress bar: percentage of the scrollable height that has passed.
+// Guard against a non scrolling page (h <= 0) to avoid division by zero.
 addEventListener('scroll', () => {
     const h = document.documentElement.scrollHeight - innerHeight;
     $('#prog').style.width = (h > 0 ? scrollY / h * 100 : 0) + '%';
 }, { passive: true });
 
+// Splits text into per character spans so CSS can animate each letter. Words
+// are wrapped first (preserving spaces) and the original string is kept in
+// aria label, while the generated spans are hidden from assistive tech.
 function split(el) {
     el.setAttribute('aria-label', el.textContent);
     const walk = n => [...n.childNodes].forEach(c => {
@@ -217,6 +270,8 @@ function split(el) {
     walk(el);
 }
 
+// Reveal on scroll observer: adds .in once, stops observing, and clears the
+// stagger delay afterwards so later transitions are not delayed.
 const rio = new IntersectionObserver(es => es.forEach(e => {
     if (e.isIntersecting) {
         e.target.classList.add('in');
@@ -225,6 +280,8 @@ const rio = new IntersectionObserver(es => es.forEach(e => {
     }
 }), { threshold: .15 });
 
+// Tags fact rows and labels for staggered reveal; i % 4 creates a repeating
+// four step cascade rather than a single long delay.
 function reveals(c) {
     $$('.facts,.label', c).forEach((el, i) => {
         el.classList.add('rv');
@@ -236,6 +293,9 @@ function reveals(c) {
 split($('.hero h1'));
 reveals($('#home'));
 
+/* ==== Intro sequence ==== */
+// Build the animated title one span per character. The non breaking space keeps
+// the gap visible, and every span is pre paused until the curtain opens.
 const ttl = $('#ttl');
 
 "The Lost Protocol".split('').forEach((c, i) => {
@@ -246,11 +306,15 @@ const ttl = $('#ttl');
     ttl.appendChild(s);
 });
 
+// Second stage of the intro: reveal the tagline and start the title letters.
+// 5300ms lines up with the CSS timeline of the first stage.
 let t1 = setTimeout(() => {
     $('#intro').classList.add('two');
     $$('#ttl span').forEach(s => s.style.animationPlayState = 'running');
 }, 5300);
 
+// Dismisses the intro for this browser and remembers it. The 1s delay matches
+// the fade out animation before the overlay is removed from the DOM.
 function leave() {
     clearTimeout(t1);
     try {
@@ -264,6 +328,7 @@ function leave() {
 $('#enter').onclick = leave;
 $('#skip').onclick = leave;
 
+// Returning visitors skip the intro entirely so the home page is immediate.
 try {
     if (localStorage.getItem('tlp-seen')) {
         clearTimeout(t1);
@@ -272,6 +337,8 @@ try {
 } catch (e) {
 }
 
+// "Replay intro" clears the flag and reloads rather than trying to rebuild the
+// staged animation state in place.
 $('#replay').onclick = e => {
     e.preventDefault();
     try {
@@ -282,6 +349,9 @@ $('#replay').onclick = e => {
 };
 
 
+/* ==== Effects toggle ==== */
+// Mirror the shared FX preference onto this page. TLP is optional (other pages
+// load it), so guard before touching it.
 function fxSet() {
     if (window.TLP) { TLP.FX.apply(); }
 }
@@ -298,6 +368,9 @@ fxSet();
 
 
 
+/* ==== Install prompt ==== */
+// Browsers differ here: Chrome/Edge fire beforeinstallprompt, while iOS has no
+// programmatic install, so iPhone/iPad users get a manual "how to" tip.
 const installBtn = $('#install');
 const installTip = $('#installTip');
 const alreadyInstalled = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -305,6 +378,8 @@ const iosDevice = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.pl
 let installEvent = null;
 let installTipTimer = 0;
 
+// Shows the iOS instructions and auto hides them after a while; repeated taps
+// reset the timer instead of stacking timeouts.
 function showInstallTip() {
     installTip.hidden = false;
     clearTimeout(installTipTimer);
@@ -341,11 +416,17 @@ if (installBtn && !alreadyInstalled) {
         });
     }
 }
+/* ==== About page data ==== */
+// Author profile used by the #/about route. Kept inline because the page is a
+// single static document with no build step.
 const ME={photo:"assets/Screenshot_20261013_112542.jpg",name:"Joumana Amir Eldeeb",lines:[
 "I'm Joumana, a final-year student at the Faculty of Computer Studies. The Lost Protocol is my final-year project, supervised by Dr. Ramadan Babers.",
 "I picked this idea because programming can feel abstract when you are just starting out. Loops, variables and logic are much easier to understand when you can watch a little robot do exactly what your code says.",
 "I built The Lost Protocol as a web game so anyone can play it in a browser with nothing to install. It has five sections, twenty chapters and five guardians to defeat, plus optional Bonus sections: four Mastery missions and a sixth guardian.",
 "If you are new to coding, I hope this makes it feel a lot less scary. Thanks for stopping by."]};
+// Renders the about view into #aboutme and wires the optional portrait picker.
+// A chosen photo is downscaled to at most 900px and stored as a JPEG data URL
+// so it survives reloads without needing a server.
 function meView(){
 const el=$('#aboutme');
 el.innerHTML=`<div class="wrap"><div class="me"><div><div class="frame"><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i><label class="photo empty" id="ph" tabindex="0" aria-label="Add your picture"><img id="phimg" alt="Portrait of ${ME.name}" hidden><span id="phtxt">Click to add your picture<small>JPG or PNG</small></span><input id="phin" type="file" accept="image/*" hidden></label></div><span class="cap">${ME.name}</span></div><div class="me-text"><span class="kick">about me</span><h1>Hi, I'm <em>${ME.name.split(' ')[0]}</em></h1>${ME.lines.map(t=>`<p>${t}</p>`).join('')}<a class="btn" href="#/">← Back to the game</a></div></div></div>`;
@@ -363,6 +444,9 @@ r.readAsDataURL(f)}}
 
 
 
+/* ==== Hash router ==== */
+// Only two views exist, so the router toggles hidden instead of swapping pages.
+// The document title and nav state are updated for accessibility and history.
 function route() {
     const ab = location.hash.replace('#/', '') === 'about';
     $('#home').hidden = ab;
@@ -382,6 +466,8 @@ addEventListener('hashchange', route);
 route();
 
 
+// Random ambient glitch: briefly adds .on to glitch elements and occasionally
+// zaps the whole body. Reschedules itself with a 3.5 to 8.5s random interval.
 function glitchTick() {
     if (!document.body.classList.contains('calm') && !still && !document.hidden) {
         $$('.glitch').forEach(g => {
@@ -398,9 +484,14 @@ function glitchTick() {
 
 setTimeout(glitchTick, 1800);
 
+/* ==== Player tally ==== */
+// Optional remote count from the Apps Script sheet. When empty, only the local
+// tlp players map is used, so the page still works fully offline.
 const TALLY_URL = 'https://script.google.com/macros/s/AKfycbwvRM3L2nG52o5t1Rfzu0qFn1zKEN3JZTFTVHHt9ehh3eyla89hO9wR2Wp_WpmEVs3t/exec';
 let remoteT = null;
 
+// Counts locally stored players by difficulty, then overlays the remote total
+// when it is available. Pluralisation is handled inline to avoid extra strings.
 function renderTally() {
     const el = $('#tally');
     if (!el) return;
@@ -427,6 +518,9 @@ if (TALLY_URL) {
     }).catch(() => {});
 }
 
+/* ==== Feedback modal ==== */
+// In memory draft of the feedback form. Star rating is 0 to 5; tags are the chip
+// labels currently switched on.
 const FB = { rating: 0, tags: [] };
 
 
@@ -434,6 +528,8 @@ const FB = { rating: 0, tags: [] };
 
 
 
+// Opens a clean form every time and focuses the message box after the modal is
+// visible (the short delay lets the browser finish layout).
 function openFb() {
     $('#fb').hidden = false;
     $('#fbform').hidden = false;
@@ -442,10 +538,13 @@ function openFb() {
     setTimeout(() => $('#fbmsg').focus(), 60);
 }
 
+// Handle close fb logic.
 function closeFb() {
     $('#fb').hidden = true;
 }
 
+// Reads the offline feedback queue. Corrupt or missing data yields an empty
+// list so one bad write cannot permanently block submissions.
 function fbQueue() {
     try {
         return JSON.parse(localStorage.getItem('tlp-fb-queue') || '[]');
@@ -454,6 +553,9 @@ function fbQueue() {
     }
 }
 
+// Posts one feedback record as text/plain to avoid a CORS preflight, then
+// validates the JSON reply. Errors are rethrown with human readable guidance
+// because the common failures are a wrong deployment URL or access setting.
 function fbPost(p) {
     return fetch(TALLY_URL, {
         method: 'POST',
@@ -471,6 +573,9 @@ function fbPost(p) {
     });
 }
 
+// Best effort retry of queued feedback on page load. The queue is cleared first
+// and failed items are appended again, so a retry can never duplicate an item
+// that already succeeded.
 function fbFlush() {
     if (!TALLY_URL) return;
     const q = fbQueue();
@@ -485,6 +590,9 @@ function fbFlush() {
     }));
 }
 
+// Validates and submits the feedback form. Guards: honeypot, empty content,
+// and a 20s cooldown per device. If the endpoint is missing or unreachable the
+// payload is queued locally and the user still sees a success state.
 function fbSubmit(e) {
     e.preventDefault();
     if ($('#fbhp').value) return;
@@ -551,6 +659,7 @@ $('#fbx').onclick = closeFb;
 $('#fbBug').onclick = () => { closeFb(); if (window.TLP) { TLP.openBugReport('Home page'); } };
 $('#fbdone').onclick = closeFb;
 $('#fb').addEventListener('click', e => { if (e.target.id === 'fb') closeFb(); });
+// Register global listener to keep UI state synchronized.
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#fb').hidden) closeFb(); });
 $('#fbf').addEventListener('submit', fbSubmit);
 $('#fbstars').addEventListener('click', e => {
@@ -583,11 +692,16 @@ fbFlush();
 
 
 
+/* ==== Today card / home progress ==== */
+// Local date key in YYYY M D form. Deliberately not zero padded so it matches
+// keys written by other pages and older saves.
 function dayStamp() {
     const d = new Date();
     return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
 }
 
+// Reads a saved value through the auth layer's per learner key so the home page
+// shows the active learner's data rather than a shared guest bucket.
 function savedProgressItem(item) {
     try {
         if (!window.TLP_AUTH || !TLP_AUTH.getActiveSaveKey) return null;
@@ -597,6 +711,9 @@ function savedProgressItem(item) {
     }
 }
 
+// Fills the "Today" card: learner name, streak status, daily goal counts and
+// the continue/start label. Parents do not see the card. Every external module
+// (auth, streak, storage) is optional, so each read is guarded or defaulted.
 async function renderToday() {
     const card = $('#today');
     if (!card) return;
@@ -685,6 +802,8 @@ renderToday();
 
 
 
+// Shows the word of the day once per calendar day. The localStorage check is
+// intentionally loose: if storage is unavailable the widget simply renders.
 function renderHomeWotd() {
     var el = document.getElementById('home-wotd');
     if (!el || !window.TLP_WOTD) return;
@@ -701,6 +820,9 @@ renderHomeWotd();
 
 
 
+// Paints a lightweight progress snapshot written by the game page. It only
+// fills blank areas (who/streak) and appends a stats row, so it can never
+// overwrite fresher data from renderToday().
 function renderHomeProgress() {
     var snapshot = null;
     try { snapshot = JSON.parse(localStorage.getItem('tlp-home-snapshot') || 'null'); } catch (e) {}
@@ -747,9 +869,13 @@ renderHomeProgress();
 
 
 
+// Escapes text before inserting it into innerHTML. Handles the five characters
+// that can break out of element or attribute context.
 function escH(t) {
     return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
+// Shows whether the visitor is a signed in learner or a guest, with the
+// appropriate link. Only the first name is shown to keep the line compact.
 function paintHomeWho() {
     var who = document.getElementById('homeWho');
     if (!who) return;
@@ -762,12 +888,16 @@ function paintHomeWho() {
         : 'Playing as <b>Guest</b> · progress stays on this device · <a href="auth.html">log in to sync</a>';
 }
 paintHomeWho();
+// Mounts the optional lifeline widget once. The _lfMounted flag prevents a
+// duplicate mount if this block runs again after a partial reload.
 (function mountHomeLife() {
     var el = document.getElementById('homeLife');
     if (el && window.TLP_LIFE && !el._lfMounted) { el._lfMounted = true; TLP_LIFE.mount(el); }
 })();
 
 
+// Re run the card after the auth layer has painted the name, so the "for X"
+// line and guest/signed in label are consistent on first load.
 var _origRenderToday = renderToday;
 renderToday = async function () { await _origRenderToday(); paintHomeWho(); };
 renderToday();

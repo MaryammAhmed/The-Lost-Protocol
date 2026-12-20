@@ -1,9 +1,22 @@
+/*
+ * Module: Core Puzzle Workspace and Game Engine
+ * Namespaces save keys per learner, path, and difficulty; renders the five
+ * story sections, 20 chapters, and 5 guardian battles; implements drag,
+ * tap, and keyboard block editing plus Professional terminal mode; executes
+ * scripts on the robot track; and runs Debug Rush, Loop Lab, and Monthly modes.
+ */
+
 let PATH = 'g710';
 try { PATH = localStorage.getItem('tlp-path') || 'g710'; } catch(e) {}
 let DIFF = 'int';
 try { DIFF = localStorage.getItem('tlp-diff') || 'int'; } catch(e) {}
 let __D = DIFF;
 
+/* ==== Save namespacing ==== */
+// Rewrites the legacy "tlp *" storage keys into per learner, per path and
+// per difficulty keys at the Storage.prototype level. Doing it here means every
+// existing localStorage call below automatically becomes account and
+// path aware without changing any of the game code.
 const __raw = (() => {
   const g = Storage.prototype.getItem, s = Storage.prototype.setItem, r = Storage.prototype.removeItem;
   const NS = /^tlp-(prog|draft|boss\d*|ach|badges|runs|bonus-points|daily)$/;
@@ -25,6 +38,7 @@ const __raw = (() => {
 })();
 
 
+// Renders the narrative brief for the first mission of a section.
 function storyBrief(){try{document.querySelectorAll('.coach').forEach(x=>x.remove());if(!window.TLP_STORY||S.li!==0)return;const c=S.ci,el=$('#learn');if(!el)return;let h='';const si=TLP_STORY.firstInSection(c);
  const a=si>=0?TLP_STORY.act(si,PATH):null;
 
@@ -37,16 +51,19 @@ function storyBrief(){try{document.querySelectorAll('.coach').forEach(x=>x.remov
  if(lv().boss)h+=TLP_STORY.lines(TLP_STORY.bossIntro(c));
  h+=TLP_STORY.lines(TLP_STORY.brief(c));if(!h)return;
  const d=document.createElement('div');d.className='story';d.innerHTML=h;const m=el.querySelector('.mis');if(m)m.after(d);else el.appendChild(d)}catch(e){}}
+// Displays the story outcome banner after completing a mission.
 function storyOutcome(last,skipAct){try{if(!window.TLP_STORY||!last)return;const c=S.ci;let h='';
  if(lv().boss)h+=TLP_STORY.lines(TLP_STORY.bossOutro(c));
  h+=TLP_STORY.lines(TLP_STORY.win(c,PATH));
  const si=TLP_STORY.sectionOf(c);const _sx=SEC.find(x=>x.id===si);if(!skipAct&&_sx&&_sx.boss===c)h+=TLP_STORY.lines(TLP_STORY.actEnd(si,PATH));
  if(!h)return;const d=document.createElement('div');d.className='story';d.innerHTML=h;const p=$('#pan p');if(p)p.after(d)}catch(e){}}
+// Shows narrative feedback when a mission attempt fails.
 function storyFail(){try{if(!window.TLP_STORY)return'';const f=TLP_STORY.fail();return ' <i>'+TLP_STORY.WHO[f[0]].name+': '+f[1]+'</i>'}catch(e){return''}}
 
 
 
 
+// Plays a multi scene animated story dialog with optional narration.
 function storyScenes(o,done){
  const art={
   s:'<span class="cs-term"><b></b><b></b><b></b><i></i></span>',
@@ -77,6 +94,7 @@ function storyScenes(o,done){
   const box=document.createElement('div');box.innerHTML=TLP_STORY.line([b.who,b.text]);
   const ln=box.firstElementChild;ln.classList.add('ar-bilingual');span=ln.querySelector('span');body.replaceChildren(ln);
   full=b.text;live.textContent=window.TLP_ARABIC?TLP_ARABIC.t(TLP_STORY.plain([[b.who,b.text]])):TLP_STORY.plain([[b.who,b.text]]);
+  // Register global listener to keep UI state synchronized.
   window.addEventListener('tlp-arabic-change',syncArabic);syncArabic();
   dots.forEach((d,k)=>d.classList.toggle('on',k<=b.si));
   if(still){idle();return}
@@ -89,14 +107,18 @@ function storyScenes(o,done){
  c.querySelector('#sc-skip').onclick=end;
  c.querySelector('#sc-listen').onclick=()=>{try{TLP.Voice.speak(TLP_STORY.plain([[beats[i].who,beats[i].text]]))}catch(e){}};
  c.querySelector('#sc-stop').onclick=()=>{try{TLP.Voice.stop()}catch(e){}try{stopSay()}catch(e){}};
+ // Register global listener to keep UI state synchronized.
  document.addEventListener('keydown',key);
  say();nx.focus()}
+// Plays the opening story sequence for a new playthrough.
 function storyOpening(force){if(!window.TLP_STORY||(!force&&TLP_STORY.seen('intro'))||$('#sc-body'))return;storyScenes(TLP_STORY.opening(PATH),()=>{TLP_STORY.mark('intro');play(ORDER[0],0)})}
+// Plays the final victory sequence after defeating all guardians.
 function storyEnding(next){if(!window.TLP_STORY)return next();storyScenes(TLP_STORY.ending(PATH),()=>{TLP_STORY.mark('ending');difficultyCelebration(next)})}
 window.storyOpening=storyOpening;
 
 
 
+// Launches a specific story cinematic by URL parameter.
 function watchStory(spec,pathOverride){
  if(!window.TLP_STORY)return;
  const wp=pathOverride||new URLSearchParams(location.search).get('path');
@@ -117,6 +139,7 @@ function watchStory(spec,pathOverride){
 }
 
 
+// Navigates to or opens the leaderboard view for the active path.
 async function openLeaderboard(){let m=$('#lbm');
  if(!m){m=document.createElement('div');m.id='lbm';m.className='tlpm';m.hidden=true;m.innerHTML='<div class="tlpm-pan" role="dialog" aria-modal="true" aria-labelledby="lbt"><button class="tlpm-x" type="button" aria-label="Close" id="lbx">✕</button><h2 id="lbt">Leaderboard</h2><p class="s" id="lbs"></p><div id="lbl" aria-live="polite"></div></div>';document.body.appendChild(m);
   const cl=()=>{m.hidden=true};$('#lbx').onclick=cl;m.addEventListener('click',e=>{if(e.target===m)cl()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!m.hidden)cl()})}
@@ -129,9 +152,11 @@ async function openLeaderboard(){let m=$('#lbm');
   box.innerHTML='<ol style="list-style:none;margin:0;padding:0">'+rows.map((r,i)=>{const rk=rows.findIndex(x=>x.total_score===r.total_score&&x.total_stars===r.total_stars)+1;const mine=r.display_name===S.name&&r.total_score===score();
    return '<li style="display:flex;gap:10px;align-items:center;padding:8px 6px;border-bottom:1px solid var(--line);'+(mine?'font-weight:800;color:var(--a)':'')+'"><b style="width:2.2em">#'+rk+'</b><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">'+TLP.esc(r.display_name)+(mine?' (you)':'')+'</span><span>'+r.total_score+' pts</span><small style="opacity:.7">★'+r.total_stars+'</small></li>'}).join('')+'</ol>'}
  catch(e){box.textContent='Could not load the leaderboard. Please try again later.'}}
+// Submits the current learner progress to the cloud leaderboard.
 function lbSubmit(l){try{if(!window.TLP_AUTH||!TLP_AUTH.recordLeaderboardScore||!DIFF)return;const stars=Object.values(S.prog).reduce((a,b)=>a+b,0);
  return TLP_AUTH.recordLeaderboardScore({learnerId:l.id,displayName:l.name||S.name,learningPath:PATH,gameDiff:DIFF,score:score(),stars,chaptersCleared:CH.filter((c,i)=>c.L&&done(i)).length})}catch(e){}}
 
+// Synchronizes local progress, stars, and badges to Supabase.
 function syncCurrentToCloud() {
 
 
@@ -156,7 +181,12 @@ function syncCurrentToCloud() {
 
 
 
-const PATH_CONTENT = {"4-0":{"g16":{"learn":"Robots follow orders one by one, like following a treasure map or a recipe! First walk, then speak.","mis":"Walk forward 2 squares, then make R-067 say hello!","hints":["First tell the robot to move, then tell it to speak.","Use the move block for 2 steps, and the say block for hello.","Stack move 2 on top, then say word underneath."]},"g710":{"learn":"A <b>program</b> is an ordered sequence of instructions. The computer executes them sequentially from top to bottom.","mis":"Direct R-067 to walk 2 cells, then output \"hello\".","hints":["Execution order is top-to-bottom.","Use a move block followed by a say block.","Place move 2 first, then say word."]},"g1112":{"learn":"In imperative programming, statements execute deterministically in sequential order. Each statement alters the program state.","mis":"Execute a 2-unit translation on R-067, followed by a console output of the word variable.","hints":["The execution flow is strictly linear.","Sequence: translate position by 2, then invoke standard output.","Stack move 2 followed by say word."]},"adult":{"learn":"Programs are deterministic execution pipelines. The instruction pointer advances sequentially, updating state at each discrete step.","mis":"Direct R-067 to advance 2 track units, then emit the string stored in word to system telemetry.","hints":["Instruction sequence dictates state transitions.","Invoke move 2 to alter position state, then say word for telemetry.","Ensure move precedes say in the call stack."]}},"4-1":{"g16":{"learn":"Order is super important! You cannot read an empty notebook, and R-067 cannot broadcast its designation before it is written in memory!","mis":"Store \"R-067\" into the word box first, broadcast it, then walk 3 steps.","hints":["Fill the word box with R-067 before telling the robot to say it!","Saying an empty box outputs nothing. Fill it first!","Order: set word to R-067, say word, set steps to 3, move steps."]},"g710":{"learn":"Changing the order changes the result. A variable must be assigned a value <i>before</i> you read or output it.","mis":"Broadcast unit ID R-067 as a status message, then walk 3 cells.","hints":["Referencing uninitialized variables results in empty output.","Fill word first with R-067, then broadcast it.","Set word to R-067, say word, set steps to 3, move steps."]},"g1112":{"learn":"Sequential dependency: an operation that consumes a variable depends on the assignment that initializes it.","mis":"Initialize word with \"R-067\", output the identifier, then initialize steps with 3 and perform the movement.","hints":["Avoid reading unassigned memory. Initialize word prior to invocation.","Assignment -> Output -> Assignment -> Movement.","Sequence: set word to R-067, say word, set steps to 3, move steps."]},"adult":{"learn":"Temporal coupling: accessing state before initialization violates safety invariants and produces undefined or null output.","mis":"Store \"R-067\" in word, transmit the telemetry packet, then allocate 3 to steps and advance the unit.","hints":["Ensure write-before-read invariant for word.","Pipeline: write word -> transmit word -> write steps -> translate steps.","Set word to R-067, say word, set steps to 3, move steps."]}},"4-2":{"g16":{"learn":"Big journeys are made of small steps in a row! Use the three boxes a, b, and c to walk all the way to cell 6.","mis":"Walk using box a, then box b, then box c to reach the glowing chip at cell 6!","hints":["Each box has part of the distance: 1 + 2 + 3 = 6.","Use three move blocks, one for each box.","Move a, then move b, then move c."]},"g710":{"learn":"Programs chain multiple statements together to achieve a combined result. Each instruction executes from the current position.","mis":"Move by variable a, then b, then c in order to reach cell 6.","hints":["The robot accumulates displacement across all three instructions.","1 + 2 + 3 = 6 cells.","Sequence: move a, move b, move c."]},"g1112":{"learn":"Cumulative state mutation: sequential invocations of a state-altering method accumulate side effects on the environment.","mis":"Sequence three movement instructions referencing parameters a, b, and c to reach index 6.","hints":["Position accumulates: pos = pos + a + b + c.","Execute move sequentially for each discrete variable.","Order: move a -> move b -> move c."]},"adult":{"learn":"Stateful composition: consecutive function calls mutate the robot's spatial coordinate vector incrementally.","mis":"Dispatch three consecutive move operations consuming variables a (1), b (2), and c (3) to terminate at coordinate 6.","hints":["State accumulates additively across discrete dispatch cycles.","Verify total delta equals target coordinate offset (1 + 2 + 3 = 6).","Stack: move a, move b, move c."]}},"0-0":{"g16":{"learn":"A <b>variable</b> is like a labelled lunchbox or toy chest. You stick a label on it, put something inside, and use it whenever you need!","mis":"Put the number 3 into the steps box, then move R-067 to the chip.","hints":["The steps box starts at 0. Fill it up first!","Use set steps to 3, then move steps.","Set steps to 3, then move by steps."]},"g710":{"learn":"A <b>variable</b> is a named storage location in memory. <code>set steps to 3</code> assigns 3 to <b>steps</b>, which can then be passed into commands like <code>move</code>.","mis":"The chip is 3 cells away. Store 3 in steps and move R-067 to it.","hints":["The variable steps holds 0 initially.","Assign a value with set, then read it with move.","Set steps to 3, then move by steps."]},"g1112":{"learn":"Variables bind an identifier to a typed memory location. Assignment writes a value to memory; expression evaluation reads it.","mis":"Assign scalar 3 to identifier steps, then invoke move using steps as parameter.","hints":["Initialize the variable before referencing its evaluation.","Pattern: steps = 3; move(steps);","Set steps to 3, then move by steps."]},"adult":{"learn":"Memory allocation and variable assignment. An identifier acts as a symbolic reference to a mutable value stored in the runtime environment.","mis":"Mutate the runtime state by assigning 3 to steps, then supply steps as operand to move.","hints":["Environment defaults steps to 0. Write the target value first.","Evaluate steps dynamically within the displacement routine.","Set steps to 3, then move by steps."]}},"0-1":{"g16":{"learn":"<code>change steps by 3</code> adds more to what is already inside the box! It is like dropping 3 more marbles into your jar.","mis":"Steps already holds 4. Add enough to reach the chip at cell 7, then move!","hints":["You have 4 and need 7. How many more do you need?","4 + 3 = 7. Change steps by 3.","Change steps by 3, then move by steps."]},"g710":{"learn":"Incremental assignment: <code>change steps by 3</code> adds 3 to the existing value without replacing it. Useful when you know the required difference.","mis":"The chip is 7 cells away, and steps already holds 4. Increment steps and move.","hints":["Check the Memory box for steps. It already contains 4.","Calculate the delta needed: 7 - 4 = 3.","Change steps by 3, then move by steps."]},"g1112":{"learn":"Compound assignment (the <code>+=</code> operation). Modifies an existing memory cell by an arithmetic delta rather than reinitializing it.","mis":"Apply an in-place addition of 3 to steps, then execute movement using steps.","hints":["Pattern: steps += 3; move(steps);","Target is 7; initial is 4; delta is +3.","Change steps by 3, then move by steps."]},"adult":{"learn":"In-place state mutation vs re-binding. The change instruction performs an arithmetic accumulator update on the active stack variable.","mis":"Perform an accumulator mutation on steps to offset from 4 to 7, then dispatch move.","hints":["Apply relative delta (+3) rather than absolute overwrite.","State transition: steps (4) -> steps + 3 = 7.","Change steps by 3, then move by steps."]}},"0-2":{"g16":{"learn":"Boxes do not just hold numbers—they can hold words too! When R-067 sends a system broadcast, it reads the word stored in its name box.","mis":"Store the robot designation, R-067, in the name box and transmit it as a system output.","hints":["Words inside boxes are called strings.","Store R-067 in the name box first, then broadcast it.","Set name to R-067, then say name."]},"g710":{"learn":"Variables can store text strings as well as numbers. <code>say name</code> outputs a system message with whatever text is currently stored in <b>name</b>.","mis":"Store the robot designation, R-067, in the name box and transmit it as a system output.","hints":["The box called name is empty initially.","Store R-067 in the box, then output the box.","Set name to R-067, then say name."]},"g1112":{"learn":"String data types: variables are dynamically typed to store string literals. The standard output block dereferences the string variable.","mis":"Store the string literal \"R-067\" in variable name and transmit via say.","hints":["Assign the alphanumeric literal to the identifier.","Pattern: name = \"R-067\"; print(name);","Set name to R-067, then say name."]},"adult":{"learn":"String primitive storage and IO stream emission. Variables hold references to character sequences rendered by the telemetry subsystem.","mis":"Bind the string literal \"R-067\" to name and emit it to system standard output.","hints":["Assign string representation of unit ID to symbol name.","Emit telemetry via standard output block.","Set name to R-067, then say name."]}},"0-3":{"g16":{"learn":"You can use one box for two different jobs! Put 5 in steps, walk 5 squares, then have R-067 announce how far it walked.","mis":"The chip is 5 cells away. Move there, then say how many steps you moved.","hints":["Fill steps with 5 once.","Use steps to move, then use steps to say.","Set steps to 5, move by steps, say steps."]},"g710":{"learn":"Reusability: once a variable is assigned, it can be passed into multiple operations without needing to be re-declared.","mis":"The chip is 5 cells away. Move there, then say how many steps you moved.","hints":["One variable can serve as an argument for both move and say.","Assign once, consume twice.","Set steps to 5, move by steps, say steps."]},"g1112":{"learn":"Variable reuse and single source of truth. Referencing a single variable across multiple statements prevents duplication and synchronization bugs.","mis":"Set steps to 5, pass it to move, and log it to standard output.","hints":["Maintain DRY principle using steps.","Sequence: steps = 5 -> move(steps) -> print(steps).","Set steps to 5, move by steps, say steps."]},"adult":{"learn":"Parametric reuse and immutable state consumption across multiple downstream consumers.","mis":"Initialize steps to 5 and supply it as the operand to both translation and telemetry routines.","hints":["Write steps once, read sequentially by translation and logging engines.","Eliminate magic numbers by referencing the variable identifier.","Set steps to 5, move by steps, say steps."]}},"0-4":{"g16":{"learn":"You can have lots of boxes, each with its own special sticker! Use the first box for part of the walk, and the second box for the rest.","mis":"The chip is 7 cells away. Walk 4 cells using the first box, then 3 using the second box.","hints":["Two boxes for two parts: 4 + 3 = 7.","Fill first with 4, and second with 3.","Set first to 4, set second to 3, move by first, move by second."]},"g710":{"learn":"Multiple variables: programs manage distinct variables for different roles, keeping data organized and independent.","mis":"The chip is 7 cells away. Walk 4 cells using the first box, then 3 using the second box.","hints":["Two walks, so two boxes. 7 is 4 plus 3.","Fill both boxes, then walk with each.","Set first to 4, set second to 3, move by first, move by second."]},"g1112":{"learn":"Managing multi-variable state spaces. Each distinct identifier holds an independent memory cell that must be initialized before evaluation.","mis":"Allocate 4 to first and 3 to second, sequencing translations to achieve composite displacement 7.","hints":["Two independent variables: first = 4, second = 3.","Execute composite movement: move(first); move(second);","Set first to 4, set second to 3, move by first, move by second."]},"adult":{"learn":"Multi-register state allocation and sequential aggregation of independent parameters.","mis":"Allocate and assign values 4 and 3 to distinct symbols first and second, dispatching incremental movements to target offset 7.","hints":["Maintain clean separation of concerns between coordinate deltas.","Total vector magnitude = first + second = 7.","Set first to 4, set second to 3, move by first, move by second."]}},"0-5":{"g16":{"learn":"A box only remembers what is inside right now. When you change it, the old number is replaced! Order matters!","mis":"The chip is at cell 5 and steps holds 3. Walk 3, change the box so it holds 2, walk again. Finish by saying what the box holds.","hints":["Walk first while steps is 3!","Take away 1 by changing steps by -1.","Move by steps, change steps by -1, move by steps, say steps."]},"g710":{"learn":"State over time: variable values change during program execution. The order in which you read and modify a variable dictates your program's behavior.","mis":"The chip is at cell 5 and steps holds 3. Walk 3, change the box so it holds 2, walk again. Finish by saying what the box holds.","hints":["Walk first with the 3, then change the box.","Changing by a negative number takes away.","Move by steps, change steps by -1, move by steps, say steps."]},"g1112":{"learn":"Temporal state mutation and trace tables. Tracking variable evaluation at each step of the execution lifecycle.","mis":"Traverse by current steps (3), decrement by 1, execute second traversal, and output final state.","hints":["Trace steps: 3 -> move(3) -> steps += -1 (now 2) -> move(2) -> print(2).","Negative change acts as arithmetic subtraction.","Move by steps, change steps by -1, move by steps, say steps."]},"adult":{"learn":"Mutable state transitions and step-wise trace analysis. Understanding how sequential imperative operations modify state over time.","mis":"Execute translation against initial state (3), apply decrement mutation (-1), translate remaining delta, and log final state.","hints":["Account for temporal state progression in execution trace.","Mutate state in-place between translation dispatches.","Move by steps, change steps by -1, move by steps, say steps."]}},"1-0":{"g16":{"learn":"A <b>loop</b> repeats your instructions over and over, like singing a song chorus! Put your walk block inside the repeat block.","mis":"The chip is 4 cells away. Walk one cell at a time using a loop.","hints":["Four identical steps is a job for a loop!","Put a move 1 block inside the repeat block.","Repeat 4 times: move 1."]},"g710":{"learn":"A <b>loop</b> repeats the blocks inside it. <code>repeat 4</code> with <code>move 1</code> inside executes 4 times, keeping your script short and tidy.","mis":"The chip is 4 cells away. Walk one cell at a time using a loop.","hints":["Four identical steps is a job for a loop.","Put a move block inside the repeat block.","Repeat 4 times: move 1."]},"g1112":{"learn":"Definite iteration: fixed-count loops execute a code block an exact number of times. Loop constructs prevent code duplication.","mis":"Implement a bounded loop of 4 iterations to translate 1 unit per iteration.","hints":["Use iteration to satisfy DRY principle.","Loop invariant: step displacement = 1; iterations = 4.","Repeat 4 times: move 1."]},"adult":{"learn":"Loop unrolling vs iteration abstraction. Fixed-counter loops encapsulate repeated block execution, maintaining constant cyclomatic complexity.","mis":"Constrain code size to par by encapsulating unit translation within a 4-cycle loop construct.","hints":["Avoid statement repetition; encapsulate in loop body.","Total displacement = loop count × step size = 4 × 1.","Repeat 4 times: move 1."]}},"1-1":{"g16":{"learn":"Loops and boxes make a great team! Store the step size in a box once, then loop that step to walk far.","mis":"The chip is 8 cells away. Use a variable for the step size and a loop to repeat it.","hints":["8 is 4 steps of 2, or 2 steps of 4. Pick one!","Put the step size in steps, then loop move steps.","Set steps to 2, repeat 4 times: move by steps."]},"g710":{"learn":"Loops and variables work well together. Store the size of a step once in a variable, then repeat movement using that variable.","mis":"The chip is 8 cells away. Use a variable for the step size and a loop to repeat it.","hints":["8 is 4 steps of 2, or 2 steps of 4. Pick one.","Put the step size in the box, then loop a move that uses the box.","Set steps to 2, repeat 4 times: move by steps."]},"g1112":{"learn":"Parameterized iteration. Combining state parameters with loop constructs allows modular scaling of execution effects.","mis":"Parameterize step stride via steps variable and iterate to achieve total translation 8.","hints":["Decompose 8 into factor pairs: 4 × 2 or 2 × 4.","Initialize parameter steps, then iterate movement.","Set steps to 2, repeat 4 times: move by steps."]},"adult":{"learn":"Parametric loop execution. Decoupling stride magnitude from iteration control allows dynamic calibration of algorithm throughput.","mis":"Store stride coefficient in steps and dispatch bounded loop to traverse 8 grid units.","hints":["Factorization: Stride × Iterations = 8.","Define steps as stride operand within the loop body.","Set steps to 2, repeat 4 times: move by steps."]}},"1-2":{"g16":{"learn":"A loop can count for you! Every time the robot takes a lap, add 1 to your count box.","mis":"Reach the chip at cell 6. Each lap, add 1 to count. Finish by saying count.","hints":["6 cells in 3 laps of 2!","Put move 2 and change count by 1 inside the loop.","Repeat 3: move 2, change count by 1. Then say count."]},"g710":{"learn":"A loop can update a variable every time round. That is how programs count items, track scores, or accumulate values.","mis":"Reach the chip at cell 6. Each lap, add 1 to count. Finish by saying count.","hints":["6 cells in 3 laps of 2.","Put the change block inside the loop with the move.","Repeat 3: move 2, change count by 1. Then say count."]},"g1112":{"learn":"Loop counters: incrementing an accumulator variable within the loop body to track iteration progress or event frequency.","mis":"Reach target coordinate 6 in 3 iterations, incrementing counter count per cycle, then log count.","hints":["Place accumulator update inside the loop scope.","Post-loop evaluation of count must equal 3.","Repeat 3: move 2, change count by 1. Then say count."]},"adult":{"learn":"Iteration telemetry and accumulator state patterns. Incremental counter updates across loop cycles provide runtime audit trails.","mis":"Traverse 6 track units across 3 discrete loop cycles, instrumenting counter count at each iteration, then emit telemetry.","hints":["Increment count within loop body: count = count + 1.","Output count outside loop termination boundary.","Repeat 3: move 2, change count by 1. Then say count."]}},"1-3":{"g16":{"learn":"Loops can count backwards like a rocket launch: 3, 2, 1, BLASTOFF! Use negative numbers to count down.","mis":"fuel starts at 4. Each lap, move 1 and use 1 fuel. When fuel reaches 0, say fuel.","hints":["4 laps of 1 cell uses all 4 fuel.","Change fuel by -1 each lap.","Repeat 4: move 1, change fuel by -1. Then say fuel."]},"g710":{"learn":"Counting down: change a variable by a negative number inside a loop. This models decreasing resources like fuel, health, or time.","mis":"fuel starts at 4. Each lap, move 1 and use 1 fuel. When fuel reaches 0, say fuel.","hints":["4 laps of 1 cell will consume all 4 fuel.","Inside the loop: move 1, change fuel by -1.","Repeat 4: move 1, change fuel by -1. Then say fuel."]},"g1112":{"learn":"Decrementing accumulators. Decreasing a state variable across iterations models resource depletion and countdown timers.","mis":"Iterate 4 cycles: translate 1 unit, decrement fuel by 1, and output terminal state of fuel.","hints":["Use change by -1 to simulate decrement (fuel--).","State transitions: 4 -> 3 -> 2 -> 1 -> 0.","Repeat 4: move 1, change fuel by -1. Then say fuel."]},"adult":{"learn":"Resource depletion modeling via negative accumulator deltas. Tracking state decay to a terminal zero condition across iterations.","mis":"Model fuel consumption across 4 translation cycles by applying delta -1 per iteration, emitting final state.","hints":["In-loop mutation: fuel += -1.","Ensure say block is placed post-termination, outside loop block.","Repeat 4: move 1, change fuel by -1. Then say fuel."]}},"1-4":{"g16":{"learn":"Loops can make things grow faster and faster! Add to your step size inside the loop to speed up.","mis":"steps starts at 1. Each lap, move by steps, then add 1 to steps. Reach cell 6.","hints":["First lap moves 1, second moves 2, third moves 3: 1 + 2 + 3 = 6!","Three laps will do it.","Repeat 3: move by steps, change steps by 1."]},"g710":{"learn":"Accelerating loops: modifying the step size variable inside the loop changes how far each lap moves.","mis":"steps starts at 1. Each lap, move by steps, then add 1 to steps. Reach cell 6.","hints":["1 + 2 + 3 = 6. You need 3 laps.","Change steps after moving so lap 1 starts at 1.","Repeat 3: move by steps, change steps by 1."]},"g1112":{"learn":"Non-linear step series: mutating the loop step variable inside the body produces arithmetic progression in cumulative displacement.","mis":"Execute 3 iterations where displacement steps increases by 1 each cycle, reaching coordinate 6.","hints":["Sequence sum: S = 1 + 2 + 3 = 6.","Order within loop: move(steps) before steps += 1.","Repeat 3: move by steps, change steps by 1."]},"adult":{"learn":"Dynamic step modulation and arithmetic sequence generation within iteration kernels.","mis":"Simulate uniform acceleration over 3 cycles by incrementing stride operand steps by 1 each iteration to reach position 6.","hints":["Displacement vector increases monotonically: delta = [1, 2, 3].","Execute move using current state prior to incrementing.","Repeat 3: move by steps, change steps by 1."]}},"1-5":{"g16":{"learn":"You can skip numbers when you count: 2, 4, 6, 8! Change your number box by 2 every turn.","mis":"pos starts at 0. Walk 2 cells three times, and keep pos matching your cell number. Finish by saying pos.","hints":["Three hops of 2 brings you to cell 6.","Change pos by 2 on each hop.","Repeat 3: move 2, change pos by 2. Then say pos."]},"g710":{"learn":"Stepping by values other than 1. Changing by 2 tracks even numbers or coordinate hops.","mis":"pos starts at 0. Walk 2 cells three times, and keep pos matching your cell number. Finish by saying pos.","hints":["Three laps of 2 cells reaches 6.","Update pos by 2 inside the loop.","Repeat 3: move 2, change pos by 2. Then say pos."]},"g1112":{"learn":"Step-stride accumulators: incrementing an accumulator by step size k > 1 to track coordinate offsets or sample intervals.","mis":"Traverse 6 units in 3 cycles of 2, updating pos accumulator by 2 each cycle, emitting final pos.","hints":["State invariant: pos equals current grid coordinate after each iteration.","pos increments: 0 -> 2 -> 4 -> 6.","Repeat 3: move 2, change pos by 2. Then say pos."]},"adult":{"learn":"Stride synchronization: maintaining parity between physical simulation coordinates and logical position registers.","mis":"Instrument 3 iterations of 2-unit movements with equivalent register mutations (pos += 2), emitting final telemetry.","hints":["Synchronize coordinate state: pos = pos + 2 per iteration.","Emit pos to telemetry post loop exit.","Repeat 3: move 2, change pos by 2. Then say pos."]}},"1-6":{"g16":{"learn":"Saying something inside a loop repeats the speech on EVERY lap! Saying it outside only speaks once at the end.","mis":"Reach cell 6 with a loop, but say the word ONLY ONCE after the walk is finished.","hints":["Move goes INSIDE the repeat loop.","Say goes OUTSIDE underneath the loop.","Repeat 3: move 2. Say word."]},"g710":{"learn":"Scope of repetition: blocks inside the loop run every lap; blocks outside after the loop run only once after it finishes.","mis":"Reach cell 6 with a loop, but say the word ONLY ONCE after the walk is finished.","hints":["Put the move block inside the repeat block.","Place the say block below the loop, not inside it.","Repeat 3: move 2. Say word."]},"g1112":{"learn":"Loop boundary and post-loop execution. Distinguishing between statements within iteration scope and sequential statements following termination.","mis":"Execute 3 movement iterations to reach index 6, then execute single output of word post-termination.","hints":["Statements inside the curly braces repeat; statements outside execute once.","Structure: loop { move(2) }; print(word);","Repeat 3: move 2. Say word."]},"adult":{"learn":"Control flow boundaries: separating the iterative kernel from post-loop consolidation and telemetry.","mis":"Confine spatial translation to loop scope, ensuring telemetry emission executes strictly once post-loop.","hints":["Prevent redundant IO operations inside iterative kernel.","Displacement in loop; emission outside loop.","Repeat 3: move 2. Say word."]}},"1-7":{"g16":{"learn":"An <b>accumulator</b> is a savings jar where you keep adding coins. Total grows with every lap!","mis":"total starts at 0. Loop 3 times: walk 2 cells and add 2 to total. Then walk 1 more cell outside the loop and say total.","hints":["Inside loop: move 2, change total by 2.","Outside loop: move 1, say total.","Repeat 3: move 2, change total by 2. Outside: move 1, say total."]},"g710":{"learn":"The <b>accumulator</b> pattern: maintaining a running sum across multiple loop iterations, then utilizing the total afterwards.","mis":"total starts at 0. Loop 3 times: walk 2 cells and add 2 to total. Then walk 1 more cell outside the loop and say total.","hints":["Accumulate 2 in total during each of the 3 laps (giving 6).","Outside the loop, take the final 1 step and report total.","Repeat 3: move 2, change total 2. Move 1, say total."]},"g1112":{"learn":"The accumulator design pattern: initializing a sum register to 0, updating it within loop scope, and consuming it in post-loop logic.","mis":"Iterate 3 times: move 2 and accumulate 2 to total; follow with single 1-unit translation and output total.","hints":["Accumulator invariant: total = sum(delta_i) for i in 1..3 = 6.","Total grid displacement = 3 × 2 + 1 = 7.","Repeat 3: move 2, change total 2. Move 1, say total."]},"adult":{"learn":"The canonical accumulator pattern. Aggregating partial sums over bounded iterations with subsequent post-processing.","mis":"Implement loop accumulator totaling 6 over 3 iterations, execute terminal unit offset, and emit total register.","hints":["total tracks iterative displacement sum (6).","Execute move 1 outside loop without updating total.","Repeat 3: move 2, change total 2. Move 1, say total."]}},"2-0":{"g16":{"learn":"An <b>if block</b> is like a fork in the road! If the door is open, walk through. If not, take the other path.","mis":"If power is more than 3, go to cell 6. Otherwise go to cell 2. Pass both tests!","hints":["The robot checks power automatically in each test.","Put move 6 under then, and move 2 under else.","If power is more than 3: move 6, else: move 2."]},"g710":{"learn":"An <b>if / else block</b> evaluates a boolean condition. If true, the top branch runs; if false, the else branch runs.","mis":"If power is more than 3, go to cell 6. Otherwise go to cell 2. Pass both tests!","hints":["Check the condition: power > 3.","Put move 6 in the then branch, move 2 in the else branch.","If power is more than 3: move 6, else: move 2."]},"g1112":{"learn":"Binary conditional branching (if/else). Evaluates a boolean relational predicate to select one of two mutually exclusive execution branches.","mis":"Branch based on relational predicate (power > 3): dispatch move 6 if true, move 2 if false.","hints":["Both test cases must pass without modifying script.","Pattern: if (power > 3) move(6); else move(2);","If power is more than 3: move 6, else: move 2."]},"adult":{"learn":"Deterministic conditional branching. Relational operators evaluate environment state to direct the instruction pointer to alternate basic blocks.","mis":"Evaluate condition power > 3 to route execution between coordinate targets 6 (then) and 2 (else).","hints":["Condition determines branch selection per test vector.","Branch A: displacement = 6; Branch B: displacement = 2.","If power is more than 3: move 6, else: move 2."]}},"2-1":{"g16":{"learn":"Branches can set words too! If it is hot, put \"hot\" in your box. If it is cold, put \"cold\" in your box.","mis":"If temp is more than 20 say hot. Otherwise say cold. Pass both tests!","hints":["Set word to hot in the first branch, and cold in the else branch.","Put say word AFTER the if block so it always speaks.","If temp > 20: set word hot, else: set word cold. Say word."]},"g710":{"learn":"Branches can assign variables. Set a different word in each branch, then output word after the decision is complete.","mis":"If temp is more than 20 the robot says hot. Otherwise it says cold.","hints":["Assign word differently depending on the condition.","Say word after the if/else block finishes.","If temp > 20: set word hot, else: set word cold. Say word."]},"g1112":{"learn":"Variable assignment within conditional branches followed by unified standard output.","mis":"Conditionally assign string literal (\"hot\" vs \"cold\") to word based on temp > 20, then output word.","hints":["De-duplicate output: execute say word once following branch convergence.","Structure: if (temp > 20) word = \"hot\" else word = \"cold\"; print(word);","If temp > 20: set word hot, else: set word cold. Say word."]},"adult":{"learn":"Branch-dependent register assignment with convergent telemetry emission.","mis":"Evaluate temp > 20 to bind appropriate status string to word, emitting via say at branch join point.","hints":["Convergent flow: assign symbol in branches, emit once downstream.","Test case 1: temp 30 -> \"hot\"; Test case 2: temp 5 -> \"cold\".","If temp > 20: set word hot, else: set word cold. Say word."]}},"2-2":{"g16":{"learn":"Branches do not have to do the same kind of job! One branch can shout a warning, while the other walks.","mis":"If fuel is under 4, stay put and say low. Otherwise walk as far as fuel allows.","hints":["Under 4: set word to low and say it.","Otherwise: move by fuel.","If fuel is less than 4: set word to low, say word. Else: move by fuel."]},"g710":{"learn":"Heterogeneous branches: each branch can execute completely different instruction types (e.g. movement vs telemetry).","mis":"If fuel is under 4 the robot stays put and says low. Otherwise it walks as far as fuel allows.","hints":["The low-fuel branch needs a word assignment and say block.","The else branch moves by variable fuel.","If fuel is less than 4: set word to low, say word. Else: move by fuel."]},"g1112":{"learn":"Divergent branch behavior and dynamic variable evaluation. Handling fallback error states vs standard execution pathways.","mis":"Implement guard condition (fuel < 4): emit warning telemetry and halt; otherwise translate position by fuel.","hints":["Guard pattern: handle low resource exception first.","Else branch invokes move(fuel).","If fuel is less than 4: set word to low, say word. Else: move by fuel."]},"adult":{"learn":"Guard clauses and heterogeneous branch execution. Directing flow to warning telemetry or state translation based on resource threshold.","mis":"Evaluate fuel < 4: trigger warning notification if true; execute variable translation move(fuel) if false.","hints":["Condition: fuel < 4.","Branch A: write \"low\" -> transmit; Branch B: translate(fuel).","If fuel is less than 4: set word to low, say word. Else: move by fuel."]}},"2-3":{"g16":{"learn":"What if you have three choices? Nest an if inside the else! It is like choosing between Door 1, Door 2, or Door 3.","mis":"Code 1 goes to cell 2. Code 2 goes to cell 5. Any other code goes to cell 8.","hints":["Two questions split three choices!","First ask: is code 1? In else, ask: is code 2?","If code = 1: move 2, else: if code = 2: move 5, else: move 8."]},"g710":{"learn":"Multi-way selection: nesting an if inside an else branch allows choosing between three or more distinct outcomes.","mis":"Code 1 opens the near door (cell 2). Code 2 opens the middle door (cell 5). Any other code opens the far door (cell 8).","hints":["Two questions are required to resolve three branches.","Place the second if inside the else of the first.","If code is exactly 1: move 2, else: if code is exactly 2: move 5, else: move 8."]},"g1112":{"learn":"Multi-branch conditionals (if / else if / else chain). Partitioning state space across discrete equivalence classes.","mis":"Construct nested conditional chain matching code values {1 -> 2, 2 -> 5, default -> 8}.","hints":["Equivalent to switch/match or if-elif-else construct.","Nest second if block in first else block.","If code is exactly 1: move 2, else: if code is exactly 2: move 5, else: move 8."]},"adult":{"learn":"Multi-case decision trees and cascading conditional dispatch. Partitioning input signals across distinct targets.","mis":"Implement conditional cascade evaluating code: route 1 to cell 2, 2 to cell 5, and remaining inputs to cell 8.","hints":["Verify all 3 test vectors pass through matching branch paths.","Cascade depth = 2 decisions.","If code is exactly 1: move 2, else: if code is exactly 2: move 5, else: move 8."]}},"2-4":{"g16":{"learn":"Loops and ifs together are super powerful! On every single lap, the robot asks a question before moving.","mis":"Low power (under 5): walk 1 cell, 3 times. Full power: walk 2 cells, 3 times.","hints":["Put the if block INSIDE the repeat loop.","Inside loop: if power > 4: move 2, else: move 1.","Repeat 3: if power is more than 4: move 2, else: move 1."]},"g710":{"learn":"Combining loops and conditions: placing an if block inside a loop causes the decision to be re-evaluated on every iteration.","mis":"Low power (under 5): walk 1 cell, three times. Full power: walk 2 cells, three times.","hints":["The decision lives inside the repeat loop.","Check power > 4 to distinguish low from full power.","Repeat 3: if power is more than 4: move 2, else: move 1."]},"g1112":{"learn":"Conditional evaluation within iteration kernels. Dynamically adapting loop step behavior based on runtime environment variables.","mis":"Nest conditional inside 3-iteration loop: if power > 4 move 2, else move 1.","hints":["Loop wraps conditional statement.","Case 1 (power 1): 3 × 1 = 3; Case 2 (power 9): 3 × 2 = 6.","Repeat 3: if power is more than 4: move 2, else: move 1."]},"adult":{"learn":"Iterative conditional execution. Evaluating invariant or variant predicates per loop cycle to determine stride parameters.","mis":"Encapsulate conditional stride selection within a 3-cycle loop kernel to satisfy both power levels.","hints":["Predicate: power > 4 selects between stride 2 and stride 1.","Both test cases evaluate correctly within single loop block.","Repeat 3: if power is more than 4: move 2, else: move 1."]}},"2-5":{"g16":{"learn":"<b>AND</b> means BOTH locks must open! The robot only moves if power is high AND shield is strong.","mis":"Go to cell 6 only if power > 4 AND shield > 1. Otherwise go to cell 2. Pass all 3 tests!","hints":["Both things must be true at once!","Use the + button on the if block and choose AND.","If power > 4 AND shield > 1: move 6, else: move 2."]},"g710":{"learn":"Logical <b>AND</b>: compound conditions where both expressions must evaluate to true for the branch to run.","mis":"Go to cell 6 only if power is more than 4 AND shield is more than 1. Otherwise go to cell 2. Pass all three tests.","hints":["Select AND in the + condition menu on the if block.","Both sub-conditions must be satisfied.","If power > 4 AND shield > 1: move 6, else move 2."]},"g1112":{"learn":"Logical conjunction (AND operator, <code>&&</code>). Evaluates compound boolean predicates; true only if both operands are true.","mis":"Apply logical conjunction (power > 4 AND shield > 1): translate 6 on true, 2 on false across all test vectors.","hints":["Truth table: T AND T -> T; T AND F -> F; F AND T -> F.","Configure compound if block with AND joiner.","If power > 4 AND shield > 1: move 6, else move 2."]},"adult":{"learn":"Boolean algebraic conjunction (AND). Short-circuit logic requiring both state variables to exceed respective threshold limits.","mis":"Formulate compound predicate (power > 4 && shield > 1) directing flow to cell 6 (conjunction met) or cell 2 (fallback).","hints":["Verify predicate against all 3 test configurations.","Operands: power > 4; shield > 1; joiner: and.","If power > 4 AND shield > 1: move 6, else move 2."]}},"2-6":{"g16":{"learn":"<b>OR</b> means either key works! If the first is true, OR the second is true, the robot gets to go!","mis":"Go to cell 5 if power is 9 OR shield is more than 5. Otherwise go to cell 1. Pass all 3 tests!","hints":["Just one true condition is enough for OR!","Use the + button on the if block and choose OR.","If power = 9 OR shield > 5: move 5, else: move 1."]},"g710":{"learn":"Logical <b>OR</b>: compound conditions where the branch runs if <i>at least one</i> expression is true.","mis":"Go to cell 5 if power is exactly 9 OR shield is more than 5. Otherwise go to cell 1. Pass all three tests.","hints":["Select OR in the + condition menu.","If either condition matches, the then branch executes.","If power = 9 OR shield > 5: move 5, else move 1."]},"g1112":{"learn":"Logical disjunction (OR operator, <code>||</code>). Evaluates compound boolean expressions; true if at least one operand evaluates to true.","mis":"Construct compound conditional using logical OR (power == 9 OR shield > 5) routing to target 5 vs 1.","hints":["Truth table: F OR F -> F; all other permutations -> T.","Configure compound if block with OR joiner.","If power = 9 OR shield > 5: move 5, else move 1."]},"adult":{"learn":"Boolean algebraic disjunction (OR). Evaluates alternative preconditions, allowing either criterion to authorize primary branch traversal.","mis":"Implement disjunction (power == 9 || shield > 5) directing unit to coordinate 5 on match, 1 on complete failure.","hints":["At least one operand must satisfy threshold.","Sub-predicates: power = 9, shield > 5; joiner: or.","If power = 9 OR shield > 5: move 5, else move 1."]}},"2-7":{"g16":{"learn":"You can test if a number is inside a safe zone: bigger than the bottom limit AND smaller than the top limit!","mis":"Go to cell 3 only if power is more than 2 AND less than 8. Otherwise stay at cell 0. Pass all 3 tests!","hints":["Both limits test the same power box!","Power must be > 2 AND power < 8.","If power > 2 AND power < 8: move 3."]},"g710":{"learn":"Range checking: compare the same variable twice using AND to verify it falls within an acceptable numeric range.","mis":"Go to cell 3 only if power is more than 2 AND less than 8. Otherwise stay at the start. Pass all three tests.","hints":["Check both lower bound (> 2) and upper bound (< 8).","Use the same variable power in both parts of the condition.","If power > 2 AND power < 8: move 3."]},"g1112":{"learn":"Range validation predicates: implementing numeric interval boundary checks <code>(min < x && x < max)</code>.","mis":"Verify power satisfies open interval (2, 8) using compound conjunction; advance 3 units on pass.","hints":["Compound predicate: power > 2 AND power < 8.","Leave else branch empty to satisfy \"stay at start\" requirement.","If power > 2 AND power < 8: move 3."]},"adult":{"learn":"Interval boundary verification and range clamping logic using compound relational conjunctions.","mis":"Assert state invariant: 2 < power < 8 via compound predicate (power > 2 && power < 8) to trigger 3-unit translation.","hints":["Ensure both lower and upper bounds reference symbol power.","No else branch required; false evaluates to zero displacement.","If power > 2 AND power < 8: move 3."]}},"8-0":{"g16":{"learn":"A <b>string</b> is just letters or words! The <b>join</b> block glues two words together like putting train cars together.","mis":"Combine the stored pieces into a system broadcast: UNIT R-067 (with the space).","hints":["Glue three pieces in two steps: a, sp, and b.","First join a and sp into out.","Join a and sp into out, join out and b into out, say out."]},"g710":{"learn":"A <b>string</b> is text. <b>Joining</b> strings concatenates them end to end. Joining \"UNIT\", a space, and \"R-067\" gives \"UNIT R-067\".","mis":"Combine the stored pieces into a system broadcast: UNIT R-067 (with the space).","hints":["You need three pieces: a, the space sp, and b.","Join in two steps, storing into out.","Join a and sp into out, join out and b into out, say out."]},"g1112":{"learn":"String concatenation operations. Joining discrete character sequences into an aggregated string buffer.","mis":"Concatenate identifiers a, sp, and b into buffer out and emit to standard output.","hints":["Binary concatenation requires two sequential operations.","out = a + sp; out = out + b; print(out);","Join a and sp into out, join out and b into out, say out."]},"adult":{"learn":"String concatenation and buffer accumulation. Composing formatted telemetry payloads from discrete memory tokens.","mis":"Compose formatted system identifier \"UNIT R-067\" by sequentially concatenating tokens a, sp, and b into out.","hints":["Buffer mutation: out = concat(a, sp) -> concat(out, b).","Verify delimiter whitespace is included.","Join a and sp into out, join out and b into out, say out."]}},"8-1":{"g16":{"learn":"Loops can build words too! Join a word to your box inside a loop to make it longer and longer.","mis":"Make the robot broadcast hahaha.","hints":["hahaha is ha repeated 3 times!","Inside loop: join out and s into out.","Repeat 3: join out and s into out. Then say out."]},"g710":{"learn":"Loops and string concatenation: repeatedly joining text inside a loop constructs repetitive or growing text patterns.","mis":"Make the robot say hahaha.","hints":["hahaha is the token ha repeated three times.","Join out and s into out on each lap.","Repeat 3: join out and s into out. Then say out."]},"g1112":{"learn":"Iterative string accumulation. Appending substring tokens to an accumulator buffer across bounded iterations.","mis":"Accumulate token s (\"ha\") across 3 iterations into string buffer out, outputting \"hahaha\".","hints":["Buffer pattern: out = out + s inside loop body.","Place say out after loop termination.","Repeat 3: join out and s into out. Then say out."]},"adult":{"learn":"Iterative string concatenation and memory buffer growth within bounded loops.","mis":"Execute 3 string append operations of token s into accumulator buffer out, emitting the final payload.","hints":["Accumulator starts empty (\"\"). Each iteration appends s.","Verify termination condition yields exact string \"hahaha\".","Repeat 3: join out and s into out. Then say out."]}},"8-2":{"g16":{"learn":"You can build complicated patterns by gluing pieces one by one! Store each piece into out before adding the next.","mis":"Build and broadcast the pattern <-> from pieces a, c, and b.","hints":["Order of pieces: a (<), c (-), c (-), and b (>).","Join step by step into out.","Join a and c into out, join out and c into out, join out and b into out, say out."]},"g710":{"learn":"Multi-step string composition: chaining multiple joins together to build structured text formats.","mis":"Say <-> built from the pieces a, c and b.","hints":["Four pieces in order: a, c, c, b.","Join step by step into out.","Join a and c into out, join out and c into out, join out and b into out, say out."]},"g1112":{"learn":"Sequential string assembly. Constructing structured token sequences through step-wise concatenation.","mis":"Sequence concatenation operations using components a, c, c, b to generate \"<->\", then emit.","hints":["Accumulate in out across 3 sequential join instructions.","Pattern: a + c -> + c -> + b.","Join a and c into out, join out and c into out, join out and b into out, say out."]},"adult":{"learn":"Structured string payload construction through linear concatenation pipeline.","mis":"Assemble structured token sequence \"<->\" by piping components a, c, and b through accumulator out.","hints":["Component c is referenced twice in sequence.","Emit composite payload to telemetry.","Join a and c into out, join out and c into out, join out and b into out, say out."]}},"8-3":{"g16":{"t":"Echo builder (bonus)","df":"Bonus","learn":"Bonus challenge! R-067 wants to broadcast a double signal beacon. Use a loop to join \"beep\" two times, then broadcast the signal.","mis":"Build the beacon message \"beepbeep\" using a repeat loop, then say it.","hints":["Start with an empty out box.","Repeat 2 times: join out and s into out.","After the loop finishes, say out."],"vars":{"s":"beep","out":""},"allow":["join","rep","say"],"cases":[{"vars":{},"say":"beepbeep"}],"par":3,"path":"stairs"},"g710":{"learn":"Bonus mission. Combine casting, loops and joining: a word that is a number, a word that is text, and a loop to build both results.","mis":"n holds the word 2 and s holds go. Walk 2 cells twice, and say gogo. Convert first!","hints":["n is text, so convert it.","Each lap does two things.","Cast n. Repeat 2: join out and s into out, move n. Say out."]},"g1112":{"learn":"Composite bonus challenge: explicit type coercion, string accumulation, and spatial translation executed within a single loop kernel.","mis":"Cast string n to numeric type, iterate twice to translate by n and concatenate s into out, then emit out.","hints":["Coerce n from string to integer before passing to move.","Inside loop: out += s; move(n);","Cast n. Repeat 2: join out and s into out, move n. Say out."]},"adult":{"learn":"Advanced bonus challenge: type casting primitives, accumulator concatenation, and state translation within concurrent iteration loops.","mis":"Perform explicit type coercion on symbol n, execute 2-cycle loop multiplexing translation and string concatenation, emitting out.","hints":["Enforce type safety: convert n to numeric primitive prior to evaluation.","Loop body couples spatial translation and buffer append.","Cast n. Repeat 2: join out and s into out, move n. Say out."]}},"15-0":{"g16":{"learn":"A <b>function</b> is like giving a recipe a name! You write down the recipe once, and whenever you say its name, R-067 cooks it up!","mis":"Define the recipe hop to move 2 cells. Call hop three times to reach cell 6!","hints":["Define hop first, then call it later!","Put move 2 inside define hop.","Define hop: move 2. Repeat 3: call hop."]},"g710":{"learn":"A <b>function</b> is a named group of blocks. Define it once, then <b>call</b> it whenever you need that action performed.","mis":"Define hop as moving 2 cells. Call hop three times to reach cell 6.","hints":["Define first, call afterwards.","Hop does one thing: move 2.","Define hop with move 2 inside. Then repeat 3: call hop."]},"g1112":{"learn":"Function abstraction and procedural modularity. Defining reusable subroutines to encapsulate logic and prevent code duplication.","mis":"Encapsulate 2-unit translation in procedure hop; invoke 3 times to achieve displacement 6.","hints":["Declaration: define hop { move(2) }","Invocation: repeat 3 { call hop }","Define hop with move 2 inside. Then repeat 3: call hop."]},"adult":{"learn":"Subroutine declaration and call stack invocation. Encapsulating discrete operations into named procedures for reusability.","mis":"Declare procedure hop encapsulating move 2, dispatching 3 invocations to traverse 6 units.","hints":["Subroutine declaration does not execute until invoked.","Combine loop construct with procedure call.","Define hop: move 2. Repeat 3: call hop."]}},"15-1":{"g16":{"learn":"A recipe can use whatever ingredients are on the table! When you change the steps box, your hop recipe takes bigger or smaller steps.","mis":"Define hop to move by steps. Call it with steps at 3, then with steps at 4 to reach cell 7.","hints":["Define hop: move by steps.","Set steps to 3, call hop, change steps to 4, call hop.","Define hop (move steps). Set steps 3, call hop, change steps by 1, call hop."]},"g710":{"learn":"Parametric behavior: a function can read global variables, allowing the same procedure to produce different outputs when state changes.","mis":"Define hop to move by steps. Call it with steps 3, then with steps 4 to reach cell 7.","hints":["Hop moves by whatever steps holds.","Change steps between the two calls.","Define hop (move steps). Set steps 3, call hop, change steps by 1, call hop."]},"g1112":{"learn":"Procedures accessing ambient variable state. Mutating state between successive procedure invocations.","mis":"Define procedure hop reading steps; invoke with steps = 3, then mutate steps to 4 and invoke again.","hints":["Procedure body: move(steps).","Sequence: steps = 3 -> hop() -> steps = 4 -> hop().","Define hop (move steps). Set steps 3, call hop, change steps by 1, call hop."]},"adult":{"learn":"State-dependent procedure execution. Procedures referencing shared mutable environment state dynamically reflect runtime state changes.","mis":"Declare procedure hop dependent on variable steps; mutate steps between invocations to yield 3 + 4 = 7 displacement.","hints":["Avoid hardcoded literals in procedure body; reference steps.","State transition between calls: steps (3) -> steps (4).","Define hop (move steps). Set steps 3, call hop, change steps by 1, call hop."]}},"15-2":{"g16":{"learn":"Programs can have lots of different recipes! One recipe for short hops, and one recipe for long jumps.","mis":"Define short (move 2) and long (move 3). Call long once and short twice to reach cell 7.","hints":["Define both recipes first!","3 + 2 + 2 = 7.","Define short and long, then call long, short, short."]},"g710":{"learn":"Multiple procedures: declaring multiple distinct functions, each tailored for a specific task, and composing them to solve problems.","mis":"Define short (move 2) and long (move 3). Call long once and short twice to reach cell 7.","hints":["Define both functions at the start of your script.","3 + 2 + 2 = 7.","Define short and long, then call long, short, short."]},"g1112":{"learn":"Composition of multiple procedures. Decomposing complex tasks into multiple specialized functional primitives.","mis":"Declare procedures short (stride 2) and long (stride 3); sequence invocations to achieve target displacement 7.","hints":["Composite call sequence: long() + short() + short() = 3 + 2 + 2 = 7.","Define both procedures prior to invocation.","Define short and long, then call long, short, short."]},"adult":{"learn":"Modular procedural composition and functional decomposition into discrete primitives.","mis":"Declare distinct procedures short (move 2) and long (move 3), composing calls to synthesize exact displacement 7.","hints":["Ensure procedure names are bound correctly in symbol table.","Invocation sequence: long, short, short.","Define short and long, then call long, short, short."]}},"25-0":{"g16":{"learn":"A <b>bug</b> is a mistake hiding in your code! <b>Debugging</b> is like being a detective finding what is missing.","mis":"The robot should reach cell 6, but it stops at cell 3. Find the missing step and fix it!","hints":["Press Run and watch what happens.","It only takes one walk of 3 steps.","Add a second move steps block!"]},"g710":{"learn":"A <b>bug</b> is an error in code, and <b>debugging</b> is finding and correcting it. Here, a necessary instruction is missing.","mis":"The script should reach cell 6, but it stops at cell 3. Fix it.","hints":["Run the program and observe where R-067 halts.","It only moves once by steps (3).","Add a second move steps."]},"g1112":{"learn":"Software debugging and defect identification: diagnosing incomplete algorithms where a required state mutation is omitted.","mis":"Trace execution failure (halts at index 3 instead of target 6) and supply missing operational instruction.","hints":["Static analysis: current script performs 1 translation of 3 units.","Delta required: 6 - 3 = 3 units.","Add a second move steps."]},"adult":{"learn":"Algorithmic defect triage: identifying missing operations in linear execution pipelines through runtime trace analysis.","mis":"Diagnose coordinate deficit (pos = 3 vs target = 6) and patch execution pipeline with requisite translation.","hints":["Observe discrepancy between actual and expected terminal state.","Add additional move steps to fulfill postcondition.","Add a second move steps."]}},"25-1":{"g16":{"learn":"Bugs are often just a wrong number! Read the instructions carefully and change the numbers so R-067 stops right on the chip.","mis":"The robot walks too far and overshoots cell 5! Fix the numbers in the script.","hints":["3 laps of 2 steps walks 6 squares—that is 1 too many!","Change the repeat to 5 and the step to 1.","Repeat 5 times and move 1."]},"g710":{"learn":"Off-by-one and boundary bugs: errors often stem from incorrect loop counts or step parameters. Adjust the values to match the goal.","mis":"The script should reach cell 5, but it walks too far. Fix it.","hints":["3 laps of 2 equals 6 (overshoot).","Adjust loop count and step size to total exactly 5.","Repeat 5 times and move 1."]},"g1112":{"learn":"Parameter tuning and loop boundary errors. Correcting arithmetic divergence between loop specification and target invariants.","mis":"Resolve overshoot defect (displacement 6 vs target 5) by recalibrating loop parameters.","hints":["Current: 3 × 2 = 6. Target: 5.","Recalibrate: 5 iterations of 1 unit.","Repeat 5 times and move 1."]},"adult":{"learn":"Boundary condition calibration and arithmetic defect resolution. Refactoring loop coefficients to eliminate overshoot.","mis":"Mitigate coordinate overshoot defect by re-parameterizing loop counter and step operand to terminate at coordinate 5.","hints":["Identify parameter defect in repeat construct.","Factorization target = 5. Set repeat 5, move 1.","Repeat 5 times and move 1."]}},"25-2":{"g16":{"learn":"Order matters! If you try to speak an empty box before putting words inside, nothing comes out! Put things in the right order.","mis":"The robot should output its designation R-067, but the readout is empty. Fix the order!","hints":["Look at what is inside word when say happens.","Put the set block ABOVE the say block.","Set word to R-067 first, then say word."]},"g710":{"learn":"Sequence errors: reading or outputting a variable before it is initialized yields empty or unexpected results. Re-order the blocks.","mis":"The robot should output its designation R-067, but the readout is empty. Fix the order.","hints":["What is stored in word at the moment say executes?","Drag the set block above the say block.","Set word to R-067 first, then say word."]},"g1112":{"learn":"Temporal ordering defects: resolving uninitialized read errors by reordering statements into proper definition-use chains.","mis":"Rectify sequence defect causing null output by ensuring assignment precedes dereference.","hints":["Definition-use anomaly: use occurs before definition.","Invert block order: assignment first, emission second.","Set word to R-067 first, then say word."]},"adult":{"learn":"Temporal anti-pattern: uninitialized memory access. Refactoring pipeline order to re-establish the write-before-read invariant.","mis":"Reorder execution sequence to eliminate null read defect, ensuring unit designation R-067 is bound prior to emission.","hints":["Identify premature read of uninitialized register word.","Reorder: set word to R-067 -> say word.","Set word to R-067 first, then say word."]}}};
+const PATH_CONTENT = {"4-0":{"g16":{"learn":"Robots follow orders one by one, like following a treasure map or a recipe! First walk, then speak.","mis":"Walk forward 2 squares, then make R-067 say hello!","hints":["First tell the robot to move, then tell it to speak.","Use the move block for 2 steps, and the say block for hello.","Stack move 2 on top, then say word underneath."]},"g710":{"learn":"A <b>program</b> is an ordered sequence of instructions. The computer executes them sequentially from top to bottom.","mis":"Direct R-067 to walk 2 cells, then output \"hello\".","hints":["Execution order is top-to-bottom.","Use a move block followed by a say block.","Place move 2 first, then say word."]},"g1112":{"learn":"In imperative programming, statements execute deterministically in sequential order. Each statement alters the program state.","mis":"Execute a 2-unit translation on R-067, followed by a console output of the word variable.","hints":["The execution flow is strictly linear.","Sequence: translate position by 2, then invoke standard output.","Stack move 2 followed by say word."]},"adult":{"learn":"Programs are deterministic execution pipelines. The instruction pointer advances sequentially, updating state at each discrete step.","mis":"Direct R-067 to advance 2 track units, then emit the string stored in word to system telemetry.","hints":["Instruction sequence dictates state transitions.","Invoke move 2 to alter position state, then say word for telemetry.","Ensure move precedes say in the call stack."]}},"4-1":{"g16":{"learn":"Order is super important! You cannot read an empty notebook, and R-067 cannot broadcast its designation before it is written in memory!","mis":"Store \"R-067\" into the word box first, broadcast it, then walk 3 steps.","hints":["Fill the word box with R-067 before telling the robot to say it!","Saying an empty box outputs nothing. Fill it first!","Order: set word to R-067, say word, set steps to 3, move steps."]},"g710":{"learn":"Changing the order changes the result. A variable must be assigned a value <i>before</i> you read or output it.","mis":"Broadcast unit ID R-067 as a status message, then walk 3 cells.","hints":["Referencing uninitialized variables results in empty output.","Fill word first with R-067, then broadcast it.","Set word to R-067, say word, set steps to 3, move steps."]},"g1112":{"learn":"Sequential dependency: an operation that consumes a variable depends on the assignment that initializes it.","mis":"Initialize word with \"R-067\", output the identifier, then initialize steps with 3 and perform the movement.","hints":["Avoid reading unassigned memory. Initialize word prior to invocation.","Assignment -> Output -> Assignment -> Movement.","Sequence: set word to R-067, say word, set steps to 3, move steps."]},"adult":{"learn":"Temporal coupling: accessing state before initialization violates safety invariants and produces undefined or null output.","mis":"Store \"R-067\" in word, transmit the telemetry packet, then allocate 3 to steps and advance the unit.","hints":["Ensure write-before-read invariant for word.","Pipeline: write word -> transmit word -> write steps -> translate steps.","Set word to R-067, say word, set steps to 3, move steps."]}},"4-2":{"g16":{"learn":"Big journeys are made of small steps in a row! Use the three boxes a, b, and c to walk all the way to cell 6.","mis":"Walk using box a, then box b, then box c to reach the glowing chip at cell 6!","hints":["Each box has part of the distance: 1 + 2 + 3 = 6.","Use three move blocks, one for each box.","Move a, then move b, then move c."]},"g710":{"learn":"Programs chain multiple statements together to achieve a combined result. Each instruction executes from the current position.","mis":"Move by variable a, then b, then c in order to reach cell 6.","hints":["The robot accumulates displacement across all three instructions.","1 + 2 + 3 = 6 cells.","Sequence: move a, move b, move c."]},"g1112":{"learn":"Cumulative state mutation: sequential invocations of a state-altering method accumulate side effects on the environment.","mis":"Sequence three movement instructions referencing parameters a, b, and c to reach index 6.","hints":["Position accumulates: pos = pos + a + b + c.","Execute move sequentially for each discrete variable.","Order: move a -> move b -> move c."]},"adult":{"learn":"Stateful composition: consecutive function calls mutate the robot's spatial coordinate vector incrementally.","mis":"Dispatch three consecutive move operations consuming variables a (1), b (2), and c (3) to terminate at coordinate 6.","hints":["State accumulates additively across discrete dispatch cycles.","Verify total delta equals target coordinate offset (1 + 2 + 3 = 6).","Stack: move a, move b, move c."]}},"0-0":{"g16":{"learn":"A <b>variable</b> is like a labelled lunchbox or toy chest. You stick a label on it, put something inside, and use it whenever you need!","mis":"Put the number 3 into the steps box, then move R-067 to the chip.","hints":["The steps box starts at 0. Fill it up first!","Use set steps to 3, then move steps.","Set steps to 3, then move by steps."]},"g710":{"learn":"A <b>variable</b> is a named storage location in memory. <code>set steps to 3</code> assigns 3 to <b>steps</b>, which can then be passed into commands like <code>move</code>.","mis":"The chip is 3 cells away. Store 3 in steps and move R-067 to it.","hints":["The variable steps holds 0 initially.","Assign a value with set, then read it with move.","Set steps to 3, then move by steps."]},"g1112":{"learn":"Variables bind an identifier to a typed memory location. Assignment writes a value to memory; expression evaluation reads it.","mis":"Assign scalar 3 to identifier steps, then invoke move using steps as parameter.","hints":["Initialize the variable before referencing its evaluation.","Pattern: steps = 3; move(steps);","Set steps to 3, then move by steps."]},"adult":{"learn":"Memory allocation and variable assignment. An identifier acts as a symbolic reference to a mutable value stored in the runtime environment.","mis":"Mutate the runtime state by assigning 3 to steps, then supply steps as operand to move.","hints":["Environment defaults steps to 0. Write the target value first.","Evaluate steps dynamically within the displacement routine.","Set steps to 3, then move by steps."]}},"0-1":{"g16":{"learn":"<code>change steps by 3</code> adds more to what is already inside the box! It is like dropping 3 more marbles into your jar.","mis":"Steps already holds 4. Add enough to reach the chip at cell 7, then move!","hints":["You have 4 and need 7. How many more do you need?","4 + 3 = 7. Change steps by 3.","Change steps by 3, then move by steps."]},"g710":{"learn":"Incremental assignment: <code>change steps by 3</code> adds 3 to the existing value without replacing it. Useful when you know the required difference.","mis":"The chip is 7 cells away, and steps already holds 4. Increment steps and move.","hints":["Check the Memory box for steps. It already contains 4.","Calculate the delta needed: 7 - 4 = 3.","Change steps by 3, then move by steps."]},"g1112":{"learn":"Compound assignment (the <code>+=</code> operation). Modifies an existing memory cell by an arithmetic delta rather than reinitializing it.","mis":"Apply an in-place addition of 3 to steps, then execute movement using steps.","hints":["Pattern: steps += 3; move(steps);","Target is 7; initial is 4; delta is +3.","Change steps by 3, then move by steps."]},"adult":{"learn":"In-place state mutation vs re-binding. The change instruction performs an arithmetic accumulator update on the active stack variable.","mis":"Perform an accumulator mutation on steps to offset from 4 to 7, then dispatch move.","hints":["Apply relative delta (+3) rather than absolute overwrite.","State transition: steps (4) -> steps + 3 = 7.","Change steps by 3, then move by steps."]}},"0-2":{"g16":{"learn":"Boxes do not just hold numbers—they can hold words too! When R-067 sends a system broadcast, it reads the word stored in its name box.","mis":"Store the robot designation, R-067, in the name box and transmit it as a system output.","hints":["Words inside boxes are called strings.","Store R-067 in the name box first, then broadcast it.","Set name to R-067, then say name."]},"g710":{"learn":"Variables can store text strings as well as numbers. <code>say name</code> outputs a system message with whatever text is currently stored in <b>name</b>.","mis":"Store the robot designation, R-067, in the name box and transmit it as a system output.","hints":["The box called name is empty initially.","Store R-067 in the box, then output the box.","Set name to R-067, then say name."]},"g1112":{"learn":"String data types: variables are dynamically typed to store string literals. The standard output block dereferences the string variable.","mis":"Store the string literal \"R-067\" in variable name and transmit via say.","hints":["Assign the alphanumeric literal to the identifier.","Pattern: name = \"R-067\"; print(name);","Set name to R-067, then say name."]},"adult":{"learn":"String primitive storage and IO stream emission. Variables hold references to character sequences rendered by the telemetry subsystem.","mis":"Bind the string literal \"R-067\" to name and emit it to system standard output.","hints":["Assign string representation of unit ID to symbol name.","Emit telemetry via standard output block.","Set name to R-067, then say name."]}},"0-3":{"g16":{"learn":"You can use one box for two different jobs! Put 5 in steps, walk 5 squares, then have R-067 announce how far it walked.","mis":"The chip is 5 cells away. Move there, then say how many steps you moved.","hints":["Fill steps with 5 once.","Use steps to move, then use steps to say.","Set steps to 5, move by steps, say steps."]},"g710":{"learn":"Reusability: once a variable is assigned, it can be passed into multiple operations without needing to be re-declared.","mis":"The chip is 5 cells away. Move there, then say how many steps you moved.","hints":["One variable can serve as an argument for both move and say.","Assign once, consume twice.","Set steps to 5, move by steps, say steps."]},"g1112":{"learn":"Variable reuse and single source of truth. Referencing a single variable across multiple statements prevents duplication and synchronization bugs.","mis":"Set steps to 5, pass it to move, and log it to standard output.","hints":["Maintain DRY principle using steps.","Sequence: steps = 5 -> move(steps) -> print(steps).","Set steps to 5, move by steps, say steps."]},"adult":{"learn":"Parametric reuse and immutable state consumption across multiple downstream consumers.","mis":"Initialize steps to 5 and supply it as the operand to both translation and telemetry routines.","hints":["Write steps once, read sequentially by translation and logging engines.","Eliminate magic numbers by referencing the variable identifier.","Set steps to 5, move by steps, say steps."]}},"0-4":{"g16":{"learn":"You can have lots of boxes, each with its own special sticker! Use the first box for part of the walk, and the second box for the rest.","mis":"The chip is 7 cells away. Walk 4 cells using the first box, then 3 using the second box.","hints":["Two boxes for two parts: 4 + 3 = 7.","Fill first with 4, and second with 3.","Set first to 4, set second to 3, move by first, move by second."]},"g710":{"learn":"Multiple variables: programs manage distinct variables for different roles, keeping data organized and independent.","mis":"The chip is 7 cells away. Walk 4 cells using the first box, then 3 using the second box.","hints":["Two walks, so two boxes. 7 is 4 plus 3.","Fill both boxes, then walk with each.","Set first to 4, set second to 3, move by first, move by second."]},"g1112":{"learn":"Managing multi-variable state spaces. Each distinct identifier holds an independent memory cell that must be initialized before evaluation.","mis":"Allocate 4 to first and 3 to second, sequencing translations to achieve composite displacement 7.","hints":["Two independent variables: first = 4, second = 3.","Execute composite movement: move(first); move(second);","Set first to 4, set second to 3, move by first, move by second."]},"adult":{"learn":"Multi-register state allocation and sequential aggregation of independent parameters.","mis":"Allocate and assign values 4 and 3 to distinct symbols first and second, dispatching incremental movements to target offset 7.","hints":["Maintain clean separation of concerns between coordinate deltas.","Total vector magnitude = first + second = 7.","Set first to 4, set second to 3, move by first, move by second."]}},"0-5":{"g16":{"learn":"A box only remembers what is inside right now. When you change it, the old number is replaced! Order matters!","mis":"The chip is at cell 5 and steps holds 3. Walk 3, change the box so it holds 2, walk again. Finish by saying what the box holds.","hints":["Walk first while steps is 3!","Take away 1 by changing steps by -1.","Move by steps, change steps by -1, move by steps, say steps."]},"g710":{"learn":"State over time: variable values change during program execution. The order in which you read and modify a variable dictates your program's behavior.","mis":"The chip is at cell 5 and steps holds 3. Walk 3, change the box so it holds 2, walk again. Finish by saying what the box holds.","hints":["Walk first with the 3, then change the box.","Changing by a negative number takes away.","Move by steps, change steps by -1, move by steps, say steps."]},"g1112":{"learn":"Temporal state mutation and trace tables. Tracking variable evaluation at each step of the execution lifecycle.","mis":"Traverse by current steps (3), decrement by 1, execute second traversal, and output final state.","hints":["Trace steps: 3 -> move(3) -> steps += -1 (now 2) -> move(2) -> print(2).","Negative change acts as arithmetic subtraction.","Move by steps, change steps by -1, move by steps, say steps."]},"adult":{"learn":"Mutable state transitions and step-wise trace analysis. Understanding how sequential imperative operations modify state over time.","mis":"Execute translation against initial state (3), apply decrement mutation (-1), translate remaining delta, and log final state.","hints":["Account for temporal state progression in execution trace.","Mutate state in-place between translation dispatches.","Move by steps, change steps by -1, move by steps, say steps."]}},"1-0":{"g16":{"learn":"A <b>loop</b> repeats your instructions over and over, like singing a song chorus! Put your walk block inside the repeat block.","mis":"The chip is 4 cells away. Walk one cell at a time using a loop.","hints":["Four identical steps is a job for a loop!","Put a move 1 block inside the repeat block.","Repeat 4 times: move 1."]},"g710":{"learn":"A <b>loop</b> repeats the blocks inside it. <code>repeat 4</code> with <code>move 1</code> inside executes 4 times, keeping your script short and tidy.","mis":"The chip is 4 cells away. Walk one cell at a time using a loop.","hints":["Four identical steps is a job for a loop.","Put a move block inside the repeat block.","Repeat 4 times: move 1."]},"g1112":{"learn":"Definite iteration: fixed-count loops execute a code block an exact number of times. Loop constructs prevent code duplication.","mis":"Implement a bounded loop of 4 iterations to translate 1 unit per iteration.","hints":["Use iteration to satisfy DRY principle.","Loop invariant: step displacement = 1; iterations = 4.","Repeat 4 times: move 1."]},"adult":{"learn":"Loop unrolling vs iteration abstraction. Fixed-counter loops encapsulate repeated block execution, maintaining constant cyclomatic complexity.","mis":"Constrain code size to par by encapsulating unit translation within a 4-cycle loop construct.","hints":["Avoid statement repetition; encapsulate in loop body.","Total displacement = loop count × step size = 4 × 1.","Repeat 4 times: move 1."]}},"1-1":{"g16":{"learn":"Loops and boxes make a great team! Store the step size in a box once, then loop that step to walk far.","mis":"The chip is 8 cells away. Use a variable for the step size and a loop to repeat it.","hints":["8 is 4 steps of 2, or 2 steps of 4. Pick one!","Put the step size in steps, then loop move steps.","Set steps to 2, repeat 4 times: move by steps."]},"g710":{"learn":"Loops and variables work well together. Store the size of a step once in a variable, then repeat movement using that variable.","mis":"The chip is 8 cells away. Use a variable for the step size and a loop to repeat it.","hints":["8 is 4 steps of 2, or 2 steps of 4. Pick one.","Put the step size in the box, then loop a move that uses the box.","Set steps to 2, repeat 4 times: move by steps."]},"g1112":{"learn":"Parameterized iteration. Combining state parameters with loop constructs allows modular scaling of execution effects.","mis":"Parameterize step stride via steps variable and iterate to achieve total translation 8.","hints":["Decompose 8 into factor pairs: 4 × 2 or 2 × 4.","Initialize parameter steps, then iterate movement.","Set steps to 2, repeat 4 times: move by steps."]},"adult":{"learn":"Parametric loop execution. Decoupling stride magnitude from iteration control allows dynamic calibration of algorithm throughput.","mis":"Store stride coefficient in steps and dispatch bounded loop to traverse 8 grid units.","hints":["Factorization: Stride × Iterations = 8.","Define steps as stride operand within the loop body.","Set steps to 2, repeat 4 times: move by steps."]}},"1-2":{"g16":{"learn":"A loop can count for you! Every time the robot takes a lap, add 1 to your count box.","mis":"Reach the chip at cell 6. Each lap, add 1 to count. Finish by saying count.","hints":["6 cells in 3 laps of 2!","Put move 2 and change count by 1 inside the loop.","Repeat 3: move 2, change count by 1. Then say count."]},"g710":{"learn":"A loop can update a variable every time round. That is how programs count items, track scores, or accumulate values.","mis":"Reach the chip at cell 6. Each lap, add 1 to count. Finish by saying count.","hints":["6 cells in 3 laps of 2.","Put the change block inside the loop with the move.","Repeat 3: move 2, change count by 1. Then say count."]},"g1112":{"learn":"Loop counters: incrementing an accumulator variable within the loop body to track iteration progress or event frequency.","mis":"Reach target coordinate 6 in 3 iterations, incrementing counter count per cycle, then log count.","hints":["Place accumulator update inside the loop scope.","Post-loop evaluation of count must equal 3.","Repeat 3: move 2, change count by 1. Then say count."]},"adult":{"learn":"Iteration telemetry and accumulator state patterns. Incremental counter updates across loop cycles provide runtime audit trails.","mis":"Traverse 6 track units across 3 discrete loop cycles, instrumenting counter count at each iteration, then emit telemetry.","hints":["Increment count within loop body: count = count + 1.","Output count outside loop termination boundary.","Repeat 3: move 2, change count by 1. Then say count."]}},"1-3":{"g16":{"learn":"Loops can count backwards like a rocket launch: 3, 2, 1, BLASTOFF! Use negative numbers to count down.","mis":"fuel starts at 4. Each lap, move 1 and use 1 fuel. When fuel reaches 0, say fuel.","vars":{"fuel":4},"allow":["rep","move","change","say"],"goal":4,"say":"0","par":4,"hints":["4 laps of 1 cell uses all 4 fuel.","Change fuel by -1 each lap.","Repeat 4: move 1, change fuel by -1. Then say fuel."]},"g710":{"learn":"Counting down: change a variable by a negative number inside a loop. This models decreasing resources like fuel, health, or time.","mis":"fuel starts at 4. Each lap, move 1 and use 1 fuel. When fuel reaches 0, say fuel.","vars":{"fuel":4},"allow":["rep","move","change","say"],"goal":4,"say":"0","par":4,"hints":["4 laps of 1 cell will consume all 4 fuel.","Inside the loop: move 1, change fuel by -1.","Repeat 4: move 1, change fuel by -1. Then say fuel."]},"g1112":{"learn":"Decrementing accumulators. Decreasing a state variable across iterations models resource depletion and countdown timers.","mis":"Iterate 4 cycles: translate 1 unit, decrement fuel by 1, and output terminal state of fuel.","vars":{"fuel":4},"allow":["rep","move","change","say"],"goal":4,"say":"0","par":4,"hints":["Use change by -1 to simulate decrement (fuel--).","State transitions: 4 -> 3 -> 2 -> 1 -> 0.","Repeat 4: move 1, change fuel by -1. Then say fuel."]},"adult":{"learn":"Resource depletion modeling via negative accumulator deltas. Tracking state decay to a terminal zero condition across iterations.","mis":"Model fuel consumption across 4 translation cycles by applying delta -1 per iteration, emitting final state.","vars":{"fuel":4},"allow":["rep","move","change","say"],"goal":4,"say":"0","par":4,"hints":["In-loop mutation: fuel += -1.","Ensure say block is placed post-termination, outside loop block.","Repeat 4: move 1, change fuel by -1. Then say fuel."]}},"1-4":{"g16":{"learn":"Loops can make things grow faster and faster! Add to your step size inside the loop to speed up.","mis":"steps starts at 1. Each lap, move by steps, then add 1 to steps. Reach cell 6.","hints":["First lap moves 1, second moves 2, third moves 3: 1 + 2 + 3 = 6!","Three laps will do it.","Repeat 3: move by steps, change steps by 1."]},"g710":{"learn":"Accelerating loops: modifying the step size variable inside the loop changes how far each lap moves.","mis":"steps starts at 1. Each lap, move by steps, then add 1 to steps. Reach cell 6.","hints":["1 + 2 + 3 = 6. You need 3 laps.","Change steps after moving so lap 1 starts at 1.","Repeat 3: move by steps, change steps by 1."]},"g1112":{"learn":"Non-linear step series: mutating the loop step variable inside the body produces arithmetic progression in cumulative displacement.","mis":"Execute 3 iterations where displacement steps increases by 1 each cycle, reaching coordinate 6.","hints":["Sequence sum: S = 1 + 2 + 3 = 6.","Order within loop: move(steps) before steps += 1.","Repeat 3: move by steps, change steps by 1."]},"adult":{"learn":"Dynamic step modulation and arithmetic sequence generation within iteration kernels.","mis":"Simulate uniform acceleration over 3 cycles by incrementing stride operand steps by 1 each iteration to reach position 6.","hints":["Displacement vector increases monotonically: delta = [1, 2, 3].","Execute move using current state prior to incrementing.","Repeat 3: move by steps, change steps by 1."]}},"1-5":{"g16":{"learn":"You can skip numbers when you count: 2, 4, 6, 8! Change your number box by 2 every turn.","mis":"pos starts at 0. Walk 2 cells three times, and keep pos matching your cell number. Finish by saying pos.","hints":["Three hops of 2 brings you to cell 6.","Change pos by 2 on each hop.","Repeat 3: move 2, change pos by 2. Then say pos."]},"g710":{"learn":"Stepping by values other than 1. Changing by 2 tracks even numbers or coordinate hops.","mis":"pos starts at 0. Walk 2 cells three times, and keep pos matching your cell number. Finish by saying pos.","hints":["Three laps of 2 cells reaches 6.","Update pos by 2 inside the loop.","Repeat 3: move 2, change pos by 2. Then say pos."]},"g1112":{"learn":"Step-stride accumulators: incrementing an accumulator by step size k > 1 to track coordinate offsets or sample intervals.","mis":"Traverse 6 units in 3 cycles of 2, updating pos accumulator by 2 each cycle, emitting final pos.","hints":["State invariant: pos equals current grid coordinate after each iteration.","pos increments: 0 -> 2 -> 4 -> 6.","Repeat 3: move 2, change pos by 2. Then say pos."]},"adult":{"learn":"Stride synchronization: maintaining parity between physical simulation coordinates and logical position registers.","mis":"Instrument 3 iterations of 2-unit movements with equivalent register mutations (pos += 2), emitting final telemetry.","hints":["Synchronize coordinate state: pos = pos + 2 per iteration.","Emit pos to telemetry post loop exit.","Repeat 3: move 2, change pos by 2. Then say pos."]}},"1-6":{"g16":{"learn":"Saying something inside a loop repeats the speech on EVERY lap! Saying it outside only speaks once at the end.","mis":"Reach cell 6 with a loop, but say the word ONLY ONCE after the walk is finished.","vars":{"word":"hello"},"allow":["rep","move","say"],"goal":6,"say":"hello","par":3,"rule":null,"hints":["Move goes INSIDE the repeat loop.","Say goes OUTSIDE underneath the loop.","Repeat 3: move 2. Say word."]},"g710":{"learn":"Scope of repetition: blocks inside the loop run every lap; blocks outside after the loop run only once after it finishes.","mis":"Reach cell 6 with a loop, but say the word ONLY ONCE after the walk is finished.","vars":{"word":"hello"},"allow":["rep","move","say"],"goal":6,"say":"hello","par":3,"rule":null,"hints":["Put the move block inside the repeat block.","Place the say block below the loop, not inside it.","Repeat 3: move 2. Say word."]},"g1112":{"learn":"Loop boundary and post-loop execution. Distinguishing between statements within iteration scope and sequential statements following termination.","mis":"Execute 3 movement iterations to reach index 6, then execute single output of word post-termination.","vars":{"word":"hello"},"allow":["rep","move","say"],"goal":6,"say":"hello","par":3,"rule":null,"hints":["Statements inside the curly braces repeat; statements outside execute once.","Structure: loop { move(2) }; print(word);","Repeat 3: move 2. Say word."]},"adult":{"learn":"Control flow boundaries: separating the iterative kernel from post-loop consolidation and telemetry.","mis":"Confine spatial translation to loop scope, ensuring telemetry emission executes strictly once post-loop.","hints":["Prevent redundant IO operations inside iterative kernel.","Displacement in loop; emission outside loop.","Repeat 3: move 2. Say word."]}},"1-7":{"g16":{"learn":"An <b>accumulator</b> is a savings jar where you keep adding coins. Total grows with every lap!","mis":"total starts at 0. Loop 3 times: walk 2 cells and add 2 to total. Then walk 1 more cell outside the loop and say total.","vars":{"total":0},"allow":["rep","move","change","say"],"goal":7,"say":"6","par":4,"rule":null,"hints":["Inside loop: move 2, change total by 2.","Outside loop: move 1, say total.","Repeat 3: move 2, change total by 2. Outside: move 1, say total."]},"g710":{"learn":"The <b>accumulator</b> pattern: maintaining a running sum across multiple loop iterations, then utilizing the total afterwards.","mis":"total starts at 0. Loop 3 times: walk 2 cells and add 2 to total. Then walk 1 more cell outside the loop and say total.","vars":{"total":0},"allow":["rep","move","change","say"],"goal":7,"say":"6","par":4,"rule":null,"hints":["Accumulate 2 in total during each of the 3 laps (giving 6).","Outside the loop, take the final 1 step and report total.","Repeat 3: move 2, change total 2. Move 1, say total."]},"g1112":{"learn":"The accumulator design pattern: initializing a sum register to 0, updating it within loop scope, and consuming it in post-loop logic.","mis":"Iterate 3 times: move 2 and accumulate 2 to total; follow with single 1-unit translation and output total.","vars":{"total":0},"allow":["rep","move","change","say"],"goal":7,"say":"6","par":4,"rule":null,"hints":["Accumulator invariant: total = sum(delta_i) for i in 1..3 = 6.","Total grid displacement = 3 × 2 + 1 = 7.","Repeat 3: move 2, change total 2. Move 1, say total."]},"adult":{"learn":"The canonical accumulator pattern. Aggregating partial sums over bounded iterations with subsequent post-processing.","mis":"Implement loop accumulator totaling 6 over 3 iterations, execute terminal unit offset, and emit total register.","vars":{"total":0},"allow":["rep","move","change","say"],"goal":7,"say":"6","par":4,"rule":null,"hints":["total tracks iterative displacement sum (6).","Execute move 1 outside loop without updating total.","Repeat 3: move 2, change total 2. Move 1, say total."]}},"2-0":{"g16":{"learn":"An <b>if block</b> is like a fork in the road! If the door is open, walk through. If not, take the other path.","mis":"If power is more than 3, go to cell 6. Otherwise go to cell 2. Pass both tests!","hints":["The robot checks power automatically in each test.","Put move 6 under then, and move 2 under else.","If power is more than 3: move 6, else: move 2."]},"g710":{"learn":"An <b>if / else block</b> evaluates a boolean condition. If true, the top branch runs; if false, the else branch runs.","mis":"If power is more than 3, go to cell 6. Otherwise go to cell 2. Pass both tests!","hints":["Check the condition: power > 3.","Put move 6 in the then branch, move 2 in the else branch.","If power is more than 3: move 6, else: move 2."]},"g1112":{"learn":"Binary conditional branching (if/else). Evaluates a boolean relational predicate to select one of two mutually exclusive execution branches.","mis":"Branch based on relational predicate (power > 3): dispatch move 6 if true, move 2 if false.","hints":["Both test cases must pass without modifying script.","Pattern: if (power > 3) move(6); else move(2);","If power is more than 3: move 6, else: move 2."]},"adult":{"learn":"Deterministic conditional branching. Relational operators evaluate environment state to direct the instruction pointer to alternate basic blocks.","mis":"Evaluate condition power > 3 to route execution between coordinate targets 6 (then) and 2 (else).","hints":["Condition determines branch selection per test vector.","Branch A: displacement = 6; Branch B: displacement = 2.","If power is more than 3: move 6, else: move 2."]}},"2-1":{"g16":{"learn":"Branches can set words too! If it is hot, put \"hot\" in your box. If it is cold, put \"cold\" in your box.","mis":"If temp is more than 20 say hot. Otherwise say cold. Pass both tests!","hints":["Set word to hot in the first branch, and cold in the else branch.","Put say word AFTER the if block so it always speaks.","If temp > 20: set word hot, else: set word cold. Say word."]},"g710":{"learn":"Branches can assign variables. Set a different word in each branch, then output word after the decision is complete.","mis":"If temp is more than 20 the robot says hot. Otherwise it says cold.","hints":["Assign word differently depending on the condition.","Say word after the if/else block finishes.","If temp > 20: set word hot, else: set word cold. Say word."]},"g1112":{"learn":"Variable assignment within conditional branches followed by unified standard output.","mis":"Conditionally assign string literal (\"hot\" vs \"cold\") to word based on temp > 20, then output word.","hints":["De-duplicate output: execute say word once following branch convergence.","Structure: if (temp > 20) word = \"hot\" else word = \"cold\"; print(word);","If temp > 20: set word hot, else: set word cold. Say word."]},"adult":{"learn":"Branch-dependent register assignment with convergent telemetry emission.","mis":"Evaluate temp > 20 to bind appropriate status string to word, emitting via say at branch join point.","hints":["Convergent flow: assign symbol in branches, emit once downstream.","Test case 1: temp 30 -> \"hot\"; Test case 2: temp 5 -> \"cold\".","If temp > 20: set word hot, else: set word cold. Say word."]}},"2-2":{"g16":{"learn":"Branches do not have to do the same kind of job! One branch can shout a warning, while the other walks.","mis":"If fuel is under 4, stay put and say low. Otherwise walk as far as fuel allows.","hints":["Under 4: set word to low and say it.","Otherwise: move by fuel.","If fuel is less than 4: set word to low, say word. Else: move by fuel."]},"g710":{"learn":"Heterogeneous branches: each branch can execute completely different instruction types (e.g. movement vs telemetry).","mis":"If fuel is under 4 the robot stays put and says low. Otherwise it walks as far as fuel allows.","hints":["The low-fuel branch needs a word assignment and say block.","The else branch moves by variable fuel.","If fuel is less than 4: set word to low, say word. Else: move by fuel."]},"g1112":{"learn":"Divergent branch behavior and dynamic variable evaluation. Handling fallback error states vs standard execution pathways.","mis":"Implement guard condition (fuel < 4): emit warning telemetry and halt; otherwise translate position by fuel.","hints":["Guard pattern: handle low resource exception first.","Else branch invokes move(fuel).","If fuel is less than 4: set word to low, say word. Else: move by fuel."]},"adult":{"learn":"Guard clauses and heterogeneous branch execution. Directing flow to warning telemetry or state translation based on resource threshold.","mis":"Evaluate fuel < 4: trigger warning notification if true; execute variable translation move(fuel) if false.","hints":["Condition: fuel < 4.","Branch A: write \"low\" -> transmit; Branch B: translate(fuel).","If fuel is less than 4: set word to low, say word. Else: move by fuel."]}},"2-3":{"g16":{"learn":"What if you have three choices? Nest an if inside the else! It is like choosing between Door 1, Door 2, or Door 3.","mis":"Code 1 goes to cell 2. Code 2 goes to cell 5. Any other code goes to cell 8.","hints":["Two questions split three choices!","First ask: is code 1? In else, ask: is code 2?","If code = 1: move 2, else: if code = 2: move 5, else: move 8."]},"g710":{"learn":"Multi-way selection: nesting an if inside an else branch allows choosing between three or more distinct outcomes.","mis":"Code 1 opens the near door (cell 2). Code 2 opens the middle door (cell 5). Any other code opens the far door (cell 8).","hints":["Two questions are required to resolve three branches.","Place the second if inside the else of the first.","If code is exactly 1: move 2, else: if code is exactly 2: move 5, else: move 8."]},"g1112":{"learn":"Multi-branch conditionals (if / else if / else chain). Partitioning state space across discrete equivalence classes.","mis":"Construct nested conditional chain matching code values {1 -> 2, 2 -> 5, default -> 8}.","hints":["Equivalent to switch/match or if-elif-else construct.","Nest second if block in first else block.","If code is exactly 1: move 2, else: if code is exactly 2: move 5, else: move 8."]},"adult":{"learn":"Multi-case decision trees and cascading conditional dispatch. Partitioning input signals across distinct targets.","mis":"Implement conditional cascade evaluating code: route 1 to cell 2, 2 to cell 5, and remaining inputs to cell 8.","hints":["Verify all 3 test vectors pass through matching branch paths.","Cascade depth = 2 decisions.","If code is exactly 1: move 2, else: if code is exactly 2: move 5, else: move 8."]}},"2-4":{"g16":{"learn":"Loops and ifs together are super powerful! On every single lap, the robot asks a question before moving.","mis":"Low power (under 5): walk 1 cell, 3 times. Full power: walk 2 cells, 3 times.","hints":["Put the if block INSIDE the repeat loop.","Inside loop: if power > 4: move 2, else: move 1.","Repeat 3: if power is more than 4: move 2, else: move 1."]},"g710":{"learn":"Combining loops and conditions: placing an if block inside a loop causes the decision to be re-evaluated on every iteration.","mis":"Low power (under 5): walk 1 cell, three times. Full power: walk 2 cells, three times.","hints":["The decision lives inside the repeat loop.","Check power > 4 to distinguish low from full power.","Repeat 3: if power is more than 4: move 2, else: move 1."]},"g1112":{"learn":"Conditional evaluation within iteration kernels. Dynamically adapting loop step behavior based on runtime environment variables.","mis":"Nest conditional inside 3-iteration loop: if power > 4 move 2, else move 1.","hints":["Loop wraps conditional statement.","Case 1 (power 1): 3 × 1 = 3; Case 2 (power 9): 3 × 2 = 6.","Repeat 3: if power is more than 4: move 2, else: move 1."]},"adult":{"learn":"Iterative conditional execution. Evaluating invariant or variant predicates per loop cycle to determine stride parameters.","mis":"Encapsulate conditional stride selection within a 3-cycle loop kernel to satisfy both power levels.","hints":["Predicate: power > 4 selects between stride 2 and stride 1.","Both test cases evaluate correctly within single loop block.","Repeat 3: if power is more than 4: move 2, else: move 1."]}},"2-5":{"g16":{"learn":"<b>AND</b> means BOTH locks must open! The robot only moves if power is high AND shield is strong.","mis":"Go to cell 6 only if power > 4 AND shield > 1. Otherwise go to cell 2. Pass all 3 tests!","hints":["Both things must be true at once!","Use the + button on the if block and choose AND.","If power > 4 AND shield > 1: move 6, else: move 2."]},"g710":{"learn":"Logical <b>AND</b>: compound conditions where both expressions must evaluate to true for the branch to run.","mis":"Go to cell 6 only if power is more than 4 AND shield is more than 1. Otherwise go to cell 2. Pass all three tests.","hints":["Select AND in the + condition menu on the if block.","Both sub-conditions must be satisfied.","If power > 4 AND shield > 1: move 6, else move 2."]},"g1112":{"learn":"Logical conjunction (AND operator, <code>&&</code>). Evaluates compound boolean predicates; true only if both operands are true.","mis":"Apply logical conjunction (power > 4 AND shield > 1): translate 6 on true, 2 on false across all test vectors.","hints":["Truth table: T AND T -> T; T AND F -> F; F AND T -> F.","Configure compound if block with AND joiner.","If power > 4 AND shield > 1: move 6, else move 2."]},"adult":{"learn":"Boolean algebraic conjunction (AND). Short-circuit logic requiring both state variables to exceed respective threshold limits.","mis":"Formulate compound predicate (power > 4 && shield > 1) directing flow to cell 6 (conjunction met) or cell 2 (fallback).","hints":["Verify predicate against all 3 test configurations.","Operands: power > 4; shield > 1; joiner: and.","If power > 4 AND shield > 1: move 6, else move 2."]}},"2-6":{"g16":{"learn":"<b>OR</b> means either key works! If the first is true, OR the second is true, the robot gets to go!","mis":"Go to cell 5 if power is 9 OR shield is more than 5. Otherwise go to cell 1. Pass all 3 tests!","hints":["Just one true condition is enough for OR!","Use the + button on the if block and choose OR.","If power = 9 OR shield > 5: move 5, else: move 1."]},"g710":{"learn":"Logical <b>OR</b>: compound conditions where the branch runs if <i>at least one</i> expression is true.","mis":"Go to cell 5 if power is exactly 9 OR shield is more than 5. Otherwise go to cell 1. Pass all three tests.","hints":["Select OR in the + condition menu.","If either condition matches, the then branch executes.","If power = 9 OR shield > 5: move 5, else move 1."]},"g1112":{"learn":"Logical disjunction (OR operator, <code>||</code>). Evaluates compound boolean expressions; true if at least one operand evaluates to true.","mis":"Construct compound conditional using logical OR (power == 9 OR shield > 5) routing to target 5 vs 1.","hints":["Truth table: F OR F -> F; all other permutations -> T.","Configure compound if block with OR joiner.","If power = 9 OR shield > 5: move 5, else move 1."]},"adult":{"learn":"Boolean algebraic disjunction (OR). Evaluates alternative preconditions, allowing either criterion to authorize primary branch traversal.","mis":"Implement disjunction (power == 9 || shield > 5) directing unit to coordinate 5 on match, 1 on complete failure.","hints":["At least one operand must satisfy threshold.","Sub-predicates: power = 9, shield > 5; joiner: or.","If power = 9 OR shield > 5: move 5, else move 1."]}},"2-7":{"g16":{"learn":"You can test if a number is inside a safe zone: bigger than the bottom limit AND smaller than the top limit!","mis":"Go to cell 3 only if power is more than 2 AND less than 8. Otherwise stay at cell 0. Pass all 3 tests!","hints":["Both limits test the same power box!","Power must be > 2 AND power < 8.","If power > 2 AND power < 8: move 3."]},"g710":{"learn":"Range checking: compare the same variable twice using AND to verify it falls within an acceptable numeric range.","mis":"Go to cell 3 only if power is more than 2 AND less than 8. Otherwise stay at the start. Pass all three tests.","hints":["Check both lower bound (> 2) and upper bound (< 8).","Use the same variable power in both parts of the condition.","If power > 2 AND power < 8: move 3."]},"g1112":{"learn":"Range validation predicates: implementing numeric interval boundary checks <code>(min < x && x < max)</code>.","mis":"Verify power satisfies open interval (2, 8) using compound conjunction; advance 3 units on pass.","hints":["Compound predicate: power > 2 AND power < 8.","Leave else branch empty to satisfy \"stay at start\" requirement.","If power > 2 AND power < 8: move 3."]},"adult":{"learn":"Interval boundary verification and range clamping logic using compound relational conjunctions.","mis":"Assert state invariant: 2 < power < 8 via compound predicate (power > 2 && power < 8) to trigger 3-unit translation.","hints":["Ensure both lower and upper bounds reference symbol power.","No else branch required; false evaluates to zero displacement.","If power > 2 AND power < 8: move 3."]}},"8-0":{"g16":{"learn":"A <b>string</b> is just letters or words! The <b>join</b> block glues two words together like putting train cars together.","mis":"Combine the stored pieces into a system broadcast: UNIT R-067 (with the space).","hints":["Glue three pieces in two steps: a, sp, and b.","First join a and sp into out.","Join a and sp into out, join out and b into out, say out."]},"g710":{"learn":"A <b>string</b> is text. <b>Joining</b> strings concatenates them end to end. Joining \"UNIT\", a space, and \"R-067\" gives \"UNIT R-067\".","mis":"Combine the stored pieces into a system broadcast: UNIT R-067 (with the space).","hints":["You need three pieces: a, the space sp, and b.","Join in two steps, storing into out.","Join a and sp into out, join out and b into out, say out."]},"g1112":{"learn":"String concatenation operations. Joining discrete character sequences into an aggregated string buffer.","mis":"Concatenate identifiers a, sp, and b into buffer out and emit to standard output.","hints":["Binary concatenation requires two sequential operations.","out = a + sp; out = out + b; print(out);","Join a and sp into out, join out and b into out, say out."]},"adult":{"learn":"String concatenation and buffer accumulation. Composing formatted telemetry payloads from discrete memory tokens.","mis":"Compose formatted system identifier \"UNIT R-067\" by sequentially concatenating tokens a, sp, and b into out.","hints":["Buffer mutation: out = concat(a, sp) -> concat(out, b).","Verify delimiter whitespace is included.","Join a and sp into out, join out and b into out, say out."]}},"8-1":{"g16":{"learn":"Loops can build words too! Join a word to your box inside a loop to make it longer and longer.","mis":"Make the robot broadcast hahaha.","hints":["hahaha is ha repeated 3 times!","Inside loop: join out and s into out.","Repeat 3: join out and s into out. Then say out."]},"g710":{"learn":"Loops and string concatenation: repeatedly joining text inside a loop constructs repetitive or growing text patterns.","mis":"Make the robot say hahaha.","hints":["hahaha is the token ha repeated three times.","Join out and s into out on each lap.","Repeat 3: join out and s into out. Then say out."]},"g1112":{"learn":"Iterative string accumulation. Appending substring tokens to an accumulator buffer across bounded iterations.","mis":"Accumulate token s (\"ha\") across 3 iterations into string buffer out, outputting \"hahaha\".","hints":["Buffer pattern: out = out + s inside loop body.","Place say out after loop termination.","Repeat 3: join out and s into out. Then say out."]},"adult":{"learn":"Iterative string concatenation and memory buffer growth within bounded loops.","mis":"Execute 3 string append operations of token s into accumulator buffer out, emitting the final payload.","hints":["Accumulator starts empty (\"\"). Each iteration appends s.","Verify termination condition yields exact string \"hahaha\".","Repeat 3: join out and s into out. Then say out."]}},"8-2":{"g16":{"learn":"You can build complicated patterns by gluing pieces one by one! Store each piece into out before adding the next.","mis":"Build and broadcast the pattern <-> from pieces a, c, and b.","hints":["Order of pieces: a (<), c (-), c (-), and b (>).","Join step by step into out.","Join a and c into out, join out and c into out, join out and b into out, say out."]},"g710":{"learn":"Multi-step string composition: chaining multiple joins together to build structured text formats.","mis":"Say <-> built from the pieces a, c and b.","hints":["Four pieces in order: a, c, c, b.","Join step by step into out.","Join a and c into out, join out and c into out, join out and b into out, say out."]},"g1112":{"learn":"Sequential string assembly. Constructing structured token sequences through step-wise concatenation.","mis":"Sequence concatenation operations using components a, c, c, b to generate \"<->\", then emit.","hints":["Accumulate in out across 3 sequential join instructions.","Pattern: a + c -> + c -> + b.","Join a and c into out, join out and c into out, join out and b into out, say out."]},"adult":{"learn":"Structured string payload construction through linear concatenation pipeline.","mis":"Assemble structured token sequence \"<->\" by piping components a, c, and b through accumulator out.","hints":["Component c is referenced twice in sequence.","Emit composite payload to telemetry.","Join a and c into out, join out and c into out, join out and b into out, say out."]}},"8-3":{"g16":{"t":"Echo builder (bonus)","df":"Bonus","learn":"Bonus challenge! R-067 wants to broadcast a double signal beacon. Use a loop to join \"beep\" two times, then broadcast the signal.","mis":"Build the beacon message \"beepbeep\" using a repeat loop, then say it.","hints":["Start with an empty out box.","Repeat 2 times: join out and s into out.","After the loop finishes, say out."],"vars":{"s":"beep","out":""},"allow":["join","rep","say"],"cases":[{"vars":{},"say":"beepbeep"}],"par":3,"path":"stairs"},"g710":{"learn":"Bonus mission. Combine casting, loops and joining: a word that is a number, a word that is text, and a loop to build both results.","mis":"n holds the word 2 and s holds go. Walk 2 cells twice, and say gogo. Convert first!","hints":["n is text, so convert it.","Each lap does two things.","Cast n. Repeat 2: join out and s into out, move n. Say out."]},"g1112":{"learn":"Composite bonus challenge: explicit type coercion, string accumulation, and spatial translation executed within a single loop kernel.","mis":"Cast string n to numeric type, iterate twice to translate by n and concatenate s into out, then emit out.","hints":["Coerce n from string to integer before passing to move.","Inside loop: out += s; move(n);","Cast n. Repeat 2: join out and s into out, move n. Say out."]},"adult":{"learn":"Advanced bonus challenge: type casting primitives, accumulator concatenation, and state translation within concurrent iteration loops.","mis":"Perform explicit type coercion on symbol n, execute 2-cycle loop multiplexing translation and string concatenation, emitting out.","hints":["Enforce type safety: convert n to numeric primitive prior to evaluation.","Loop body couples spatial translation and buffer append.","Cast n. Repeat 2: join out and s into out, move n. Say out."]}},"15-0":{"g16":{"learn":"A <b>function</b> is like giving a recipe a name! You write down the recipe once, and whenever you say its name, R-067 cooks it up!","mis":"Define the recipe hop to move 2 cells. Call hop three times to reach cell 6!","hints":["Define hop first, then call it later!","Put move 2 inside define hop.","Define hop: move 2. Repeat 3: call hop."]},"g710":{"learn":"A <b>function</b> is a named group of blocks. Define it once, then <b>call</b> it whenever you need that action performed.","mis":"Define hop as moving 2 cells. Call hop three times to reach cell 6.","hints":["Define first, call afterwards.","Hop does one thing: move 2.","Define hop with move 2 inside. Then repeat 3: call hop."]},"g1112":{"learn":"Function abstraction and procedural modularity. Defining reusable subroutines to encapsulate logic and prevent code duplication.","mis":"Encapsulate 2-unit translation in procedure hop; invoke 3 times to achieve displacement 6.","hints":["Declaration: define hop { move(2) }","Invocation: repeat 3 { call hop }","Define hop with move 2 inside. Then repeat 3: call hop."]},"adult":{"learn":"Subroutine declaration and call stack invocation. Encapsulating discrete operations into named procedures for reusability.","mis":"Declare procedure hop encapsulating move 2, dispatching 3 invocations to traverse 6 units.","hints":["Subroutine declaration does not execute until invoked.","Combine loop construct with procedure call.","Define hop: move 2. Repeat 3: call hop."]}},"15-1":{"g16":{"learn":"A recipe can use whatever ingredients are on the table! When you change the steps box, your hop recipe takes bigger or smaller steps.","mis":"Define hop to move by steps. Call it with steps at 3, then with steps at 4 to reach cell 7.","hints":["Define hop: move by steps.","Set steps to 3, call hop, change steps to 4, call hop.","Define hop (move steps). Set steps 3, call hop, change steps by 1, call hop."]},"g710":{"learn":"Parametric behavior: a function can read global variables, allowing the same procedure to produce different outputs when state changes.","mis":"Define hop to move by steps. Call it with steps 3, then with steps 4 to reach cell 7.","hints":["Hop moves by whatever steps holds.","Change steps between the two calls.","Define hop (move steps). Set steps 3, call hop, change steps by 1, call hop."]},"g1112":{"learn":"Procedures accessing ambient variable state. Mutating state between successive procedure invocations.","mis":"Define procedure hop reading steps; invoke with steps = 3, then mutate steps to 4 and invoke again.","hints":["Procedure body: move(steps).","Sequence: steps = 3 -> hop() -> steps = 4 -> hop().","Define hop (move steps). Set steps 3, call hop, change steps by 1, call hop."]},"adult":{"learn":"State-dependent procedure execution. Procedures referencing shared mutable environment state dynamically reflect runtime state changes.","mis":"Declare procedure hop dependent on variable steps; mutate steps between invocations to yield 3 + 4 = 7 displacement.","hints":["Avoid hardcoded literals in procedure body; reference steps.","State transition between calls: steps (3) -> steps (4).","Define hop (move steps). Set steps 3, call hop, change steps by 1, call hop."]}},"15-2":{"g16":{"learn":"Programs can have lots of different recipes! One recipe for short hops, and one recipe for long jumps.","mis":"Define short (move 2) and long (move 3). Call long once and short twice to reach cell 7.","hints":["Define both recipes first!","3 + 2 + 2 = 7.","Define short and long, then call long, short, short."]},"g710":{"learn":"Multiple procedures: declaring multiple distinct functions, each tailored for a specific task, and composing them to solve problems.","mis":"Define short (move 2) and long (move 3). Call long once and short twice to reach cell 7.","hints":["Define both functions at the start of your script.","3 + 2 + 2 = 7.","Define short and long, then call long, short, short."]},"g1112":{"learn":"Composition of multiple procedures. Decomposing complex tasks into multiple specialized functional primitives.","mis":"Declare procedures short (stride 2) and long (stride 3); sequence invocations to achieve target displacement 7.","hints":["Composite call sequence: long() + short() + short() = 3 + 2 + 2 = 7.","Define both procedures prior to invocation.","Define short and long, then call long, short, short."]},"adult":{"learn":"Modular procedural composition and functional decomposition into discrete primitives.","mis":"Declare distinct procedures short (move 2) and long (move 3), composing calls to synthesize exact displacement 7.","hints":["Ensure procedure names are bound correctly in symbol table.","Invocation sequence: long, short, short.","Define short and long, then call long, short, short."]}},"25-0":{"g16":{"learn":"A <b>bug</b> is a mistake hiding in your code! <b>Debugging</b> is like being a detective finding what is missing.","mis":"The robot should reach cell 6, but it stops at cell 3. Find the missing step and fix it!","hints":["Press Run and watch what happens.","It only takes one walk of 3 steps.","Add a second move steps block!"]},"g710":{"learn":"A <b>bug</b> is an error in code, and <b>debugging</b> is finding and correcting it. Here, a necessary instruction is missing.","mis":"The script should reach cell 6, but it stops at cell 3. Fix it.","hints":["Run the program and observe where R-067 halts.","It only moves once by steps (3).","Add a second move steps."]},"g1112":{"learn":"Software debugging and defect identification: diagnosing incomplete algorithms where a required state mutation is omitted.","mis":"Trace execution failure (halts at index 3 instead of target 6) and supply missing operational instruction.","hints":["Static analysis: current script performs 1 translation of 3 units.","Delta required: 6 - 3 = 3 units.","Add a second move steps."]},"adult":{"learn":"Algorithmic defect triage: identifying missing operations in linear execution pipelines through runtime trace analysis.","mis":"Diagnose coordinate deficit (pos = 3 vs target = 6) and patch execution pipeline with requisite translation.","hints":["Observe discrepancy between actual and expected terminal state.","Add additional move steps to fulfill postcondition.","Add a second move steps."]}},"25-1":{"g16":{"learn":"Bugs are often just a wrong number! Read the instructions carefully and change the numbers so R-067 stops right on the chip.","mis":"The robot walks too far and overshoots cell 5! Fix the numbers in the script.","hints":["3 laps of 2 steps walks 6 squares—that is 1 too many!","Change the repeat to 5 and the step to 1.","Repeat 5 times and move 1."]},"g710":{"learn":"Off-by-one and boundary bugs: errors often stem from incorrect loop counts or step parameters. Adjust the values to match the goal.","mis":"The script should reach cell 5, but it walks too far. Fix it.","hints":["3 laps of 2 equals 6 (overshoot).","Adjust loop count and step size to total exactly 5.","Repeat 5 times and move 1."]},"g1112":{"learn":"Parameter tuning and loop boundary errors. Correcting arithmetic divergence between loop specification and target invariants.","mis":"Resolve overshoot defect (displacement 6 vs target 5) by recalibrating loop parameters.","hints":["Current: 3 × 2 = 6. Target: 5.","Recalibrate: 5 iterations of 1 unit.","Repeat 5 times and move 1."]},"adult":{"learn":"Boundary condition calibration and arithmetic defect resolution. Refactoring loop coefficients to eliminate overshoot.","mis":"Mitigate coordinate overshoot defect by re-parameterizing loop counter and step operand to terminate at coordinate 5.","hints":["Identify parameter defect in repeat construct.","Factorization target = 5. Set repeat 5, move 1.","Repeat 5 times and move 1."]}},"25-2":{"g16":{"learn":"Order matters! If you try to speak an empty box before putting words inside, nothing comes out! Put things in the right order.","mis":"The robot should output its designation R-067, but the readout is empty. Fix the order!","hints":["Look at what is inside word when say happens.","Put the set block ABOVE the say block.","Set word to R-067 first, then say word."]},"g710":{"learn":"Sequence errors: reading or outputting a variable before it is initialized yields empty or unexpected results. Re-order the blocks.","mis":"The robot should output its designation R-067, but the readout is empty. Fix the order.","hints":["What is stored in word at the moment say executes?","Drag the set block above the say block.","Set word to R-067 first, then say word."]},"g1112":{"learn":"Temporal ordering defects: resolving uninitialized read errors by reordering statements into proper definition-use chains.","mis":"Rectify sequence defect causing null output by ensuring assignment precedes dereference.","hints":["Definition-use anomaly: use occurs before definition.","Invert block order: assignment first, emission second.","Set word to R-067 first, then say word."]},"adult":{"learn":"Temporal anti-pattern: uninitialized memory access. Refactoring pipeline order to re-establish the write-before-read invariant.","mis":"Reorder execution sequence to eliminate null read defect, ensuring unit designation R-067 is bound prior to emission.","hints":["Identify premature read of uninitialized register word.","Reorder: set word to R-067 -> say word.","Set word to R-067 first, then say word."]}}};
+/* ==== Chapter definitions ==== */
+// CH is indexed by chapter number. Every chapter has a title, description and
+// a list of levels; each level carries its lesson HTML, mission text, starting
+// variables, allowed block types, par (for 3 stars), cases and hints. Boss
+// chapters have a single level with boss:1. This table is data, not logic.
 const CH=[
 {n:'Chapter 1',t:'Variables',d:'Labelled boxes that remember things.',L:[
  {t:'A labelled box',df:'Easy',learn:'A <b>variable</b> is a labelled box that remembers a value. <code>set steps to 3</code> puts 3 in the box called <b>steps</b>. Then <code>move steps</code> uses whatever is inside it.',mis:'The chip is 3 cells away. Get the robot to it.',vars:{steps:0},allow:['set','move'],goal:3,par:2,hints:['The robot only goes as far as the number you give it.','The steps box is empty (0). Fill it before moving.','Set steps to 3, then move by steps.']},
@@ -185,8 +215,13 @@ CH.push({n:'Chapter 4',t:'Boss: The Glitch',d:'A boss that remembers every attac
 
 
 
+/* ==== DOM helpers and narration ==== */
+// $ and sleep are used everywhere. NARRATION holds the child path lesson scripts
+// (one per key "chapter level"), and NARRATION_AR is its Arabic counterpart.
 const $=s=>document.querySelector(s),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const NAMES={set:'set',change:'change',move:'move',say:'say',rep:'repeat',if:'if / else',note:'note',ask:'ask player',calc:'calculate',join:'join words',cast:'turn into',pick:'item of list',while:'repeat while',base:'convert base',def:'define function',call:'call function',bit:'switch on bit'};
+// Child path narration, keyed by "chapter level". Only a subset of levels have
+// bespoke scripts; all others derive narration from the lesson HTML instead.
 const NARRATION={
   '4-0':'A program is a list of instructions. The robot follows them from top to bottom. Move forward two squares, then say hello.',
   '4-1':'A box must contain a value before the robot can use it. Store R-067 in the word box, say it, then move three squares.',
@@ -224,6 +259,8 @@ const NARRATION={
   '25-1':'The loop currently moves six squares, but the target is five. Change it to five repeats of one square so the robot stops at the chip.',
   '25-2':'The robot says nothing because it reads the word box before a value is stored. Move the set block above the say block.'
 };
+// Arabic voice over for the same child path scripts, used when the Arabic
+// language toggle is active.
 const NARRATION_AR={
   '4-0':'البرنامج قائمة تعليمات. يتبعها الروبوت من الأعلى إلى الأسفل. تحرك مربعين إلى الأمام، ثم قل مرحباً.',
   '4-1':'يجب أن يحتوي الصندوق على قيمة قبل أن يستخدمها الروبوت. خزّن R-067 في صندوق الكلمات، قلها، ثم تحرك ثلاثة مربعات.',
@@ -261,9 +298,15 @@ const NARRATION_AR={
   '25-1':'تتحرك الحلقة ستة مربعات الآن، لكن الهدف خمسة. غيّرها إلى خمس تكرارات بمقدار مربع واحد ليصل الروبوت إلى الشريحة.',
   '25-2':'لا يقول الروبوت شيئاً لأنه يقرأ صندوق الكلمات قبل تخزين قيمة فيه. انقل كتلة set فوق كتلة say.'
 };
+/* ==== Central game state ==== */
+// S is the single mutable session object: current chapter/level, the block
+// script, hint count, run flag, progress map, learner name, timing and the
+// optional challenge metadata. Everything that changes during play lives here.
 let S={ci:0,li:0,script:[],hint:0,run:false,id:0,prog:{},name:'Player',lastPts:0,lastRunPts:0,runT0:0,missionTimer:null,missionTimeLeft:0,fewestBlocksTarget:null,reverseEngineerData:null};
 let modeRun=null;
 try{S.prog=JSON.parse(localStorage.getItem('tlp-prog')||'{}');S.name=localStorage.getItem('tlp-name')||'Player'}catch(e){}
+// Persists progress and name locally, then mirrors them to the cloud when a
+// signed in learner is active. Cloud sync is best effort and never blocks play.
 const save=()=>{try{localStorage.setItem('tlp-prog',JSON.stringify(S.prog));localStorage.setItem('tlp-name',S.name)}catch(e){}try{syncCurrentToCloud()}catch(e){}};
 const key=(c,l)=>c+'-'+l;
 
@@ -276,17 +319,26 @@ const key=(c,l)=>c+'-'+l;
 
 
 
+// Loads all saved per level run statistics from localStorage.
 function runsAll(){try{return JSON.parse(localStorage.getItem('tlp-runs')||'{}')}catch(e){return{}}}
+// Persists per level run statistics to localStorage.
 function saveRuns(r){try{localStorage.setItem('tlp-runs',JSON.stringify(r))}catch(e){}}
+// Records completion time and block count for a cleared mission.
 function runRec(k){return runsAll()[k]||{}}
+// Returns accumulated bonus points from daily challenges and extras.
 function bonusPoints(){try{return Number(localStorage.getItem('tlp-bonus-points')||0)||0}catch(e){return 0}}
+// Adds bonus points to the learner score and updates the HUD.
 function addBonus(n){try{localStorage.setItem('tlp-bonus-points',String(bonusPoints()+n))}catch(e){}}
+// Increments the attempt counter for the current mission.
 function bumpTry(k){const r=runsAll(),x=r[k]||{tries:0};x.tries=(x.tries||0)+1;x.last=Date.now();r[k]=x;saveRuns(r);return x}
+// Calculates total score across cleared missions, stars, and bonuses.
 function score(){return Object.entries(S.prog).reduce((a,[k,v])=>{const r=runRec(k);const p=r&&typeof r.points==='number'?r.points:Number(v)*100;return a+(isFinite(p)?p:0)},0)+bonusPoints()}
 
 
 
+// Returns whether Hardcore mode is currently enabled.
 function hardMode(){try{return !!(pref('hard',false)&&(PATH==='g1112'||PATH==='adult'))}catch(e){return false}}
+// Marks a mission complete, awards stars/sparks, and triggers progression.
 function completeLevel(k,st,meta){
  meta=meta||{};
  const r=runsAll(),x=r[k]||{},tries=Math.max(1,x.tries||1),old=typeof x.points==='number'?x.points:0;
@@ -320,6 +372,9 @@ const UI_FONTS=[['','Default'],['mono','Monospace'],['serif','Classic serif'],['
 const UI_COLORS=[['','Theme default'],['warm','Warm cream'],['mint','Mint'],['ice','Ice blue'],['rose','Rose'],['amber','Amber'],['viol','Violet'],['mono','Terminal green'],['cyan','Cyan'],['gold','Gold'],['snow','Snow']];
 const UI_EFFECTS=[['','None'],['glow','Soft glow'],['flow','Color flow'],['pulse','Breathing glow'],['rainbow','Rainbow'],['sparkle','Sparkle'],['scan','Shine sweep'],['wave','Color wave']];
 const UI_SCALES=[['sm','Compact'],['md','Comfortable'],['lg','Large']];
+/* ==== Appearance / UI customization ==== */
+// The arrays below define the option lists shown in the customization modal.
+// Values are persisted as short tokens which map to CSS class suffixes later.
 const UI_PRESETS={Protocol:['auto','', '', ''],Harbor:['orbs','round','ice','glow'],Aurora:['aurora','tech','mint','pulse'],Blueprint:['griddrift','mono','ice','flow'],Minimal:['none','serif','','glow']};
 const uiDraftKeys=['bgfx','font','fontcolor','textfx','surface','blocks','uiscale'];
 const uiChoice=(key,options,def)=>{const v=pref(key,def);return options.some(x=>x[0]===v)?v:def};
@@ -327,6 +382,8 @@ const uiChoice=(key,options,def)=>{const v=pref(key,def);return options.some(x=>
 
 
 
+// Premium unlocks: each entry is keyed "category:value" and carries the label
+// shown when locked plus a predicate over the learner's stats.
 const UI_PREMIUM={
  'bgfx:stars':{t:'Earn 15 stars',ok:s=>s.stars>=15},
  'bgfx:griddrift':{t:'3 days with the game',ok:s=>s.age>=3},
@@ -363,12 +420,16 @@ const UI_PREMIUM={
  'sitebg:prism':{t:'Clear 10 chapters',ok:s=>s.ch>=10}
 };
 let uiModal=null,uiDraft={},uiViewPlayer=false,uiChoices=[['bgfx',UI_BGS],['sitebg',UI_SITEBGS],['font',UI_FONTS],['fontcolor',UI_COLORS],['textfx',UI_EFFECTS],['surface',[['glass'],['solid'],['outlined'],['neon']]],['blocks',[['soft'],['sharp'],['outline'],['neon'],['ghost'],['glow']]],['uiscale',[['sm'],['md'],['lg']]]];
+// Returns a summary snapshot of the current UI and progress state.
 function uiSnapshot(){return {bgfx:uiChoice('bgfx',UI_BGS,'auto'),sitebg:uiChoice('sitebg',UI_SITEBGS,'auto'),font:uiChoice('font',UI_FONTS,''),fontcolor:uiChoice('fontcolor',UI_COLORS,''),textfx:uiChoice('textfx',UI_EFFECTS,''),surface:uiChoice('surface',[['glass'],['solid'],['outlined'],['neon']],'glass'),blocks:uiChoice('blocks',[['soft'],['sharp'],['outline'],['neon'],['ghost'],['glow']],'soft'),uiscale:uiChoice('uiscale',[['sm'],['md'],['lg']],'md'),ambient:pref('ambientfx',true),goal:pref('goalfx',true),robot:pref('robotfx',true)}}
 const UI_PREFIX={bgfx:'bg-',font:'fnt-',fontcolor:'ftc-',textfx:'txf-',surface:'surf-',blocks:'blks-',uiscale:'uiz-'};
 
 
 
 
+// Applies a full draft of UI choices as CSS classes on an element (usually the
+// body or the preview modal). It removes every known variant first so switching
+// looks cannot leave stale classes behind.
 function uiClasses(d,el){
  el=el||document.body;
  const styled=uiChoices.filter(([k])=>UI_PREFIX[k]);
@@ -377,7 +438,9 @@ function uiClasses(d,el){
  all.forEach(([k,v])=>{if(d[k]===v)el.classList.add(UI_PREFIX[k]+v)});
  ['ambient','goal','robot'].forEach(k=>el.classList.toggle('ui-'+k,!!d[k]));
 }
+// Handle ui is admin logic.
 function uiIsAdmin(){try{return !!(window.TLP_AUTH&&TLP_AUTH.isCurrentUserAdmin&&TLP_AUTH.isCurrentUserAdmin())}catch(e){return false}}
+// Handle ui stats logic.
 function uiStats(){
  let st={ch:0,stars:0,streak:0,badges:0};
  try{if(window.TLP_AVATAR&&TLP_AVATAR.stats)st=Object.assign(st,TLP_AVATAR.stats())}catch(e){}
@@ -386,12 +449,14 @@ function uiStats(){
  try{const l=window.TLP_AUTH&&TLP_AUTH.getActiveLearner?TLP_AUTH.getActiveLearner():null;const c=l&&(l.created_at||l.createdAt);if(c){const t=+new Date(c);if(t>born)born=t}}catch(e){}
  return {ch:st.ch||0,stars:st.stars||0,streak:st.streak||0,badges:st.badges||0,age:born?Math.floor((Date.now()-born)/86400000):0};
 }
+// Handle ui premium ok logic.
 function uiPremiumOK(cat,v,stats){
  const p=UI_PREMIUM[cat+':'+v];if(!p)return true;
  if(uiIsAdmin()&&!uiViewPlayer)return true;
  if(uiViewPlayer)return false;
  return p.ok(stats||uiStats());
 }
+// Handle sync uichoices logic.
 function syncUIChoices(){
  if(!uiModal)return;
  uiModal.querySelectorAll('.ui-bg-choice').forEach(b=>{
@@ -404,8 +469,11 @@ function syncUIChoices(){
   b.classList.toggle('on',!!on);b.setAttribute('aria-pressed',on?'true':'false');
  });
 }
+// Handle sync uidraft logic.
 function syncUIDraft(){uiChoices.forEach(([k])=>{const el=$('#ui-'+k,uiModal);if(el)el.value=String(uiDraft[k]??'')});['ambient','goal','robot'].forEach(k=>{const c=$('#ui-'+k+'Check',uiModal);if(c)c.checked=!!uiDraft[k]});syncUIChoices()}
+// Handle apply uidraft logic.
 function applyUIDraft(){uiClasses(uiDraft,uiModal);syncUIChoices()}
+// Handle open ui logic.
 function openUI(){
  if(!uiModal){uiModal=document.createElement('div');uiModal.id='uiModal';uiModal.className='tlpm ui-modal';uiModal.hidden=true;uiModal.innerHTML='<div class="tlpm-pan ui-pan"><header class="ui-head"><div><span class="lab">YOUR SPACE</span><h2>Make it yours</h2><p>Try a look here first. Nothing changes until you save.</p></div><button class="tlpm-x" id="uiClose" type="button" aria-label="Close customization"><i class=ic-close></i></button></header><div class="ui-adminrow" id="uiAdminRow" hidden><label class="setrow"><span><b>Admin preview</b><small>See the menu locked like a brand-new player</small></span><input type="checkbox" id="uiViewPlayer" aria-label="View appearance menu as a player"></label></div><div class="ui-presets" aria-label="Appearance presets">'+Object.entries(UI_PRESETS).map(([n,v])=>'<button class="ui-preset" type="button" data-preset="'+n+'" aria-label="Preview '+n+' preset"><span class="ui-preset-art" aria-hidden="true"></span><b>'+n+'</b><small>Preview</small></button>').join('')+'</div><div class="ui-stage" aria-label="Live appearance preview"><div class="ui-preview-label">PREVIEW · SAMPLE LEVEL</div><div class="ui-preview-top"><i></i><span>PLAY</span><b>R-067</b><em>Mood</em></div><div class="ui-preview-track"><div class="ui-preview-cell"></div><div class="ui-preview-cell"></div><div class="ui-preview-cell"></div><div class="ui-preview-cell goal"></div><div class="ui-preview-bot">'+(window.TLP_AVATAR?TLP_AVATAR.svg(TLP_AVATAR.get(),60):'')+'</div></div><div class="ui-preview-floor"></div><div class="ui-preview-goals"><span>✦ Reach cell 4</span><span>♥ 3 tries</span></div><div class="ui-preview-mem"><i>pos</i><b>0</b><i>steps</i><b>2</b></div><div class="ui-preview-text">R-067 is ready.<br>Drag a block. Press Run.</div><div class="ui-preview-script"><span>Move 2</span><span>Say hello</span></div></div>'+uiBackgroundPicker()+uiRow('textfx','Heading effects',UI_EFFECTS,'Gentle glow or color motion; no flashing.')+'<div class="setlab">Typography & color</div>'+uiRow('font','Typeface',UI_FONTS,'Applied to the game and menus.')+uiRow('fontcolor','Text color',UI_COLORS,'Main text tint in light and dark themes.')+uiRow('uiscale','Text size',UI_SCALES,'Base text size across the game.')+'<div class="setlab">Panels & blocks</div>'+uiRow('surface','Panel style',[['glass','Glass'],['solid','Solid'],['outlined','Outlined'],['neon','Neon']],'Surface treatment across game panels.')+uiRow('blocks','Block style',[['soft','Rounded'],['sharp','Angular'],['outline','Outlined'],['neon','Neon glow'],['ghost','Ghost'],['glow','Idle glow']],'Shape of code blocks.')+'<div class="setlab">Motion</div>'+['ambient','goal','robot'].map(k=>'<label class="setrow"><span><b>'+({ambient:'Ambient motion',goal:'Goal pulse',robot:'Robot idle motion'})[k]+'</b><small>'+({ambient:'Move memory boxes, goal and scene details gently.',goal:'Highlight the destination throughout a run.',robot:'Your selected avatar animation while waiting.'})[k]+'</small></span><input type="checkbox" id="ui-'+k+'Check" aria-label="'+({ambient:'Ambient motion',goal:'Goal pulse',robot:'Robot idle motion'})[k]+'"></label>').join('')+'<small class="ui-note">Reduced effects and your device’s motion preference always take priority. For stronger backgrounds, use Ambient motion and keep Reduce visual effects off.</small><div class="tlpm-row ui-actions"><button class="tlpm-btn" id="uiReset" type="button">Reset preview</button><button class="tlpm-btn pri" id="uiApply" type="button">Apply appearance</button></div></div>';document.body.appendChild(uiModal);const uiRevert=()=>{uiModal.hidden=true};uiModal.addEventListener('click',e=>{if(e.target===uiModal)uiRevert()});uiModal.querySelector('#uiClose').onclick=uiRevert;uiModal.querySelector('#uiReset').onclick=()=>{uiDraft=uiSnapshot();syncUIDraft();applyUIDraft()};uiModal.querySelector('#uiApply').onclick=()=>{uiChoices.forEach(([k])=>{const el=$('#ui-'+k,uiModal);if(el&&typeof uiDraft[k]==='string'&&uiPremiumOK(k,el.value,uiStats()))setPref(k,el.value)});['ambient','goal','robot'].forEach(k=>{const c=$('#ui-'+k+'Check',uiModal);setPref(k==='ambient'?'ambientfx':k==='goal'?'goalfx':'robotfx',c.checked)});uiModal.hidden=true;applyPrefs();snd('chime')};uiChoices.forEach(([k])=>{const el=$('#ui-'+k,uiModal);if(el)el.onchange=()=>{uiDraft[k]=el.value;applyUIDraft()}});uiModal.querySelectorAll('.ui-bg-choice').forEach(b=>b.onclick=()=>{uiDraft[b.dataset.uiKey]=b.dataset.uiValue;syncUIDraft();applyUIDraft()});['ambient','goal','robot'].forEach(k=>{const c=$('#ui-'+k+'Check',uiModal);if(c)c.onchange=()=>{uiDraft[k]=c.checked;applyUIDraft()}});uiModal.querySelectorAll('.ui-preset').forEach(b=>b.onclick=()=>{const p=UI_PRESETS[b.dataset.preset];if(p){uiDraft.bgfx=p[0];uiDraft.font=p[1];uiDraft.fontcolor=p[2];uiDraft.textfx=p[3];syncUIDraft();applyUIDraft()}})}
  uiDraft=uiSnapshot();syncUIDraft();applyUIDraft();uiModal.hidden=false;uiModal.querySelector('.tlpm-pan').scrollTop=0;
@@ -428,7 +496,9 @@ try{saved=localStorage.getItem('tlp-mood')}catch(e){}
 if(saved&&saved!=='auto'){auto=false;hue=+saved}
 const setHue=h=>{hue=h;document.documentElement.style.setProperty('--h',h.toFixed(1))};
 $('#themes').insertAdjacentHTML('beforeend',MOODS.map(([n,h])=>`<button class="sw" data-v="${h}" title="${n}" aria-label="${n}" style="background:hsl(${h} 75% 58%)"></button>`).join('')+'<button class="sw auto" data-v="auto" title="Drift between moods" aria-label="Drift between moods"></button>');
+// Handle mark logic.
 function mark(){document.querySelectorAll('.sw').forEach(s=>s.classList.toggle('on',auto?s.dataset.v==='auto':s.dataset.v==String(hue)))}
+// Handle go hue logic.
 function goHue(t){cancelAnimationFrame(tw);tweening=true;const s0=hue,d=((t-s0+540)%360)-180,t0=performance.now();(function f(n){const k=Math.min(1,(n-t0)/700),e=1-Math.pow(1-k,3);setHue((s0+d*e+360)%360);if(k<1)tw=requestAnimationFrame(f);else tweening=false})(t0)}
 document.querySelectorAll('.sw').forEach(s=>s.onclick=()=>{const v=s.dataset.v;auto=v==='auto';goHue(auto?(hue+90+Math.random()*120)%360:+v);try{localStorage.setItem('tlp-mood',v)}catch(e){}mark();
 
@@ -451,6 +521,7 @@ setInterval(()=>{if(auto&&!still&&!tweening)setHue((hue+.6)%360)},50);
 
  const mq=matchMedia('(max-width:520px)');
 
+ // Insert or move a block inside the script tree at the target drop index.
  const place=()=>{
 
   if(mq.matches){if(themes.parentElement!==panel)panel.insertBefore(themes,panel.firstChild)}
@@ -463,6 +534,7 @@ setInterval(()=>{if(auto&&!still&&!tweening)setHue((hue+.6)%360)},50);
 
  if(mq.addEventListener)mq.addEventListener('change',place);else mq.addListener(place);
 
+ // Register global listener to keep UI state synchronized.
  window.addEventListener('resize',place);
 })();
 
@@ -471,7 +543,9 @@ setInterval(()=>{if(auto&&!still&&!tweening)setHue((hue+.6)%360)},50);
 
 
 
+// Handle hud logic.
 function hud(){$('#pn').textContent=S.name;$('#sc').textContent=score();setLight()}
+// Loads and starts a specific chapter and mission level.
 function play(c,l,k){stopNarration();stopBossClock();S._skipActCine=!!window.__skipActCine;window.__skipActCine=false;try{if(!modeRun)sessionStorage.setItem('tlp-resume',JSON.stringify({c:c,l:l}))}catch(e){}S.ci=c;S.li=l;S.script=[];S.hint=0;S.lastPts=0;S.runT0=0;if(lv().boss)bossRound(k);try{const d=JSON.parse(localStorage.getItem('tlp-draft')||'null');if(!k&&d&&d.k===PATH+'-'+DIFF+'-'+c+'-'+l&&Array.isArray(d.s)){S.script=d.s;S.hint=typeof d.h==='number'?d.h:0;S.id=Math.max(S.id,...(function m(a){return a.flatMap(b=>[b.id,...m(b.c),...m(b.e||[])])})(d.s),0)}}catch(e){}if(!S.script.length&&lv().start)S.script=lv().start();$('#menu').hidden=true;$('#game').hidden=false;$('#game').classList.remove('level-enter');void $('#game').offsetWidth;$('#game').classList.add('level-enter');setTimeout(()=>$('#game').classList.remove('level-enter'),760);document.body.dataset.sec=Math.max(0,SEC.findIndex(s=>s.ch.includes(c)||s.boss===c));track.dataset.sk=Math.random()*4|0;{const _lg=lv();track.style.setProperty('--p','0');track.style.setProperty('--g',_lg.goal!=null?_lg.goal:-5);}const firstTour=!lv().boss&&!tourSeen();if(firstTour)setTimeout(()=>runTour(),320);else if(pref('guide',true)&&!lv().boss)setTimeout(coachInit,0);$('#exit').hidden=false;$('#res').hidden=true; const L=lv();$('#learn').innerHTML=lessonCard(L,c);mountLesson(c);$('#nar').onclick=narrate;
   $('#learn').style.animation='none';void $('#learn').offsetWidth;$('#learn').style.animation='';storyBrief();
   layout();track.classList.toggle('fog',DIFF==='pro'&&!!mazeP);tp('--g',L.goal?L.goal:-5);
@@ -479,6 +553,7 @@ function play(c,l,k){stopNarration();stopBossClock();S._skipActCine=!!window.__s
 
   $$('#pal .pal').forEach(p=>{p.onclick=e=>{if(S.run)return;e.stopPropagation();addBlockToEnd(p.dataset.new)}});
   reset();render();bossUI();if(lv().boss)startBossClock();if(window.TLP_PRESENCE)TLP_PRESENCE.setActivity('Playing '+CH[c].t+' · '+L.df);initAmbientBackground();window.scrollTo({top:0,left:0,behavior:'instant'});}
+// Handle add block to end logic.
 function addBlockToEnd(type) {
   if (S.run) return;
   const b = mk(type);
@@ -495,6 +570,7 @@ function addBlockToEnd(type) {
 
 
 let ambientStarted=false;
+// Handle init ambient background logic.
 function initAmbientBackground() {
   if (ambientStarted) return;
   ambientStarted = true;
@@ -502,6 +578,7 @@ function initAmbientBackground() {
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
   const resize = () => { canvas.width = window.innerWidth; canvas.height = window.innerHeight; };
+  // Register global listener to keep UI state synchronized.
   window.addEventListener('resize', resize);
   resize();
   const nodes = [];
@@ -516,6 +593,7 @@ function initAmbientBackground() {
   const colors = pathColors[PATH] || pathColors['g710'];
   const COUNT = Math.min(46, Math.max(26, Math.floor(innerWidth / 34)));
 
+  // Handle spawn logic.
   function spawn(anywhere) {
     return { x: Math.random()*canvas.width, y:anywhere?Math.random()*canvas.height:canvas.height+30,
       r:1.4+Math.random()*2.6, vx:(Math.random()-.5)*.22, vy:-(.12+Math.random()*.3),
@@ -525,6 +603,7 @@ function initAmbientBackground() {
   for(let i=0;i<90;i++)stars.push({x:Math.random()*innerWidth,y:Math.random()*innerHeight,r:.4+Math.random()*1.4,ph:Math.random()*Math.PI*2});
   for(let i=0;i<55;i++)drops.push({x:Math.random()*innerWidth,y:Math.random()*innerHeight,l:8+Math.random()*18,v:.7+Math.random()*1.4,c:colors[i%colors.length]});
   const LINK=130;
+  // Handle draw nodes logic.
   function drawNodes(){
     ctx.lineWidth=1;
     for(let i=0;i<nodes.length;i++)for(let j=i+1;j<nodes.length;j++){
@@ -534,17 +613,23 @@ function initAmbientBackground() {
     }
     nodes.forEach(n=>{const g=ctx.createRadialGradient(n.x,n.y,0,n.x,n.y,n.r*4);g.addColorStop(0,n.c);g.addColorStop(.35,n.c+'aa');g.addColorStop(1,n.c+'00');ctx.globalAlpha=.5+Math.sin(n.ph)*.18;ctx.fillStyle=g;ctx.beginPath();ctx.arc(n.x,n.y,n.r*4,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1})
   }
+  // Handle draw grid drift logic.
   function drawGridDrift(){
     ctx.strokeStyle='rgba(120,190,255,.07)';ctx.lineWidth=1;const s=52,off=(performance.now()/28)%s;
     for(let x=-s;x<canvas.width+s;x+=s){ctx.beginPath();ctx.moveTo(x+off*.2,0);ctx.lineTo(x-off*.2,canvas.height);ctx.stroke()}
     for(let y=0;y<canvas.height+s;y+=s){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(canvas.width,y+off*.1);ctx.stroke()}
   }
+  // Handle draw stars logic.
   function drawStars(){stars.forEach(s=>{ctx.globalAlpha=.2+Math.sin(s.ph)*.16;ctx.fillStyle='#cfe8ff';ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);ctx.fill()});ctx.globalAlpha=1}
+  // Handle draw rain logic.
   function drawRain(){drops.forEach(d=>{ctx.strokeStyle=d.c+'55';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(d.x,d.y);ctx.lineTo(d.x-2,d.y+d.l);ctx.stroke()})}
   const nebul=colors.map((c,i)=>({x:Math.random()*innerWidth,y:Math.random()*innerHeight,r:120+Math.random()*160,c,vx:(Math.random()-.5)*.15,vy:(Math.random()-.5)*.1,ph:i*2.1}));
   const bok=Array.from({length:26},()=>({x:Math.random()*innerWidth,y:Math.random()*innerHeight,r:8+Math.random()*26,c:colors[Math.floor(Math.random()*colors.length)],vx:(Math.random()-.5)*.3,vy:-(.05+Math.random()*.25),ph:Math.random()*6.28}));
+  // Handle draw nebula logic.
   function drawNebula(){nebul.forEach(n=>{const g=ctx.createRadialGradient(n.x,n.y,0,n.x,n.y,n.r);g.addColorStop(0,n.c+'2e');g.addColorStop(.6,n.c+'12');g.addColorStop(1,n.c+'00');ctx.fillStyle=g;ctx.beginPath();ctx.arc(n.x,n.y,n.r,0,Math.PI*2);ctx.fill()})}
+  // Handle draw bokeh logic.
   function drawBokeh(){bok.forEach(b=>{const a=.05+.09*Math.abs(Math.sin(b.ph));ctx.globalAlpha=a;ctx.fillStyle=b.c;ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,Math.PI*2);ctx.fill()});ctx.globalAlpha=1}
+  // Handle frame logic.
   function frame(){
     ctx.clearRect(0,0,canvas.width,canvas.height);
     const body=document.body,bg=body.dataset.bgfx||'auto';
@@ -564,6 +649,7 @@ function initAmbientBackground() {
 const first=()=>Object.keys(lv().vars)[0]||'';
 const mk=t=>{const o={id:++S.id,t,v:first(),val:t==='note'?'':'0',n:t==='rep'?2:t==='if'?4:1,src:t==='move'?'#':first(),src2:first(),to:t==='base'?'bin':'number',op:t==='calc'?'+':'>',idx:'#',j:'none',v2:first(),op2:'>',n2:0,rv:'#',rv2:'#',c:[],e:[]};if(t==='def'||t==='call')o.v=(lv().fns||[''])[0];if(t==='pick')o.v=Object.keys(lv().vars)[1]||first();return o};
 const vopt=(sel,num)=>(num?['#']:[]).concat(Object.keys(lv().vars)).map(v=>`<option value="${v}"${v==sel?' selected':''}>${v==='#'?'a number':v}</option>`).join('');
+// Handle blk logic.
 function blk(b){const d=`data-id="${b.id}"`;let h='';
  if(b.t==='set')h=`set <select ${d} data-k="v">${vopt(b.v)}</select> to <input ${d} data-k="val" value="${b.val}">`;
  if(b.t==='change')h=`change <select ${d} data-k="v">${vopt(b.v)}</select> by <input type="number" ${d} data-k="n" value="${b.n}">`;
@@ -584,7 +670,9 @@ function blk(b){const d=`data-id="${b.id}"`;let h='';
  if(b.t==='call')h=`call <select ${d} data-k="v">${fo(b.v)}</select>`;
  if(b.t==='bit')h=`switch on bit worth <select ${d} data-k="n">${sopt([[1,1],[2,2],[4,4],[8,8],[16,16],[32,32],[64,64],[128,128]],b.n)}</select>`;
  return `<div class="blk ${b.t}" draggable="true" ${d} tabindex="0" role="group" aria-label="${NAMES[b.t]||b.t}. Alt and arrow keys move it, Delete removes it." title="Alt + arrow keys move this block. Delete removes it.">${h}</div>`}
+// Renders the current block script into the workspace drop zone.
 function render(){try{localStorage.setItem('tlp-draft',JSON.stringify({k:PATH+'-'+DIFF+'-'+S.ci+'-'+S.li,s:S.script,h:S.hint}))}catch(e){}$('#area').innerHTML=S.script.length?S.script.map(blk).join(''):'<div class="empty">Drag or tap blocks here</div>'}
+// Handle find logic.
 function find(id,arr=S.script){for(let i=0;i<arr.length;i++){if(arr[i].id===id)return{arr,i,b:arr[i]};const r=find(id,arr[i].c)||find(id,arr[i].e||[]);if(r)return r}return null}
 const kids=b=>b.c.concat(b.e||[]),count=a=>a.reduce((n,b)=>n+1+count(kids(b)),0),has=(a,t)=>a.some(b=>b.t===t||has(kids(b),t));
 const holds=(b,id)=>kids(b).some(x=>x.id===id||holds(x,id));
@@ -595,12 +683,16 @@ const dt=e=>e.dataTransfer;
 
 
 
+// Register global listener to keep UI state synchronized.
 document.addEventListener('dragstart',e=>{const b=e.target.closest&&e.target.closest('.blk');if(!b)return;dt(e).setData('text/plain',b.dataset.new?'n:'+b.dataset.new:'m:'+b.dataset.id)});
+// Register global listener to keep UI state synchronized.
 document.addEventListener('dragover',e=>{const z=e.target.closest('.zone,#pal');if(!z)return;e.preventDefault();$$('.over').forEach(x=>x.classList.remove('over'));z.classList.add('over')});
 const $$=s=>[...document.querySelectorAll(s)];
+// Register global listener to keep UI state synchronized.
 document.addEventListener('dragend',()=>$$('.over').forEach(x=>x.classList.remove('over')));
 
 
+// Handle place logic.
 function place(data,x,y){
  if(!data||S.run||!/^[nm]:/.test(data))return false;
  const el=document.elementFromPoint(x,y)||document.body;
@@ -614,6 +706,7 @@ function place(data,x,y){
  else{const f=find(+v);if(!f||(zid!=='root'&&(zn===f.b.id||holds(f.b,zn))))return false;if(f.arr===arr&&f.i<idx)idx--;f.arr.splice(f.i,1);arr.splice(idx,0,f.b)}
  render();return true;
 }
+// Register global listener to keep UI state synchronized.
 document.addEventListener('drop',e=>{$$('.over').forEach(x=>x.classList.remove('over'));
  const data=dt(e).getData('text/plain');if(!data||S.run)return;e.preventDefault();
  if(place(data,e.clientX,e.clientY)){snd('tick');puff(e.clientX,e.clientY)}});
@@ -625,6 +718,7 @@ document.addEventListener('drop',e=>{$$('.over').forEach(x=>x.classList.remove('
 
 
 let TDRAG=null;
+// Handle ghost of logic.
 function ghostOf(el){
  const g=el.cloneNode(true);
  g.classList.remove('pal','run','glow','over');
@@ -635,11 +729,13 @@ function ghostOf(el){
  document.body.appendChild(g);
  return g;
 }
+// Handle mark at logic.
 function markAt(x,y){
  $$('.over').forEach(z=>z.classList.remove('over'));
  const t=document.elementFromPoint(x,y),z=t&&t.closest('.zone,#pal');
  if(z)z.classList.add('over');
 }
+// Handle cleanup drag logic.
 function cleanupDrag(){
  if(TDRAG&&TDRAG.ghost)TDRAG.ghost.remove();
  if(TDRAG&&TDRAG.el&&TDRAG.el.isConnected)TDRAG.el.draggable=true;
@@ -647,6 +743,7 @@ function cleanupDrag(){
  $$('.over').forEach(z=>z.classList.remove('over'));
  TDRAG=null;
 }
+// Handle start hold logic.
 function startHold(st,x,y){
  TDRAG=st;
  st.timer=setTimeout(()=>{
@@ -659,6 +756,7 @@ function startHold(st,x,y){
   markAt(x,y);
  },240);
 }
+// Handle move ghost logic.
 function moveGhost(x,y){
  if(!TDRAG||!TDRAG.live)return;
  TDRAG.ghost.style.transform='translate('+(x-TDRAG.dx)+'px,'+(y-TDRAG.dy)+'px)';
@@ -666,6 +764,7 @@ function moveGhost(x,y){
 
  const m=70;if(y<m)scrollBy(0,-14);else if(y>innerHeight-m)scrollBy(0,14);
 }
+// Handle drop ghost logic.
 function dropGhost(x,y){
  const st=TDRAG;if(!st)return false;
  if(!st.live)return false;
@@ -680,6 +779,7 @@ function dropGhost(x,y){
 }
 
 
+// Register global listener to keep UI state synchronized.
 document.addEventListener('touchstart',e=>{
  if(S.run||TDRAG||e.touches.length!==1)return;
  if(e.target.closest('input,select,textarea,button,a'))return;
@@ -689,6 +789,7 @@ document.addEventListener('touchstart',e=>{
   data:pal?'n:'+el.dataset.new:'m:'+el.dataset.id,ghost:null,
   dx:t.clientX-r.left,dy:t.clientY-r.top},t.clientX,t.clientY);
 },{passive:true});
+// Register global listener to keep UI state synchronized.
 document.addEventListener('touchmove',e=>{
  if(!TDRAG||e.touches.length!==1)return;
  const t=e.touches[0];if(t.identifier!==TDRAG.id)return;
@@ -699,6 +800,7 @@ document.addEventListener('touchmove',e=>{
  e.preventDefault();
  moveGhost(t.clientX,t.clientY);
 },{passive:false});
+// Register global listener to keep UI state synchronized.
 document.addEventListener('touchend',e=>{
  if(!TDRAG)return;
  const t=[...e.changedTouches].find(x=>x.identifier===TDRAG.id);if(!t)return;
@@ -710,8 +812,10 @@ document.addEventListener('touchend',e=>{
   const b=mk(st.el.dataset.new);S.script.push(b);render();focusBlock(b.id);snd('tick');
  }
 },{passive:true});
+// Register global listener to keep UI state synchronized.
 document.addEventListener('touchcancel',()=>cleanupDrag(),{passive:true});
 
+// Register global listener to keep UI state synchronized.
 document.addEventListener('pointerdown',e=>{
  if(e.pointerType!=='pen'||S.run||TDRAG)return;
  if(e.target.closest('input,select,textarea,button,a'))return;
@@ -721,6 +825,7 @@ document.addEventListener('pointerdown',e=>{
   data:pal?'n:'+el.dataset.new:'m:'+el.dataset.id,ghost:null,
   dx:e.clientX-r.left,dy:e.clientY-r.top},e.clientX,e.clientY);
 });
+// Register global listener to keep UI state synchronized.
 document.addEventListener('pointermove',e=>{
  if(!TDRAG||e.pointerId!==TDRAG.id)return;
  if(!TDRAG.live){
@@ -729,6 +834,7 @@ document.addEventListener('pointermove',e=>{
  }
  e.preventDefault();moveGhost(e.clientX,e.clientY);
 },{passive:false});
+// Register global listener to keep UI state synchronized.
 document.addEventListener('pointerup',e=>{
  if(!TDRAG||e.pointerId!==TDRAG.id)return;
  const st=TDRAG;clearTimeout(st.timer);
@@ -738,15 +844,20 @@ document.addEventListener('pointerup',e=>{
   const b=mk(st.el.dataset.new);S.script.push(b);render();focusBlock(b.id);snd('tick');
  }
 },{passive:true});
+// Register global listener to keep UI state synchronized.
 document.addEventListener('pointercancel',e=>{if(TDRAG&&e.pointerId===TDRAG.id){clearTimeout(TDRAG.timer);cleanupDrag()}},{passive:true});
 
 
+// Register global listener to keep UI state synchronized.
 document.addEventListener('contextmenu',e=>{if(TDRAG&&TDRAG.live)e.preventDefault()});
+// Register global listener to keep UI state synchronized.
 document.addEventListener('dragstart',e=>{if(TDRAG)e.preventDefault()},true);
 
 
 
+// Handle focus block logic.
 function focusBlock(id){const el=document.querySelector('.blk[data-id="'+id+'"]');if(el)el.focus()}
+// Register global listener to keep UI state synchronized.
 document.addEventListener('keydown',e=>{
  if(e.target.closest('input,select,textarea'))return;
  const pal=e.target.closest('.blk.pal');
@@ -775,6 +886,7 @@ if((e.key==='ArrowUp'||e.key==='ArrowDown')&&e.altKey){
    burst(rect.left + rect.width/2, rect.top + rect.height/2, 6, ['var(--a)', 'var(--b)']);
   }
 });
+// Handle edit logic.
 function edit(e){const t=e.target;if(!t.dataset.k)return;const f=find(+t.dataset.id);if(!f)return;f.b[t.dataset.k]=t.value;if(e.type==='change'&&(t.dataset.k==='src'||t.dataset.k==='idx'||t.dataset.k==='j'||t.dataset.k==='rv'||t.dataset.k==='rv2'))render()}
 $('#area').addEventListener('input',edit);$('#area').addEventListener('change',edit);
 
@@ -803,6 +915,7 @@ const bot=$('#bot'),track=$('#track');
 
 
 
+// Handle sync bot avatar logic.
 function syncBotAvatar(){
  try{
   if(!window.TLP_AVATAR||!bot)return;
@@ -813,14 +926,19 @@ function syncBotAvatar(){
   bd.innerHTML='<span class="av-in '+TLP_AVATAR.animClass(cfg,fx)+'">'+TLP_AVATAR.svg(cfg,64)+'</span>';
  }catch(e){}
 }
+// Register global listener to keep UI state synchronized.
 document.addEventListener('tlp-avatar-change',()=>{syncBotAvatar();if(uiModal&&!uiModal.hidden)uiModal.querySelector('.ui-preview-bot').innerHTML=window.TLP_AVATAR?TLP_AVATAR.svg(window.TLP_AVATAR.get(),60):''});
+// Register global listener to keep UI state synchronized.
 window.addEventListener('tlp-fx-change',syncBotAvatar);
 syncBotAvatar();
 $('#uiOpen').onclick=openUI;
 
 
+// Handle clear bad logic.
 function clearBad(){$$('.blk.badblk').forEach(x=>x.classList.remove('badblk'));$$('#track i.stop').forEach(x=>x.classList.remove('stop'))}
+// Handle mark bad logic.
 function markBad(id,cell){clearBad();const el=id!=null?$('.blk[data-id="'+id+'"]'):null;if(el){el.classList.add('badblk');setTimeout(()=>el.classList.remove('badblk'),2800)}if(cell!=null&&track.children[cell]){const c=track.children[cell];c.classList.add('stop');setTimeout(()=>c.classList.remove('stop'),1800)}}
+// Handle mem logic.
 function mem(pop){$('#mem').innerHTML=Object.entries(env).length?Object.entries(env).map(([k,v])=>`<div class="box ${k===pop?'pop':''}">${k}${isC(k)?' <i class=ic-lock></i>':''}<b>${fmt(v)}</b></div>`).join(''):'<span style="color:var(--mut);font-size:14px">No variables in this mission.</span>';
 
   if (pop) {
@@ -834,12 +952,15 @@ function mem(pop){$('#mem').innerHTML=Object.entries(env).length?Object.entries(
     });
   }
 }
+// Handle reset logic.
 function reset(){S.run=false;stopMissionTimer();useCase(0);lastMove=null;lastSay=null;clearBad();bot.className='bot';$$('.bub').forEach(x=>x.remove());$$('.blk.run').forEach(x=>x.classList.remove('run'));mem();msg('Drag blocks into your script, then press Run.')}
 
 
+// Handle step robot logic.
 function stepRobot(d){if(S.run||mazeP)return;const np=Math.max(0,Math.min(8,pos+d));if(np===pos){snd('tick');return}for(let c=Math.min(pos,np);c<=Math.max(pos,np);c++)track.children[c].classList.add('vis');pos=np;lastMove={c:pos,id:null};tp('--p',pos);bot.classList.add('walk');setTimeout(()=>bot.classList.remove('walk'),600);snd('step');if(np>0)ringBurst(track.children[np].getBoundingClientRect().left+track.children[np].offsetWidth/2,track.children[np].getBoundingClientRect().top+track.children[np].offsetHeight/2,'var(--a)',1)}
 {const _sb=document.getElementById('stepB'),_sf=document.getElementById('stepF');if(_sb)_sb.onclick=()=>stepRobot(-1);if(_sf)_sf.onclick=()=>stepRobot(1)}
 const val=v=>v.trim()===''||isNaN(+v)?v:+v;
+// Handle exec logic.
 async function exec(list){for(const b of list){if(!S.run)return;const el=$('.blk[data-id="'+b.id+'"]');el&&el.classList.add('run');if(el){pulse(el,1.08,200);const rect=el.getBoundingClientRect();burst(rect.left+rect.width/2,rect.top+rect.height/2,4,['var(--a)','var(--b)'])}await sleep(500);
   if((b.t==='set'||b.t==='change')&&isC(b.v)){S.errId=b.id;fail(b.v+' is a constant. A constant is set once and can never change, so '+b.t+' is not allowed on it.');el&&el.classList.remove('run');return}
   if(b.t==='move'&&b.src!=='#'&&lv().strict&&typeof env[b.src]!=='number'){S.errId=b.id;fail('The box "'+b.src+'" holds '+(typeof env[b.src]==='string'?'the word "'+env[b.src]+'"':'something that is not a number')+', but move needs a number. Check the type, or convert it first.');el&&el.classList.remove('run');return}
@@ -872,6 +993,7 @@ async function exec(list){for(const b of list){if(!S.run)return;const el=$('.blk
 
 
 let missionTimerInterval = null;
+// Handle start mission timer logic.
 function startMissionTimer(ms) {
   if (missionTimerInterval) clearInterval(missionTimerInterval);
   S.missionTimeLeft = ms;
@@ -885,6 +1007,7 @@ function startMissionTimer(ms) {
     }
   }, 100);
 }
+// Handle stop mission timer logic.
 function stopMissionTimer() {
   if (missionTimerInterval) {
     clearInterval(missionTimerInterval);
@@ -893,6 +1016,7 @@ function stopMissionTimer() {
   const el = document.querySelector('.mission-timer');
   if (el) el.remove();
 }
+// Handle update mission timer display logic.
 function updateMissionTimerDisplay() {
   let el = document.querySelector('.mission-timer');
   if (!el) {
@@ -906,6 +1030,7 @@ function updateMissionTimerDisplay() {
   el.textContent = `⏱ ${sec}s`;
   el.classList.toggle('warn', S.missionTimeLeft <= 5000);
 }
+// Handle fail mission logic.
 function failMission(reason) {
   S.run = false;
   msg(reason, 'bad');
@@ -929,6 +1054,7 @@ function failMission(reason) {
   }, 1500);
 }
 
+// Handle run logic.
 async function run(){if(S.run)return;reset();S.err=null;S.errId=null;bot.dataset.m=['hop','bounce','glide','spin'][Math.random()*4|0];const L=lv();if(!S.script.length){msg('Add some blocks to your script first.','bad');return}try{if(!modeRun&&window.TLP_ECONOMY)TLP_ECONOMY.track('run',1)}catch(e){}
 
   if (L.timed && PATH==='adult' && DIFF==='pro') {
@@ -987,7 +1113,9 @@ async function run(){if(S.run)return;reset();S.err=null;S.errId=null;bot.dataset
 
 
 
+// Handle sparks logic.
 function sparks(){if(still)return;const r=bot.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;for(let i=0;i<30;i++){const s=document.createElement('span');s.className='spark';s.style.cssText=`left:${x}px;top:${y}px;background:${i%2?'var(--a)':'var(--b)'}`;document.body.appendChild(s);const a=Math.random()*6.28,d=80+Math.random()*180;s.animate([{transform:'translate(0,0)',opacity:1},{transform:`translate(${Math.cos(a)*d}px,${Math.sin(a)*d+50}px) rotate(${Math.random()*500}deg)`,opacity:0}],{duration:1100,easing:'ease-out'}).onfinish=()=>s.remove()}}
+// Handles mission completion, star calculation, and result modal display.
 function finish(st,n){hideToast();try{localStorage.removeItem('tlp-draft')}catch(e){}try{sessionStorage.removeItem('tlp-resume')}catch(e){}try{localStorage.removeItem('tlp-bossend'+S.ci)}catch(e){}const L=CH[S.ci].L,last=S.li===L.length-1,all=CH.every(c=>!c.L||done(CH.indexOf(c)));
   let title='Mission complete',txt=`You used ${n} block${n>1?'s':''}. ${st===3?'Perfect, that is the tidiest solution.':'Can you solve it with fewer blocks for three stars?'}`,go='Next mission',nx=()=>play(S.ci,S.li+1);
   const curBonus=isBonus(lv()),nextIsBonus=!last&&isBonus(L[S.li+1]);
@@ -1042,7 +1170,9 @@ function finish(st,n){hideToast();try{localStorage.removeItem('tlp-draft')}catch
   if(kidMode()){const p=document.createElement('p');p.className='kidpraise';p.textContent=kidPraise();const bar=$('#pan .bar');if(bar)bar.before(p);kidBurst()}}
 let cc=0;
 const cases=()=>{const c=lv().cases||[{vars:{},goal:lv().goal,say:lv().say}];return DIFF==='beg'&&!lv().boss?c.slice(0,1):c};
+// Handle use case logic.
 function useCase(i){cc=i;const X=cases()[i];INP=X.input;onBits=new Set();FN={};fdepth=0;env={...lv().vars,...X.vars};pos=0;said=null;lastMove=null;lastSay=null;tp('--p',0);tp('--g',X.goal?X.goal:-5);track.classList.toggle('goal-active',Number(X.goal)>0);clearBad();$$('.track i').forEach(c=>c.classList.remove('vis'));$$('.bub').forEach(x=>x.remove());goals();mem()}
+// Handle goals logic.
 function goals(){const L=lv(),CS=cases(),X=CS[cc],g=[];
   if(CS.length>1)g.push(['tip','Test '+(cc+1)+' of '+CS.length+': '+Object.entries(X.vars).map(([k,v])=>k+' = '+v).join(', ')+(X.input!=null?(Object.keys(X.vars).length?', ':'')+'the player types '+X.input:'')+'. One script must pass every test.']);
   if(X.goal!=null)g.push([X.goal?'pos':'tip',X.goal?'Reach the chip at cell '+X.goal:'Stay at the start']);
@@ -1074,14 +1204,17 @@ function goals(){const L=lv(),CS=cases(),X=CS[cc],g=[];
     }
   }
   $('#goals').innerHTML = html;chk()}
+// Handle chk logic.
 function chk(){const X=cases()[cc],on=(k,v)=>{const e=$('#goals [data-g="'+k+'"]');if(e){const wasOk=e.classList.contains('ok');e.classList.toggle('ok',v);if(v&&!wasOk){pulse(e,1.1,300);const rect=e.getBoundingClientRect();burst(rect.left+rect.width/2,rect.top+rect.height/2,10,['var(--ok)','#ffd36a']);screenFlash('var(--ok)',80);}}};on('pos',pos===X.goal);on('say',said===X.say);on('loop',has(S.script,'rep'));lv().rule&&on('rule',lv().rule.f(S.script))}
 let au=null,narrating=false,binaryArabicHandler=null,binaryArabicDraw=null;
+// Handle section art logic.
 function sectionArt(c){const si=SEC.findIndex(s=>s.ch.includes(c)||s.boss===c);return si<0?'':`<figure class="sec-art" aria-hidden="true"><img src="assets/art/sec${si+1}.jpg" alt="" loading="lazy" decoding="async"></figure>`}
 const BINARY_LAB_CHAPTERS=new Set([18,20,21,22,23]);
 const BIN_BIT_VALUES=[128,64,32,16,8,4,2,1];
 const binBits=(n,width=8)=>Math.max(0,Math.floor(Number(n)||0)).toString(2).padStart(width,'0');
 const binDigits=(n,width=8)=>binBits(n,width).split('').map(Number);
 const binWhole=(v,max=255)=>typeof v==='number'&&Number.isInteger(v)&&v>=0&&v<=max;
+// Handle binary calc logic.
 function binaryCalc(op,x,y){
   if(op==='+')return x+y;
   if(op==='<<')return x*2**y;
@@ -1090,11 +1223,13 @@ function binaryCalc(op,x,y){
   if(op==='|')return x|y;
   return x^y;
 }
+// Handle binary calc error logic.
 function binaryCalcError(op,x,y){
   if(!binWhole(x)||!binWhole(y)||((op==='<<'||op==='>>')&&y>7))return 'Use whole numbers from 0 to 255. A shift can move at most 7 places.';
   if(op==='<<'&&binaryCalc(op,x,y)>255)return 'That left shift would make '+binaryCalc(op,x,y)+', which is larger than one byte (255). Use a smaller number or fewer places.';
   return '';
 }
+// Handle binary lab logic.
 function binaryLab(c){
   if(!BINARY_LAB_CHAPTERS.has(c))return '';
   const mode=c===21?'convert':(c===22||c===23)?'operators':'bits';
@@ -1116,21 +1251,26 @@ function binaryLab(c){
   }
   return '<section class="binlab" data-bin-mode="'+mode+'" aria-labelledby="binlabTitle"><div class="binlab-head"><div><span class="binlab-k">Practice tool</span><h3 id="binlabTitle">Binary lab</h3><p>'+intro+'</p></div><button class="btn ghost sm" type="button" data-bin-example>Try an example</button></div>'+controls+readout+'<p class="binlab-explain" id="binlabExplain" data-bin-explain aria-live="polite"></p></section>';
 }
+// Handle binary grid logic.
 function binaryGrid(rows,values){
   return '<div class="binlab-grid" dir="ltr" style="--bit-cols:'+values.length+'"><span class="binlab-corner"></span>'+values.map(v=>'<small>'+v+'</small>').join('')+rows.map(r=>'<b class="'+r.cls+'">'+r.label+'</b>'+r.bits.map(bit=>'<i class="'+(bit?'on':'')+'">'+bit+'</i>').join('')).join('')+'</div>';
 }
+// Handle binary values logic.
 function binaryValues(width){return Array.from({length:width},(_,i)=>2**(width-1-i))}
+// Handle binary explain logic.
 function binaryExplain(n,width=8){
   if(!n)return width===8?'All eight switches are off, so the value is 0.':'All '+width+' switches are off, so the value is 0.';
   const bits=binDigits(n,width),values=binaryValues(width),on=values.filter((_,i)=>bits[i]);
   return 'Place values build the number: '+on.join(' + ')+' = '+n+'. Binary writes an on switch as 1 and an off switch as 0.';
 }
+// Handle binary addition rows logic.
 function binaryAdditionRows(x,y,width){
   const a=binDigits(x,width),b=binDigits(y,width),carry=Array(width).fill(0);let held=0;
   for(let i=width-1;i>=0;i--){carry[i]=held;held=Math.floor((a[i]+b[i]+held)/2)}
   const carryLabel=window.TLP_ARABIC?TLP_ARABIC.t('carry'):'carry';
   return [{label:'A',bits:a,cls:''},{label:'B',bits:b,cls:''},{label:carryLabel,bits:carry,cls:'carry'}];
 }
+// Handle init binary lab logic.
 function initBinaryLab(){
   if(binaryArabicHandler){window.removeEventListener('tlp-arabic-change',binaryArabicHandler);binaryArabicHandler=null;binaryArabicDraw=null}
   const root=$('#learn .binlab');if(!root)return;
@@ -1205,12 +1345,19 @@ function initBinaryLab(){
   if(example)example.onclick=()=>{const values={'+':[7,3],'<<':[64,1],'>>':[13,1],'&':[5,3],'|':[5,2],'^':[5,3]};[a.value,b.value]=values[op.value];draw()};
   binaryArabicDraw=draw;draw();
 }
+// Handle lesson card logic.
 function lessonCard(L,c){const ex=(!L.boss&&window.TLP_EXPLAIN)?TLP_EXPLAIN.html(c):'';return `${S.li===0?sectionArt(c):''}<span class="hand">${CH[c].n} · ${CH[c].t}</span><span class="diff">${L.df}</span><h2>${L.t}</h2>${ex}<p>${L.learn}</p>${binaryLab(c)}<div class="mis"><b>Mission:</b> ${L.mis}</div><button class="btn ghost sm" id="nar">Narrate lesson</button><ul class="goals" id="goals"></ul>`}
+// Handle mount lesson logic.
 function mountLesson(c){const f=$('#ex');if(f&&window.TLP_EXPLAIN)TLP_EXPLAIN.mount(f,c);initBinaryLab()}
+// Handle narration label logic.
 function narrationLabel(){const b=$('#nar');if(!b)return;b.textContent=narrating?'Stop narration':'Narrate lesson';b.setAttribute('aria-pressed',narrating?'true':'false');b.classList.toggle('on',narrating)}
+// Handle stop narration logic.
 function stopNarration(){narrating=false;try{TLP.Voice.stop()}catch(e){}if(au){try{au.pause()}catch(e){}au=null}try{if(window.TLP_EXPLAIN)TLP_EXPLAIN.stop()}catch(e){}narrationLabel()}
+// Handle narration text logic.
 function narrationText(){const L=lv(),k=key(S.ci,S.li);if(PATH==='g16'&&NARRATION[k])return window.TLP_ARABIC&&TLP_ARABIC.isActive()?(NARRATION_AR[k]||TLP_ARABIC.t(NARRATION[k])):NARRATION[k];return String(L.learn||'').replace(/<[^>]+>/g,' ')+' Your mission: '+String(L.mis||'').replace(/<[^>]+>/g,' ')}
+// Handle speak narration logic.
 function speakNarration(done){try{if(window.TLP&&TLP.Voice&&TLP.Voice.speak){TLP.Voice.speak(narrationText(),done);return}}catch(e){}done()}
+// Read the active lesson card aloud using the shared speech engine.
 function narrate(){
   if(narrating){stopNarration();return}
 
@@ -1250,10 +1397,14 @@ $('#name').oninput=e=>{S.name=e.target.value.trim()||'Player';save();hud()};
 const any=(a,f)=>a.some(b=>f(b)||any(kids(b),f));
 const LEARN=(window.TLP_STORY&&TLP_STORY.learnAll())||[];
 const learnedHTML=c=>`<div class="learned"><b>What you learned in ${CH[c].t.replace('Boss: ','')}</b><ul>${LEARN[c].map(x=>'<li>'+x+'</li>').join('')}</ul><button class="btn ghost sm" id="lis">Listen again</button></div>`;
+// Handle stop say logic.
 function stopSay(){narrating=false;try{TLP.Voice.stop()}catch(e){}if(au){try{au.pause()}catch(e){}au=null}narrationLabel()}
+// Handle say learned logic.
 function sayLearned(c){stopSay();try{if(NARRATION['ch'+c]){au=new Audio(NARRATION['ch'+c]);au.play().catch(()=>{});return}
  TLP.Voice.speak('Congratulations '+S.name+'! You finished '+CH[c].n+', '+CH[c].t.replace('Boss: ','')+'. Here is what you learned. '+LEARN[c].join(' '))}catch(e){}}
+// Handle confetti logic.
 function confetti(){if(matchMedia('(prefers-reduced-motion:reduce)').matches||still)return;for(let i=0;i<140;i++){const e=document.createElement('span');e.className='spark';e.style.cssText=`left:${Math.random()*innerWidth}px;top:-14px;width:${6+Math.random()*7}px;height:${10+Math.random()*8}px;background:hsl(${Math.random()*360} 85% 62%)`;document.body.appendChild(e);e.animate([{transform:'translate(0,0) rotate(0)'},{transform:`translate(${(Math.random()-.5)*240}px,${innerHeight+40}px) rotate(${Math.random()*900}deg)`}],{duration:2200+Math.random()*2200,delay:Math.random()*900,easing:'cubic-bezier(.2,.6,.4,1)',fill:'backwards'}).onfinish=()=>e.remove()}}
+// Handle confetti burst logic.
 function confettiBurst(x, y, count = 100) {
   if (still || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
   for (let i = 0; i < count; i++) {
@@ -1270,6 +1421,7 @@ function confettiBurst(x, y, count = 100) {
     ], { duration: 1800 + Math.random() * 1500, delay: Math.random() * 600, easing: 'cubic-bezier(0.2,0.6,0.4,1)' }).onfinish = () => e.remove();
   }
 }
+// Handle star burst logic.
 function starBurst(x, y, count = 20) {
   if (still || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
   const stars = ['★', '✦', '✧', '✨', '⭐'];
@@ -1288,6 +1440,7 @@ function starBurst(x, y, count = 20) {
     ], { duration: 1200 + Math.random() * 800, easing: 'cubic-bezier(0.2,0.8,0.4,1)' }).onfinish = () => e.remove();
   }
 }
+// Handle burst logic.
 function burst(x, y, count = 50, colors = ['var(--a)', 'var(--b)', 'var(--ok)', '#ffd36a', '#7ad9ff']) {
   if (still || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
   for (let i = 0; i < count; i++) {
@@ -1304,6 +1457,7 @@ function burst(x, y, count = 50, colors = ['var(--a)', 'var(--b)', 'var(--ok)', 
     ], { duration: 800 + Math.random() * 600, easing: 'cubic-bezier(0.2,0.6,0.4,1)' }).onfinish = () => s.remove();
   }
 }
+// Handle ring burst logic.
 function ringBurst(x, y, color = 'var(--a)', rings = 3) {
   if (still || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
   for (let r = 0; r < rings; r++) {
@@ -1317,7 +1471,9 @@ function ringBurst(x, y, color = 'var(--a)', rings = 3) {
     ], { duration: 600 + r * 150, delay: r * 100, easing: 'ease-out' }).onfinish = () => s.remove();
   }
 }
+// Handle screen flash logic.
 function screenFlash() {                                                         }
+// Handle shake logic.
 function shake(element, intensity = 10, duration = 400) {
   if (still || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
   const keyframes = [
@@ -1330,6 +1486,7 @@ function shake(element, intensity = 10, duration = 400) {
   ];
   element.animate(keyframes, { duration, easing: 'ease-out' });
 }
+// Handle pulse logic.
 function pulse(element, scale = 1.15, duration = 300) {
   if (still || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
   element.animate([
@@ -1338,6 +1495,7 @@ function pulse(element, scale = 1.15, duration = 300) {
     { transform: 'scale(1)' }
   ], { duration, easing: 'cubic-bezier(0.2,1.2,0.4,1)' });
 }
+// Handle float up logic.
 function floatUp(element, distance = -80, duration = 1000) {
   if (still || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
   element.animate([
@@ -1368,6 +1526,7 @@ const PATHS={
 [[null,null,null,'hook','snake','s'],['snake','hook','s','maze','stairs','maze'],['stairs','s','maze','hook','snake']].forEach((r,ci)=>r.forEach((p,li)=>{if(p)CH[ci].L[li].path=p}));
 ['maze','stairs','s','snake'].forEach((p,i)=>BR[i].path=p);
 let mazeP=null;
+// Handle layout logic.
 function layout(){const T=track,P=PATHS[lv().path];mazeP=P||null;T.classList.toggle('maze',!!P);$$('.wall').forEach(w=>w.remove());if(!P)return;
  T.style.setProperty('--cols',P.cols);T.style.setProperty('--rows',P.rows);
  P.c.forEach((c,i)=>{T.children[i].style.setProperty('--x',c[0]);T.children[i].style.setProperty('--y',c[1])});
@@ -1385,25 +1544,39 @@ function tp(k,v){track.style.setProperty(k,v);if(!mazeP)return;const c=v<0?[-9,-
     }
   }
   else{track.style.setProperty('--gx',c[0]);track.style.setProperty('--gy',c[1])}}
+// Handle why list logic.
 function whyList(){const seen={},rows=[];(function w(a){a.forEach(b=>{if(!seen[b.t]){seen[b.t]=1;rows.push(`<li><b>${one(b)}</b>: ${WHY[b.t]}</li>`)}w(kids(b))})})(S.script);return '<ul class="why">'+rows.join('')+'</ul>'}
+// Handle why html logic.
 function whyHTML(){const L=lv();return `<div class="learned"><b>What each block did in your code</b>${whyList()}${L.boss?'':'<p style="margin:8px 0 0;font-size:14px"><b style="color:var(--fg)">The idea:</b> '+L.learn+'</p>'}</div>`}
 let bossWait=false,introPending=false,tauntT='',tauntX=0,mute=false,AC=null;
 try{mute=localStorage.getItem('tlp-mute')==='1'}catch(e){}
 const TAUNTS=['Boxes? I eat boxes for breakfast.','Loops. I have seen them all.','Decisions, decisions...','This ends here, little robot.'];
+// Handle show toast logic.
 function showToast(t,cls,label,cb){const T=$('#toast');T.className=cls||'';T.innerHTML='<div>'+t+'</div><button class="btn sm" id="tx">'+(label||'Dismiss')+'</button>';T.hidden=false;$('#tx').onclick=()=>{T.hidden=true;if(cb)cb()}}
+// Handle hide toast logic.
 function hideToast(){$('#toast').hidden=true}
+// Handle msg logic.
 function msg(t,c=''){if(c==='hint'||c==='bad'||/^<b>(Correct|Direct)/.test(t)){showToast(t,c||'ok');return}hideToast();const m=$('#msg');m.className=c;m.innerHTML=t}
+// Handle fly logic.
 function fly(a,b,col,ms){if(still)return Promise.resolve();return new Promise(r=>{try{const A=a.getBoundingClientRect(),Z=b.getBoundingClientRect(),o=document.createElement('i'),ax=A.left+A.width/2,ay=A.top+A.height/2;o.className='orb';o.style.cssText=`left:${ax-9}px;top:${ay-9}px;background:${col};box-shadow:0 0 14px ${col},0 0 30px ${col}`;document.body.appendChild(o);o.animate([{transform:'translate(0,0) scale(.7)'},{transform:`translate(${Z.left+Z.width/2-ax}px,${Z.top+Z.height/2-ay}px) scale(1.6)`}],{duration:ms||480,easing:'ease-in'}).onfinish=()=>{o.remove();r()}}catch(e){r()}})}
+// Handle dmg logic.
 function dmg(t,el){const R=el.getBoundingClientRect(),d=document.createElement('b');d.className='dmg';d.textContent=t;d.style.cssText=`left:${R.left+R.width/2}px;top:${R.top}px`;document.body.appendChild(d);if(still){setTimeout(()=>d.remove(),900);return}d.animate([{transform:'translate(-50%,0)',opacity:1},{transform:'translate(-50%,-50px)',opacity:0}],{duration:900}).onfinish=()=>d.remove()}
+// Handle vig logic.
 function vig(){                                                             }
+// Handle taunt logic.
 function taunt(t){tauntT=t;const e=$('#tnt');if(e)e.textContent=t;clearTimeout(tauntX);tauntX=setTimeout(()=>{tauntT='';const e=$('#tnt');if(e)e.textContent=''},4200)}
 const bossBot=(cls,st,id)=>`<div${id?` id="${id}"`:''} class="bb ${cls||''}"${st?` style="${st}"`:''}><i class="ant"></i><i class="ant r"></i><div class="bh2"><i class="eye"></i><i class="eye"></i><i class="mouth"></i></div></div>`;
 const hearts=(n,brk)=>Array.from({length:B.max||3},(_,i)=>i).map(i=>`<span class="h ${i<n?'':(i===n&&brk?'brk':'empty')}"><i>♥</i><i>♥</i></span>`).join('');
+// Handle hud fit logic.
 function hudFit(){const b=$('#boss'),h=(b.hidden||$('#game').hidden)?0:b.offsetHeight;document.body.style.paddingTop=h?h+'px':'';document.documentElement.style.setProperty('--hudh',h+'px')}
 addEventListener('resize',hudFit);
+// Handle cine logic.
 function cine(html,cls){uncine();const c=document.createElement('div');c.id='cine';c.className=cls||'';c.innerHTML=html;document.body.appendChild(c);return c}
+// Handle uncine logic.
 function uncine(){const c=$('#cine');if(c)c.remove()}
+// Handle boss repeat logic.
 function bossRepeat(){const old=B.mem.find(m=>m.g===sig(S.script));if(!old)return false;bossWait=true;B.me--;B.lost=(B.lost||0)+1;bossAttack(old);return true}
+// Handle boss attack logic.
 async function bossAttack(old){try{
   taunt(['I remember this one!','Same trick again? Predictable.','You already showed me that.'][Math.floor(Math.random()*3)]);bossDraw(false,true);
   const bb=$('#bb');bb.classList.add('atk');snd('zap');
@@ -1536,6 +1709,7 @@ CH[18].L.push(L1('Make 13','Hard','Numbers bigger than the track can still be bu
 SEC.forEach((s,si)=>{s.ch.forEach((c,i)=>CH[c].n=(s.bonus?'Bonus':'Section '+(si+1))+' · Chapter '+(i+1));CH[s.boss].n=(s.bonus?'Bonus':'Section '+(si+1))+' · Boss'});
 const ORDER=SEC.flatMap(s=>[...s.ch,s.boss]),nextOf=c=>ORDER[ORDER.indexOf(c)+1];
 const SEC0=SEC.map((s,i)=>({...s,id:i,ch:s.ch.slice()}));
+// Handle apply hidden logic.
 function applyHidden(){
 
 
@@ -1583,6 +1757,7 @@ const cnt=(a,t)=>a.reduce((n,b)=>n+(b.t===t?1:0)+cnt(kids(b),t),0);
 let INP,onBits=new Set(),FN={},fdepth=0;
 const isC=k=>(lv().consts||[]).includes(k);
 const fmt=v=>Array.isArray(v)?'['+v.join(', ')+']':v===''?'':v;
+// Handle fail logic.
 function fail(m){S.err=m;S.run=false}
 const fo=sel=>(lv().fns||[]).map(f=>`<option value="${f}"${f==sel?' selected':''}>${f}</option>`).join('');
 const sopt=(a,sel)=>a.map(([v,t])=>`<option value="${v}"${v==sel?' selected':''}>${t}</option>`).join('');
@@ -1591,6 +1766,7 @@ const one=b=>({set:`set ${b.v} to ${b.val}`,change:`change ${b.v} by ${b.n}`,mov
 const WHY={set:'Puts a value into a labelled box (a variable). Whatever was there before is replaced.',change:'Adds to the number already in the box. Use a negative number to take away.',move:'Walks the robot forward along the path. Give it a number, or pick a box to use the value inside it.',say:'Makes the robot speak whatever is inside the box you choose.',rep:'Runs the blocks inside it again and again, so you only write the step once.',if:'Asks a yes or no question. If yes, the blocks under then run. If no, the else blocks run.',note:'A comment. The computer ignores it, but people reading your code understand it.',ask:'Input: waits for what the player types and stores it in a box.',calc:'Calculates a new value. Plus, minus, times, divide and remainder work on numbers. AND, OR and XOR compare each binary bit. Shift left doubles once per place; shift right divides and drops the remainder.',join:'Glues two pieces of text together into one string.',cast:'Type casting: converts a box from one type to another, like a word into a number.',pick:'Reads one item from an array (a list in a box) by its number.',def:'Defines a function: a named group of blocks that does nothing until it is called.',call:'Calls a function: runs the blocks stored under its name.',bit:'Switches on one bit. Its place value is added to the total. The binary box shows every place as 1 or 0.',while:'Repeats the blocks inside for as long as its condition stays true, then stops.',base:'Converts a whole number from 0 to 255 into binary text, or reads binary text made only of 0 and 1 back into a number. Invalid input stops the program instead of silently becoming zero.'};
 const tx=b=>{const k=b.c.map(tx).join('; '),e=(b.e||[]).map(tx).join('; ');return b.t==='rep'?`repeat ${b.n} {${k}}`:b.t==='if'?`if ${b.v} ${b.op} ${b.n}${b.j&&b.j!=='none'?' '+b.j+' '+b.v2+' '+b.op2+' '+b.n2:''} {${k}} else {${e}}`:b.t==='while'?`while ${b.v} ${b.op} ${b.n} {${k}}`:b.t==='def'?`define ${b.v} {${k}}`:one(b)};
 const sg=b=>[b.t,b.v,b.val,b.src,b.src2,b.to,b.idx,b.op,+b.n,b.rv,b.rv2,b.j,b.v2,b.op2,b.n2,b.c.map(sg),b.e.map(sg)],sig=a=>JSON.stringify(a.map(sg));
+// Handle snd logic.
 function snd(k){if(mute)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const t=AC.currentTime;
 
 
@@ -1600,8 +1776,11 @@ function snd(k){if(mute)return;try{AC=AC||new(window.AudioContext||window.webkit
   tick:()=>tone(520,.06,'triangle',.05),step:()=>tone(240,.05,'triangle',.04),chime:()=>{tone(784,.18,'sine',.07);tone(1175,.3,'sine',.06,.09)},err:()=>tone(150,.22,'sawtooth',.07,0,90),ach:()=>[784,988,1319].forEach((f,i)=>tone(f,.22,'sine',.07,i*.1)),
   b1:()=>{tone(300,.5,'sawtooth',.09,0,1200);[523,659,784,1047].forEach((f,i)=>tone(f,.35,'square',.07,.45+i*.1))},b2:()=>[1319,1568,2093,1568,2637].forEach((f,i)=>tone(f,.45,'sine',.08,i*.12)),b3:()=>{[0,.08,.16].forEach(s=>tone(120,.05,'square',.09,s));[392,494,587,784].forEach(f=>tone(f,.9,'triangle',.06,.35))},b4:()=>{[262,330,392,523].forEach(f=>tone(f,1.4,'sawtooth',.05,0));[523,659,784,1047,1319].forEach((f,i)=>tone(f,.5,'square',.06,.5+i*.14))}};
  SF[k]&&SF[k]()}catch(e){}}
+// Handle toggle mute logic.
 function toggleMute(){mute=!mute;try{localStorage.setItem('tlp-mute',mute?'1':'0')}catch(e){}const g=$('#sndg');if(g)g.innerHTML=mute?'<i class=ic-mute></i>':'<i class=ic-volume></i>';const s=$('#snd');if(s)s.textContent='Sound: '+(mute?'off':'on')}
+// Handle puff logic.
 function puff(x,y,n){if(still)return;burst(x,y,n||6,['var(--a)','var(--b)','#ffd36a'])}
+// Handle goal fx logic.
 function goalFx(){
  const animate=!still&&document.body.classList.contains('ui-goal')&&!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
  const c=track.querySelector('.chip');if(!c)return;
@@ -1610,11 +1789,15 @@ function goalFx(){
  track.classList.add('goal-found');bot.classList.add('celebrate');
  setTimeout(()=>{c.classList.remove('hit');track.classList.remove('goal-found');bot.classList.remove('celebrate')},animate?1100:650)
 }
+// Handle set light logic.
 function setLight(){try{const k=mainSecs().filter(s=>done(s.boss)).length;document.documentElement.style.setProperty('--dim',[.5,.42,.34,.26,.18,0][k])}catch(e){}}
+// Handle ch card logic.
 function chCard(ci){const c=CH[ci],open=isOpen(ci);return `<div class="card ch ${c.L[0].boss?'bossc ':''}${open?'':'lock'}"><span class="hand">${c.n}${open?'':' · locked'}</span><h3>${c.t}</h3><p>${c.d}</p><div class="lvls">${c.L.map((l,li)=>`<button class="lb" data-c="${ci}" data-l="${li}" ${open&&(window.__adminPreview||li===0||S.prog[key(ci,li-1)])?'':'disabled'}>${li+1}. ${l.t}<small>${'★'.repeat(S.prog[key(ci,li)]||0)||l.df}</small></button>`).join('')}</div></div>`}
 
 
+// Handle render streak logic.
 function renderStreak(){const el=$('#streak');if(!el||!window.TLP_STREAK)return;try{el.innerHTML=TLP_STREAK.cardHtml()}catch(e){}}
+// Handle show streak logic.
 function showStreak(m,amount){
   if(!m||!window.TLP_STREAK)return;
   snd('ach');
@@ -1637,6 +1820,7 @@ function showStreak(m,amount){
   d.addEventListener('click',e=>{if(e.target===d)close()});
   setTimeout(()=>{const b=d.querySelector('#tsOk');if(b)b.focus()},40);
 }
+// Handle streak check logic.
 function streakCheck(){
  if(!window.TLP_STREAK)return;
  try{const r=TLP_STREAK.check();renderStreak();if(r.fresh&&r.milestone){const base=TLP_STREAK.reward(r.milestone),amount=window.TLP_ECONOMY?TLP_ECONOMY.earnAmount(base):base;if(window.TLP_ECONOMY)TLP_ECONOMY.earn(base,'streak milestone');setTimeout(()=>showStreak(r.milestone,amount),700)}}catch(e){}
@@ -1658,14 +1842,18 @@ const DAILY_DEFS=[
  {id:'boss1',t:'Defeat a guardian',goal:1,ev:'boss',pts:300,when:()=>SEC.some(s=>isOpen(s.boss))}
 ];
 const DAILY_BY_ID={};DAILY_DEFS.forEach(d=>{DAILY_BY_ID[d.id]=d;d.sparks=25+Math.round(d.pts/10)});
+// Handle dhash logic.
 function dhash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+// Handle d today logic.
 function dToday(){const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
+// Handle daily ids logic.
 function dailyIds(){
  const pool=DAILY_DEFS.filter(d=>!d.when||d.when()).slice();
  let seed=dhash(dToday()+'|'+PATH+'|'+DIFF);
  for(let i=pool.length-1;i>0;i--){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const j=seed%(i+1);const tmp=pool[i];pool[i]=pool[j];pool[j]=tmp}
  return pool.slice(0,3).map(d=>d.id);
 }
+// Handle daily state logic.
 function dailyState(){
  const t=dToday();
  let d=null;try{d=JSON.parse(localStorage.getItem('tlp-daily')||'null')}catch(e){}
@@ -1691,13 +1879,16 @@ function dailyState(){
  if(migrated)saveDaily(d);
  return d;
 }
+// Handle save daily logic.
 function saveDaily(d){try{localStorage.setItem('tlp-daily',JSON.stringify(d))}catch(e){}}
+// Handle daily event logic.
 function dailyEvent(ev,val){
  if(!val)return;
  const st=dailyState();let changed=false;
  st.ids.forEach(id=>{const d=DAILY_BY_ID[id];if(!d||d.ev!==ev||st.claimed.includes(id))return;const before=st.prog[id]||0,after=Math.min(d.goal,before+val);if(after!==before){st.prog[id]=after;changed=true}});
  if(changed){saveDaily(st);renderDaily()}
 }
+// Handle daily from win logic.
 function dailyFromWin(st,pts){
  dailyEvent('clear',1);dailyEvent('stars',st);dailyEvent('points',pts||0);dailyEvent('perfect',st===3?1:0);
  if(S.hint===0)dailyEvent('nohint',1);
@@ -1705,6 +1896,7 @@ function dailyFromWin(st,pts){
  if(has(S.script,'say'))dailyEvent('say',1);
  if(lv().boss)dailyEvent('boss',1);
 }
+// Handle claim daily logic.
 function claimDaily(id){
   const st=dailyState(),d=DAILY_BY_ID[id];
   if(!d||st.claimed.includes(id)||(st.prog[id]||0)<d.goal)return;
@@ -1723,6 +1915,7 @@ function claimDaily(id){
   showDailyReward(d,allDone,sparksAwarded,bonusAwarded);
   msg('<b>Daily reward claimed.</b> +'+d.pts+' points and +'+sparksAwarded+' Sparks.','ok');
 }
+// Handle show daily reward logic.
 function showDailyReward(d,allDone,sparksAwarded,bonusAwarded){
  const host=$('#daily .daily');if(!host)return;
  const old=host.querySelector('.daily-payoff');if(old)old.remove();
@@ -1734,11 +1927,13 @@ function showDailyReward(d,allDone,sparksAwarded,bonusAwarded){
 
 
 let __avMounted=false;
+// Handle mount avatar life logic.
 function mountAvatarLife(){
  try{if(!__avMounted&&window.TLP_AVATAR){__avMounted=true;TLP_AVATAR.mount($('#avSlot'))}}
  catch(e){}
  try{const el=$('#life');if(el&&!el._lfMounted&&window.TLP_LIFE){el._lfMounted=true;TLP_LIFE.mount(el)}}catch(e){}
 }
+// Handle render status strip logic.
 function renderStatusStrip(){
  const el=$('#statusStrip');if(!el)return;
  try{
@@ -1750,6 +1945,7 @@ function renderStatusStrip(){
   el.innerHTML='<span class="ss-av">'+avHtml+'</span><span class="ss-txt"><b>'+(window.TLP?TLP.esc(S.name||'Player'):S.name||'Player')+'</b><small>'+ch+' chapters · '+st+' stars</small></span><span class="ss-stats"><span>'+ch+' ch</span><span>'+st+' ★</span></span>';
  }catch(e){el.hidden=true}
 }
+// Handle render daily logic.
 function renderDaily(){
  const el=$('#daily');if(!el)return;
  const st=dailyState(),all=st.ids.every(id=>st.claimed.includes(id));
@@ -1762,17 +1958,29 @@ function renderDaily(){
 }
 (function(){const el=$('#daily');if(!el)return;el.addEventListener('click',e=>{const b=e.target.closest('[data-claim]');if(b)claimDaily(b.dataset.claim)})})();
 
+// Handle toggle menu logic.
 function toggleMenu(){const h=$('#hud'),b1=$('#menuToggle'),b2=$('#topMenuToggle');if(!h)return;if(h.hidden){h.hidden=false;[b1,b2].forEach(b=>{if(b){b.textContent=b===b1?'◀':'☰';b.title='Hide HUD';b.setAttribute('aria-label','Hide HUD')}});}else{h.hidden=true;[b1,b2].forEach(b=>{if(b){b.textContent=b===b1?'▶':'☰';b.title='Display HUD';b.setAttribute('aria-label','Display HUD')}});}}
+// Handle mode month logic.
 function modeMonth(){const d=new Date();return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')}
+// Handle mode shuffle logic.
 function modeShuffle(list,seed){let h=0;for(let i=0;i<seed.length;i++)h=(h*31+seed.charCodeAt(i))>>>0;const a=list.slice();for(let i=a.length-1;i>0;i--){h=(h*1664525+1013904223)>>>0;const j=h%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
+// Handle mode candidates logic.
 function modeCandidates(kind){const all=[];CH.forEach((chapter,c)=>chapter.L.forEach((level,l)=>{if(level.boss||!Array.isArray(level.allow))return;if(kind==='debug'&&!level.start)return;if(kind==='loop'&&!(level.needs||level.allow.includes('rep')||level.allow.includes('while')))return;if(kind==='monthly'&&level.start)return;all.push({c:c,l:l,allow:level.allow.slice()})}));return all}
+// Handle mode levels logic.
 function modeLevels(kind){const month=modeMonth(),items=modeCandidates(kind);return modeShuffle(items,month+':'+kind).slice(0,3)}
+// Handle mode record key logic.
 function modeRecordKey(kind){return 'tlp-mode-best:'+kind+':'+modeMonth()+':'+PATH+':'+DIFF}
+// Handle read mode best logic.
 function readModeBest(kind){try{return JSON.parse(localStorage.getItem(modeRecordKey(kind))||'null')}catch(e){return null}}
+// Handle render mode hall logic.
 function renderModeHall(){const defs=[['debug','modeDebug','modeDebugCommands'],['loop','modeLoop','modeLoopCommands'],['monthly','modeMonthly','modeMonthlyCommands']];defs.forEach(([kind,buttonId,commandsId])=>{const button=document.getElementById(buttonId),commands=document.getElementById(commandsId);if(!button)return;button.onclick=()=>startMode(kind,false);const levels=modeLevels(kind),set=[...new Set(levels.flatMap(x=>x.allow))].sort();if(commands)commands.innerHTML=set.slice(0,6).map(x=>'<i>'+((NAMES&&NAMES[x])||x)+'</i>').join('')});const reset=document.getElementById('modeResetLabel');if(reset)reset.textContent='Rotation '+modeMonth()+' UTC';const best=document.getElementById('modeBestLine');if(best){const b=readModeBest('monthly');best.textContent=b?'Monthly Protocol personal best: '+b.points+' points. Best run saved on this device.':'Monthly puzzles rotate for everyone; personal bests and replays are saved on this device.'}}
+// Launch a timed or constrained challenge queue (Debug Rush, Loop Lab, or Monthly Protocol).
 function startMode(kind,replay){try{sessionStorage.removeItem('tlp-resume')}catch(e){}const saved=replay?readModeBest(kind):null;const queue=replay&&saved&&Array.isArray(saved.levels)?saved.levels:modeLevels(kind);if(!queue.length){msg('This challenge set is not available yet.','bad');return}modeRun={kind:kind,title:{debug:'Debug Rush',loop:'Loop Lab',monthly:'Monthly Protocol'}[kind]||'Challenge',queue:queue,index:0,points:0,scripts:[],replay:!!replay,saved:saved,returnSpot:{c:S.ci,l:S.li}};showModeStage()}
+// Handle show mode stage logic.
 function showModeStage(){if(!modeRun)return;const item=modeRun.queue[modeRun.index];S.ci=item.c;S.li=item.l;play(item.c,item.l,true);if(modeRun.replay&&modeRun.saved&&modeRun.saved.scripts&&modeRun.saved.scripts[modeRun.index]){S.script=JSON.parse(JSON.stringify(modeRun.saved.scripts[modeRun.index]));const ids=(function walk(a){return a.flatMap(b=>[b.id,...walk(b.c||[]),...walk(b.e||[])])})(S.script);S.id=Math.max(S.id,...ids,0);render()}}
+// Handle complete mode stage logic.
 function completeModeStage(st,n){if(!modeRun)return;const current=modeRun;current.scripts.push(JSON.parse(JSON.stringify(S.script)));current.points+=Math.max(50,500-n*25+st*50);if(++current.index<current.queue.length){showModeStage();return}if(current.replay){S.ci=current.returnSpot.c;S.li=current.returnSpot.l;modeRun=null;menu();toast('Best-run replay complete. No campaign score changed.');return}const old=readModeBest(current.kind),record={points:current.points,month:modeMonth(),path:PATH,diff:DIFF,levels:current.queue,scripts:current.scripts},newBest=!old||record.points>old.points;if(newBest){try{localStorage.setItem(modeRecordKey(current.kind),JSON.stringify(record))}catch(e){}}const best=readModeBest(current.kind);S.ci=current.returnSpot.c;S.li=current.returnSpot.l;modeRun=null;const replayButton=best&&best.scripts?'<button type="button" id="modeReplayBest">Replay best run</button>':'';$('#pan').innerHTML='<span class="hand">'+current.title+' - '+current.queue.length+' puzzles</span><h2>'+(newBest?'New personal best':'Challenge complete')+'</h2><div class="payoff"><span><small>This run</small><b>'+record.points+' points</b></span><span><small>Personal best</small><b>'+(best?best.points:record.points)+' points</b></span><span><small>Season</small><b>'+modeMonth()+'</b></span></div><p>Every puzzle is solved. Campaign stars, scores, and chapter unlocks were left unchanged.</p><div class="mode-result"><button class="primary" id="modeAgain">Play this mode again</button>'+replayButton+'<button id="modeMap">Chapter map</button></div>';$('#pan').classList.add('big');$('#res').hidden=false;document.getElementById('modeAgain').onclick=()=>{document.getElementById('res').hidden=true;startMode(current.kind,false)};document.getElementById('modeMap').onclick=()=>{document.getElementById('res').hidden=true;menu()};const replay=document.getElementById('modeReplayBest');if(replay)replay.onclick=()=>{document.getElementById('res').hidden=true;startMode(current.kind,true)};renderModeHall()}
+// Renders the main chapter map, mode hall, and learner dashboard.
 function menu(){if(modeRun){S.ci=modeRun.returnSpot.c;S.li=modeRun.returnSpot.l}modeRun=null;try{sessionStorage.removeItem('tlp-resume')}catch(e){}try{localStorage.removeItem('tlp-bossend'+S.ci)}catch(e){}stopBossClock();stopNarration();stopMissionTimer();document.querySelectorAll('.coach').forEach(x=>x.remove());try{window.TLP_MUSIC&&TLP_MUSIC.setTheme(PATH)}catch(e){};const hudEl=$('#hud');if(hudEl)hudEl.hidden=false;$('#menu').hidden=false;$('#game').hidden=true;window.scrollTo({top:0,left:0,behavior:'instant'});hudFit();$('#exit').hidden=true;$('#name').value=S.name;delete document.body.dataset.sec;hud();renderPick();renderModeHall();renderContinue();renderTally();renderStreak();renderDaily();renderStatusStrip();mountAvatarLife();if(window.TLP_PRESENCE)TLP_PRESENCE.setActivity('On the chapter map · '+(PATHS_CFG[PATH]?PATHS_CFG[PATH].n:''));
 
 
@@ -1788,11 +1996,17 @@ const bi=()=>BOSSES[S.ci],bkey=()=>S.ci===3?'tlp-boss':'tlp-boss'+S.ci;
 
 
 let bossT=null,bossEnd=0;
+// Handle boss timer on logic.
 function bossTimerOn(){return PATH!=='g16'&&DIFF!=='beg'}
+// Handle boss secs logic.
 function bossSecs(){return Math.round(({beg:150,int:120,pro:90}[DIFF]||120)*(hardMode()?.55:1))}
+// Handle boss paused logic.
 function bossPaused(){try{return !!(document.hidden||$('#cine')||$('#menu')&&!$('#menu').hidden||document.querySelector('.tlpm:not([hidden])')||bossWait)}catch(e){return false}}
+// Handle boss remaining logic.
 function bossRemaining(){if(!bossTimerOn()||!bossEnd)return 0;return Math.max(0,(bossEnd-Date.now())/1000)}
+// Handle stop boss clock logic.
 function stopBossClock(){if(bossT)clearInterval(bossT);bossT=null;bossEnd=0;const el=$('#btime');if(el)el.textContent=''}
+// Handle start boss clock logic.
 function startBossClock(){
  stopBossClock();
  if(!bossTimerOn()||!(lv()&&lv().boss))return;
@@ -1814,12 +2028,17 @@ function startBossClock(){
  };
  bossT=setInterval(tick,500);tick();
 }
+// Initializes or resumes a guardian boss battle round.
 function bossRound(k){if(!k){let o=null;try{o=JSON.parse(localStorage.getItem(bkey())||'null')}catch(e){}B=o&&o.hp>0&&o.me>0?o:(introPending=true,{r:0,hp:100,me:DH(),max:DH(),mem:[],lost:0});try{const se=+localStorage.getItem('tlp-bossend'+S.ci)||0;if(se>Date.now())B._end=se}catch(e){}}Object.assign(lv(),bi().rounds[B.r])}
+// Updates the guardian boss health, player hearts, and round UI.
 function bossDraw(brk,pre){try{if(B.hp<=0||B.me<=0){localStorage.removeItem(bkey());localStorage.removeItem('tlp-bossend'+S.ci)}else localStorage.setItem(bkey(),JSON.stringify(B))}catch(e){}
  $('#boss').innerHTML=`${bossBot('k'+bi().k,'--s:7px','bb')}<div class="nm"><b>${bi().name}</b><small>Round ${Math.min(B.r+1,4)} of 4 · ${Math.max(B.hp,0)} / 100 HP</small>${bossTimerOn()?'<span class="btime" id="btime"></span>':''}<div class="hpb"><i style="width:${Math.max(B.hp,0)}%"></i></div><div class="tnt" id="tnt">${tauntT}</div></div><div><div class="lab" style="margin:0 0 4px">Your HP</div><span class="hrt" id="hearts">${hearts(B.me+(pre?1:0),brk)}</span></div><div class="mw"><div class="lab" style="margin:0 0 4px">${nice(bi().name)} remembers</div><div class="mcs">${B.mem.length?B.mem.map(m=>`<span class="mc" title="Round ${m.r}: ${m.t}"><b>R${m.r}</b> ${m.t}</span>`).join(''):'<span class="mc">nothing yet</span>'}</div></div><button class="btn sm ghost" id="snd">Sound: ${mute?'off':'on'}</button>`;
  $('#snd').onclick=toggleMute;hudFit()}
+// Handle boss ui logic.
 function bossUI(){const on=!!lv().boss;$('#boss').hidden=!on;try{window.TLP_MUSIC&&TLP_MUSIC.setTheme(on?'boss':PATH)}catch(e){}if(on){tauntT=bi().taunts[B.r]||'';bossDraw();if(introPending){introPending=false;bossIntro()}}else hudFit()}
+// Handle boss intro logic.
 function bossIntro(){snd('intro');cine(`<div class="stage"><div class="intro-bot">${bossBot('k'+bi().k,'--s:16px')}</div><h2 class="ctitle">${bi().name}</h2><p class="csub">${bi().intro} It has 100 HP and it <b>remembers every attack that lands</b>. Use the same attack twice and it strikes back and breaks one of your hearts. There are 4 rounds, so be creative and use everything you have learned.</p><button class="btn" id="cgo">Fight!</button></div>`,'c-intro');$('#cgo').onclick=()=>{snd('hit');uncine()}}
+// Evaluates the player solution against the current boss round.
 async function bossHit(){bossWait=true;const left=bossRemaining();stopBossClock();try{const n=count(S.script);B.mem.push({r:B.r+1,g:sig(S.script),t:S.script.map(tx).join('; ')});try{localStorage.removeItem('tlp-draft')}catch(e){}
   await fly(bot,$('#bb'),'#6ae8ff',460);snd('hit');dmg('−25',$('#bb'));B.hp-=25;bot.classList.add('win');sparks();bossDraw();$('#bb').classList.add('hurt');
 
@@ -1832,10 +2051,12 @@ async function bossHit(){bossWait=true;const left=bossRemaining();stopBossClock(
   taunt(['Ow! I will remember that.','You got me. Not again though.','Nearly there... for you.'][Math.min(B.r,2)]);
   await new Promise(r=>showToast('<b>Direct hit! −25 HP.</b> The guardian memorises this attack. If you use it again, it will hit back.<br>What each block did:'+whyList(),'','Next round ▶',r));
   B.r++;play(S.ci,0,1)}finally{bossWait=false}}
+// Handle defeat scene logic.
 function defeatScene(){stopBossClock();snd('lose');vig();try{window.TLP_LIFE&&TLP_LIFE.drain('defeat')}catch(e){}cine(`<div class="stage"><div class="bighearts">${[0,1,2].map(()=>'<span class="h"><i>♥</i><i>♥</i></span>').join('')}</div><div class="cb">${bossBot('laugh k'+bi().k,'--s:12px')}</div><h2 class="ctitle">You were defeated</h2><p class="csub">${nice(bi().name)} remembered every move you made. Read its memory next time and try something it has never seen.</p><div class="bar" style="justify-content:center"><button class="btn" id="cagain">Fight again</button><button class="btn ghost" id="cmenu">Back to menu</button></div></div>`,'c-lose');
  const hs=document.querySelectorAll('#cine .h');hs.forEach((h,i)=>setTimeout(()=>{h.classList.add('brk');snd('crack');vig('rgba(239,60,80,.4)')},500+i*650));
  setTimeout(()=>{const bb=$('#cine .bb');if(bb)shake(bb,9,500)},1500);setTimeout(()=>vig('rgba(239,60,80,.3)'),2400);
  $('#cagain').onclick=()=>{try{localStorage.removeItem(bkey())}catch(e){}try{localStorage.removeItem('tlp-bossend'+S.ci)}catch(e){}uncine();play(S.ci,0)};$('#cmenu').onclick=()=>{uncine();menu()}}
+// Handle win scene logic.
 function winScene(k){let skip=false;return new Promise(res=>{const end=()=>{skip=true;uncine();setLight();res()};
 
 
@@ -1863,6 +2084,7 @@ function winScene(k){let skip=false;return new Promise(res=>{const end=()=>{skip
    if(k<total-1)L.insertAdjacentHTML('beforeend','<small>the light grows a little brighter</small>');else{c.classList.remove('dark');c.classList.add('dawn')}
   }
   setLight();$('#cgo').hidden=false}catch(e){}})()})}
+// Handle badge scene logic.
 function badgeScene(k){return new Promise(res=>{let b=[];try{b=JSON.parse(localStorage.getItem('tlp-badges')||'[]')}catch(e){}if(!b.includes(k)){b.push(k);try{localStorage.setItem('tlp-badges',JSON.stringify(b))}catch(e){}}
  const x=BAD[SEC[k]?SEC[k].id:k];snd('b'+((SEC[k]?SEC[k].id:k)+1));cine(`<div class="stage"><div class="bwrap ${x.cls}"><i class="rays"></i><i class="ring"></i><i class="ring r2"></i><div class="bico bhead">${bossBot('k'+BOSSES[(SEC[k]||SEC0[k]).boss].k,'--s:8px')}</div></div><h2 class="ctitle">Badge earned!</h2><p class="csub"><b>${x.t}</b><br>${nice(bi().name)} defeated</p><button class="btn" id="cgo">Awesome!</button></div>`,'c-badge');
  $('#cgo').onclick=()=>{uncine();res()};for(let i=0;i<24;i++)setTimeout(()=>puff(innerWidth/2+(Math.random()-.5)*160,innerHeight/2-60+(Math.random()-.5)*120,2),i*60)})}
@@ -1896,9 +2118,12 @@ const ACH=[
 ACH.forEach(a=>{if(a.need){a.d='Reach '+a.need+' score';a.f=()=>score()>=a.need;a.req='Requires '+a.need+' score'}else a.req='Requires: '+a.d});
 const ach=()=>{try{return JSON.parse(localStorage.getItem('tlp-ach')||'[]')}catch(e){return[]}},badges=()=>{try{return JSON.parse(localStorage.getItem('tlp-badges')||'[]')}catch(e){return[]}};
 let achQ=[],achBusy=false;
+// Handle check ach logic.
 function checkAch(silent){const have=ach(),got=ACH.filter(a=>!have.includes(a.t)&&a.f());if(!got.length)return;try{localStorage.setItem('tlp-ach',JSON.stringify(have.concat(got.map(a=>a.t))))}catch(e){}if(!silent){got.forEach(a=>achQ.push(a));runQ()}}
+// Handle run q logic.
 function runQ(){if(achBusy||!achQ.length)return;achBusy=true;popAch(achQ.shift());setTimeout(()=>{achBusy=false;runQ()},4300)}
 const RARNAME={common:'Common',rare:'Rare',epic:'Epic',legendary:'Legendary'};
+// Handle pop ach logic.
 function popAch(a){snd('ach');const e=document.createElement('div');e.className='achp'+(a.rar?' rar-'+a.rar:'');const tag=a.rar?RARNAME[a.rar]+' achievement':'Achievement unlocked';e.innerHTML=`<div class="aico ${a.an}">${a.ico}</div><div><small>${tag}</small><b>${a.t}</b><span>${a.d}</span></div>`;$('#achs').appendChild(e);
 
   requestAnimationFrame(() => {
@@ -1914,6 +2139,7 @@ function popAch(a){snd('ach');const e=document.createElement('div');e.className=
 
 
 
+// Handle open lib logic.
 function openLib(tab){
   tab=tab||'ach';const have=ach(),bg=badges();
   let content = '';
@@ -1968,11 +2194,14 @@ $('#libb').onclick=()=>openLib();$('#sndg').onclick=toggleMute;$('#sndg').innerH
 
  panel.addEventListener('click',e=>{if(e.target.closest('.hm'))close()});
 
+ // Register global listener to keep UI state synchronized.
  document.addEventListener('click',e=>{if(!panel.hidden&&!panel.contains(e.target)&&!btn.contains(e.target))close()});
 
+ // Register global listener to keep UI state synchronized.
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden){close();btn.focus()}});
 })();
 $('#run').addEventListener('click',()=>snd('tick'));
+// Register global listener to keep UI state synchronized.
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){const l=$('#lib');if(l)l.remove()}});
 checkAch(true);{const b=badges();SEC.forEach(s=>{if(done(s.boss)&&!b.includes(s.id))b.push(s.id)});try{localStorage.setItem('tlp-badges',JSON.stringify(b))}catch(e){}}
 
@@ -2004,6 +2233,7 @@ const PATHS_CFG={
 };
 try{PATH=localStorage.getItem('tlp-path')||'g710'}catch(e){}
 if(!PATHS_CFG[PATH])PATH='g710';
+// Handle set path logic.
 function setPath(p){
  if(!PATHS_CFG[p])return;
  if(p===PATH){applyHidden();applyPathVisuals();updateHudLearner();return}
@@ -2032,11 +2262,13 @@ const DIFFS={beg:{n:'Beginner',d:'New to coding. A friendly look, a tip on every
 
 
 
+// Return the per learner localStorage key used for appearance preferences.
 function settingsKey(){
  let id='guest';
  try{const l=TLP_AUTH.getActiveLearner();id=(l&&l.id)||'guest'}catch(e){}
  return 'tlp-settings:'+id;
 }
+// Merge default settings, avatar look preferences, and local overrides.
 function settingsAll(){
  try{
   const own=JSON.parse(localStorage.getItem(settingsKey())||'{}');
@@ -2058,14 +2290,19 @@ function settingsAll(){
   return Object.assign(merged,own);
  }catch(e){return{}}
 }
+// Handle pref logic.
 function pref(k,def){const v=settingsAll()[k];return v===undefined?def:v}
+// Handle set pref logic.
 function setPref(k,v){const p=settingsAll();p[k]=v;try{localStorage.setItem(settingsKey(),JSON.stringify(p))}catch(e){}applyPrefs();try{window.dispatchEvent(new Event('tlp-prefs-change'))}catch(e){}try{if(window.TLP_AVATAR&&TLP_AVATAR.setLook)TLP_AVATAR.setLook({[k]:v})}catch(e){}}
 
 
+// Register global listener to keep UI state synchronized.
 window.addEventListener('tlp-auth-ready',()=>{try{applyPrefs()}catch(e){}});
 
 
+// Handle kid mode logic.
 function kidMode(){return PATH==='g16'&&pref('kidfx',true)&&!(window.TLP&&TLP.FX.get())}
+// Apply saved gameplay, guide, audio, and appearance preferences to the page.
 function applyPrefs(){
  applyLook();
  document.body.classList.toggle('kid-fx',kidMode());
@@ -2093,6 +2330,7 @@ const TXF_KEYS=['','glow','flow','pulse','rainbow','sparkle','scan','wave'];
 const SURF_KEYS=['glass','solid','outlined','neon'];
 const BLKS_KEYS=['soft','sharp','outline','neon','ghost','glow'];
 const USCALE_KEYS=['sm','md','lg'];
+// Handle apply look logic.
 function applyLook(){
  const b=document.body;
  const ok=(cat,v)=>uiPremiumOK(cat,v);
@@ -2120,6 +2358,7 @@ function applyLook(){
 
 
 let breakMin=0,breakT=null;
+// Handle start break clock logic.
 function startBreakClock(){
  if(breakT)return;
  breakT=setInterval(()=>{
@@ -2129,7 +2368,9 @@ function startBreakClock(){
   if(++breakMin>=breakEvery()){breakMin=0;showBreak()}
  },60000);
 }
+// Handle break every logic.
 function breakEvery(){const n=Number(pref('breakmin',15));return [10,15,20,30].includes(n)?n:15}
+// Handle show break logic.
 function showBreak(){
  if($('#brk'))return;
  const every=breakEvery();
@@ -2142,7 +2383,9 @@ function showBreak(){
 }
 
 const KID_PRAISE=['You are a star!','Brilliant work!','High five!','Amazing thinking!','You did it!','Superb!'];
+// Handle kid praise logic.
 function kidPraise(){return KID_PRAISE[Math.floor(Math.random()*KID_PRAISE.length)]}
+// Handle kid burst logic.
 function kidBurst(){
  if(still||!kidMode())return;
  const host=$('#pan')||document.body,r=host.getBoundingClientRect();
@@ -2164,6 +2407,7 @@ const DH=()=>hardMode()?1:((DIFF==='beg'?5:DIFF==='pro'?2:3)+({g16:2,g710:1}[PAT
 
 
 const TALLY_URL='';
+// Handle apply path visuals logic.
 function applyPathVisuals(){
  document.body.classList.remove('path-g16','path-g710','path-g1112','path-adult');
  const p=PATH||'g710';
@@ -2173,8 +2417,11 @@ function applyPathVisuals(){
 
  try{window.TLP_MUSIC&&TLP_MUSIC.setTheme(PATH)}catch(e){}
 }
+// Handle apply diff logic.
 function applyDiff(){document.body.classList.remove('d-beg','d-int','d-pro');if(DIFF)document.body.classList.add('d-'+DIFF);try{applyPrefs()}catch(e){}try{cvUpdate()}catch(e){}}
+// Handle bonus state logic.
 function bonusState(){try{const l=TLP_AUTH.getActiveLearner();const ok=!!window.__adminPreview||!!((l&&(l.completed_diffs||[]).length)||(mainSecs().length&&mainSecs().every(x=>done(x.boss))));const b=$('#bonusLink');if(b){if(!b._h){b._h=1;b.addEventListener('click',e=>{if(b.classList.contains('lockedx')){e.preventDefault();msg('The Bonus sections unlock after you finish the main story.','bad')}})}b.classList.toggle('lockedx',!ok);b.title=ok?'Open the Bonus sections':'Unlocks after you finish the main story';b.setAttribute('aria-disabled',!ok);}}catch(e){}}
+// Handle update hud learner logic.
 function updateHudLearner(){try{bonusState()}catch(e){}
  const pn=$('#pn');if(pn)pn.textContent=S.name||'Player';
  const badge=$('#pathBadge');if(badge&&PATHS_CFG[PATH]){badge.textContent=PATHS_CFG[PATH].n;badge.title=PATHS_CFG[PATH].age+' · '+PATHS_CFG[PATH].d}
@@ -2196,15 +2443,21 @@ function updateHudLearner(){try{bonusState()}catch(e){}
 }
 const players=()=>{try{return JSON.parse(localStorage.getItem('tlp-players')||'{}')}catch(e){return{}}};
 let lastReg=null,remoteT=null;
+// Handle reg player logic.
 function regPlayer(){if(!DIFF)return;const P=players();if(lastReg&&lastReg!==S.name)delete P[lastReg];P[S.name]=DIFF;lastReg=S.name;try{localStorage.setItem('tlp-players',JSON.stringify(P))}catch(e){}renderTally();
  if(TALLY_URL)fetch(TALLY_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({id:pid(),name:S.name,diff:DIFF})}).then(r=>r.json()).then(t=>{if(t&&typeof t.beg==='number'){remoteT=t;renderTally()}}).catch(()=>{})}
 const pid=()=>{let p='';try{p=localStorage.getItem('tlp-pid')||'';if(!p){p=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('tlp-pid',p)}}catch(e){}return p||'anon'};
+// Handle load remote logic.
 function loadRemote(){if(TALLY_URL)fetch(TALLY_URL).then(r=>r.json()).then(t=>{if(t&&typeof t.beg==='number'){remoteT=t;renderTally()}}).catch(()=>{})}
+// Update the menu player count tally and active learner banner.
 function renderTally(){const el=$('#tally');if(!el)return;const c=remoteT||Object.values(players()).reduce((a,v)=>(a[v]=(a[v]||0)+1,a),{beg:0,int:0,pro:0});
  el.innerHTML=`Players so far: <b>${c.beg||0}</b> beginner${c.beg===1?'':'s'} · <b>${c.int||0}</b> intermediate · <b>${c.pro||0}</b> professional${c.pro===1?'':'s'}`}
+// Handle path cards logic.
 function pathCards(){return Object.entries(PATHS_CFG).map(([k,v])=>`<button class="dp ${PATH===k?'on':''}" data-path="${k}"><b>${v.n}</b><span>${v.age} · ${v.d}</span></button>`).join('')}
+// Handle diff cards logic.
 function diffCards(){return Object.entries(DIFFS).map(([k,v])=>`<button class="dp ${DIFF===k?'on':''}" data-d="${k}"><b>${v.n}</b><span>${v.d}</span></button>`).join('')}
 
+// Handle open admin preview logic.
 function openAdminPreview(){let m=$('#apm');
  if(!m){m=document.createElement('div');m.id='apm';m.className='tlpm';m.hidden=true;document.body.appendChild(m);m.addEventListener('click',e=>{if(e.target===m)m.hidden=true});document.addEventListener('keydown',e=>{if(e.key==='Escape')m.hidden=true})}
  m.innerHTML=`<div class="tlpm-pan" role="dialog" aria-modal="true" aria-labelledby="apt"><button class="tlpm-x" type="button" id="apx" aria-label="Close"><i class=ic-close></i></button><h2 id="apt">Admin preview</h2><p class="s">Open any chapter or level, under any age version and difficulty. Nothing here is saved to a learner.</p>
@@ -2220,15 +2473,18 @@ function openAdminPreview(){let m=$('#apm');
 
 
 
+// Handle next target logic.
 function nextTarget(){
  for(const c of ORDER){ if(!done(c)) return c }
  return -1;
 }
+// Handle next level logic.
 function nextLevel(c){
  const L=CH[c].L;
  for(let i=0;i<L.length;i++){ if(!isBonus(L[i])&&!S.prog[key(c,i)]) return i }
  return 0;
 }
+// Handle render continue logic.
 function renderContinue(){
  const box=$('#cont'),name=$('#contName'),btn=$('#contBtn');
  if(!box||!name||!btn)return;
@@ -2243,11 +2499,13 @@ function renderContinue(){
   play(c,l);
  };
 }
+// Handle render pick logic.
 function renderPick(){const el=$('#pick');if(!el)return;
  const pc=PATHS_CFG[PATH]||{n:'',age:'',d:''};
  el.innerHTML=`<div class="lab">Your learning path</div><div class="psum"><b>${pc.n}</b><span>${pc.age} · ${pc.d}</span></div><div class="lab" style="margin-top:14px">Your difficulty</div><div class="psum"><b>${DIFFS[DIFF].n}</b><span>${DIFFS[DIFF].d}</span><button class="btn ghost sm" id="chDiff" type="button">Difficulty settings</button></div>`;
  const b=$('#chDiff');if(b)b.onclick=openDiffSettings}
 const ladderOk=l=>{const dn=(l&&l.completed_diffs)||[],st=(l&&(l.start_diff))||DIFF;return d=>d===st||dn.includes(d)||(d==='int'&&dn.includes('beg'))||(d==='pro'&&dn.includes('int'))||dn.includes('pro')};
+// Handle open diff settings logic.
 function openDiffSettings(){let m=$('#dsm');
  if(!m){m=document.createElement('div');m.id='dsm';m.className='tlpm';m.hidden=true;document.body.appendChild(m);m.addEventListener('click',e=>{if(e.target===m)m.hidden=true});document.addEventListener('keydown',e=>{if(e.key==='Escape')m.hidden=true})}
  const admin=!!window.__adminPreview;
@@ -2267,6 +2525,7 @@ function openDiffSettings(){let m=$('#dsm');
 
 
 
+// Open the gameplay and accessibility settings modal.
 function openSettings(){
  let m=$('#stm');
  if(!m){m=document.createElement('div');m.id='stm';m.className='tlpm';m.hidden=true;document.body.appendChild(m);m.addEventListener('click',e=>{if(e.target===m)m.hidden=true});document.addEventListener('keydown',e=>{if(e.key==='Escape')m.hidden=true})}
@@ -2305,11 +2564,13 @@ function openSettings(){
  wire('setHard','hard');
  {const sh=$('#setHard');if(sh)sh.onchange=()=>{setPref('hard',sh.checked);if(sh.checked)document.querySelectorAll('.coach').forEach(x=>x.remove())}}
 }
+// Handle difficulty celebration logic.
 async function difficultyCelebration(next){
  try{const l=TLP_AUTH.getActiveLearner();if(l&&!l.isGuest){const r=await TLP_AUTH.markDifficultyCompleted(l.id,DIFF);l.completed_diffs=r}}catch(e){}
  const t=(DIFF==='beg'?'You finished the game on Beginner. Intermediate is now unlocked.':DIFF==='int'?'You finished the game on Intermediate. Professional is now unlocked.':'Congratulations, you finished the game as a Professional. If you want to go back and try Beginner and Intermediate, you can do that from the difficulty settings.')+' The Bonus sections are now unlocked from the top bar.';
  const c=cine(`<div class="stage"><h2 class="ctitle">Difficulty complete</h2><p class="csub">${t}</p><div class="bar" style="justify-content:center"><button class="btn" id="dc-ok" type="button">Continue</button></div></div>`);
  c.querySelector('#dc-ok').onclick=()=>{uncine();next()}}
+// Handle pick modal logic.
 function pickModal(){
  cine(`<div class="stage"><h2 class="ctitle">Welcome to The Lost Protocol</h2><p class="csub">Choose your learning path and gameplay difficulty. Both can be switched anytime from the menu without resetting progress.</p><div class="lab">1. Choose your learning path</div><div class="dps" id="m-paths">${pathCards()}</div><div class="lab" style="margin-top:14px">2. Choose your difficulty</div><div class="dps" id="m-diffs">${diffCards()}</div><div style="margin-top:16px;text-align:right"><button class="btn" id="m-start">Confirm & Begin</button></div></div>`,'c-intro');
  document.querySelectorAll('#m-paths .dp').forEach(b=>b.onclick=()=>{setPath(b.dataset.path);document.querySelectorAll('#m-paths .dp').forEach(x=>x.classList.toggle('on',x===b));snd('chime')});
@@ -2319,6 +2580,7 @@ $('#name').addEventListener('change',regPlayer);
 const setBtn=$('#setOpen');if(setBtn)setBtn.onclick=openSettings;
 const avBtn=$('#avOpen');if(avBtn)avBtn.onclick=()=>{try{window.TLP_AVATAR&&TLP_AVATAR.open()}catch(e){}};
 
+// Register global listener to keep UI state synchronized.
 window.addEventListener('tlp-fx-change',()=>{try{applyPrefs()}catch(e){}});
 applyHidden();applyDiff();renderTally();loadRemote();
 {const P=players();if(P[S.name])lastReg=S.name}
@@ -2346,9 +2608,12 @@ const _render=render;render=function(){_render.apply(this,arguments);cvUpdate()}
 
 
 
+// Handle cv update logic.
 function cvUpdate(){let el=$('#cv');if(DIFF!=='pro'){if(el)el.hidden=true;return}if(!el){const w=$('#area')&&$('#area').closest('.card');if(!w)return;el=document.createElement('pre');el.id='cv';el.className='cv';w.appendChild(el)}el.hidden=false;el.textContent='// your program\n'+(S.script.length?S.script.map(tx).join('\n'):'(empty)')}
+// Handle cheer logic.
 function cheer(){const r=bot.getBoundingClientRect();for(let i=0;i<4;i++)setTimeout(()=>puff(r.left+r.width/2,r.top,10),i*180)}
 
+// Handle set diff logic.
 function setDiff(d){
   if(d===DIFF)return;
   try{save()}catch(e){}
@@ -2365,6 +2630,7 @@ function setDiff(d){
   menu();
   syncCurrentToCloud();
 }
+// Reset contextual coaching state at the start of a mission.
 function coachInit(){if(!pref('guide',true)||hardMode())return;const L0=$('#learn');if(!L0||document.querySelector('.coach'))return;const h=lv().hints||[];let n=1;
  const box=document.createElement('div');box.className='coach';box.innerHTML='<div class="cface"><span class="bface" data-m="ok"><i class="ant"></i><i class="eye"></i><i class="eye"></i></span></div><div class="cbody"><b>Coach says:</b><ol class="csteps"></ol><button class="btn sm" id="cnext">Show me the next step</button><button class="coach-off" id="coff" type="button">Don\'t show tips</button></div>';document.body.appendChild(box);
  const ol=box.querySelector('.csteps'),nx=box.querySelector('#cnext'),add=()=>{if(n>h.length)return;const li=document.createElement('li');li.textContent=h[n-1];ol.appendChild(li);n++;if(n>h.length)nx.hidden=true;snd('tick')};
@@ -2377,6 +2643,7 @@ function coachInit(){if(!pref('guide',true)||hardMode())return;const L0=$('#lear
 
 
 const tourSeen=()=>{try{return localStorage.getItem('tlp-tour')==='1'}catch(e){return true}};
+// Start the interactive onboarding spotlight tour for first time players.
 function runTour(force){
  if(document.querySelector('.tour'))return;
  if(!force&&(tourSeen()||window.__adminPreview||!$('#game')||$('#game').hidden))return;
@@ -2427,8 +2694,11 @@ function runTour(force){
   const k=f.indexOf(document.activeElement);
   e.preventDefault();f[(k+(e.shiftKey?-1:1)+f.length)%f.length].focus();
  };
+ // Register global listener to keep UI state synchronized.
  document.addEventListener('keydown',key);
+ // Register global listener to keep UI state synchronized.
  window.addEventListener('resize',show);
+ // Register global listener to keep UI state synchronized.
  window.addEventListener('scroll',measure,{passive:true});
  show();setTimeout(()=>ov.querySelector('#tourNext').focus(),60);
 }
@@ -2461,11 +2731,13 @@ if(bot)bot.addEventListener('click',()=>{
  setTimeout(()=>u.remove(),1600);
 });
 
+// Handle bfx update logic.
 function bfxUpdate(){}
 let pgT=0;function proGlitch(){if(DIFF==='pro'&&!still&&!document.hidden&&!$('#game').hidden){document.body.classList.add('glitchy');setTimeout(()=>document.body.classList.remove('glitchy'),380)}}pgT=setTimeout(proGlitch,22000+Math.random()*26000);
 pgT=setTimeout(proGlitch,15000);
 
 let contHandled=false;
+// Handle init game session logic.
 async function initGameSession(){
   if(window.TLP_AUTH){
     try{
@@ -2555,11 +2827,13 @@ async function initGameSession(){
   try{if(!Object.keys(S.prog).length&&!window.__adminPreview&&!wantContinue&&!contHandled)setTimeout(()=>{try{if(!$('#cine'))storyOpening()}catch(e){}},500)}catch(e){}
 }
 
+// Register global listener to keep UI state synchronized.
 window.addEventListener('DOMContentLoaded', initGameSession);
 initGameSession();
 
 
 (function(){const chs=document.getElementById('chs');if(!chs)return;let busy=false;
+ // Handle build logic.
  function build(){if(busy)return;const secs=[...chs.querySelectorAll(':scope>.sec')];if(secs.length<2||chs.querySelector('.hs-track'))return;busy=true;
   const track=document.createElement('div');track.className='hs-track';track.tabIndex=0;track.setAttribute('role','region');track.setAttribute('aria-label','Game sections. Use the arrow keys or swipe.');
   secs[0].before(track);secs.forEach(x=>track.appendChild(x));
@@ -2577,6 +2851,7 @@ initGameSession();
   let start=0;try{start=Math.min(secs.length-1,mainSecs().filter(s=>done(s.boss)).length)}catch(e){}
   track.style.scrollBehavior='auto';requestAnimationFrame(()=>{track.scrollLeft=start*(track.clientWidth+16);upd();track.style.scrollBehavior=''});upd();busy=false}
  new MutationObserver(()=>{if(!busy&&!chs.querySelector('.hs-track'))build()}).observe(chs,{childList:true});build();
+ // Register global listener to keep UI state synchronized.
  window.addEventListener('resize',()=>{const t=chs.querySelector('.hs-track');if(t)t.dispatchEvent(new Event('scroll'))});
 })();
 
@@ -2589,7 +2864,9 @@ initGameSession();
 (function initConsole(){
  const btn=document.getElementById('conBtn');if(!btn)return;
  let el=null,out=null,inp=null;const hist=[];let hi=-1;
+ // Handle line logic.
  function line(txt,cls){if(!out)return;const d=document.createElement('div');d.className='tcon-line'+(cls?' '+cls:'');d.textContent=txt;out.appendChild(d);out.scrollTop=out.scrollHeight}
+ // Handle build logic.
  function build(){
   if(el)return;
   el=document.createElement('div');el.id='tcon';el.className='tcon';el.hidden=true;
@@ -2607,17 +2884,22 @@ initGameSession();
   });
   line('R-067 console ready. Type help for commands.','tcon-dim');
  }
+ // Handle open logic.
  function open(){build();el.hidden=false;btn.setAttribute('aria-expanded','true');setTimeout(()=>inp&&inp.focus(),0)}
+ // Handle close logic.
  function close(){if(!el)return;el.hidden=true;btn.setAttribute('aria-expanded','false')}
+ // Handle toggle logic.
  function toggle(){el&&!el.hidden?close():open()}
  const CMDS={
   help(){line('help           this list');line('status         name, path, difficulty, score');line('stars          stars earned');line('streak         current and best streak');line('hint           use one hint in the current mission');line('menu           back to the chapter map');line('story          replay the opening');line('friends        open the friend list');line('music on|off   background music');line('sound          sound on or off');line('glitch         a small display glitch');line('clear          clear this console')},
   status(){const l=window.TLP_AUTH&&TLP_AUTH.getActiveLearner&&TLP_AUTH.getActiveLearner();line('Player: '+S.name+(l&&l.player_id?' ('+l.player_id+')':''));line('Path: '+(PATHS_CFG[PATH]?PATHS_CFG[PATH].n:PATH));line('Difficulty: '+(DIFFS[DIFF]?DIFFS[DIFF].n:DIFF));line('Score: '+score());line('Missions with a star: '+Object.values(S.prog).filter(v=>Number(v)>0).length)},
   whoami(){const l=window.TLP_AUTH&&TLP_AUTH.getActiveLearner&&TLP_AUTH.getActiveLearner();line(l&&l.player_id?'You are '+S.name+', Player ID '+l.player_id+'.':'You are '+S.name+' on this device.')},
+  // Compute total score across completed chapters, stars, hardcore bonuses, and extras.
   score(){line('Total score: '+score())},
   stars(){const n=Object.values(S.prog).reduce((a,v)=>a+Math.min(3,Number(v)||0),0);line('Stars: '+n)},
   streak(){const s=window.TLP_STREAK&&TLP_STREAK.get?TLP_STREAK.get():null;if(!s)return line('Streak data is not available.','tcon-bad');line('Streak: '+s.count+' day'+(s.count===1?'':'s')+'. Best: '+s.best+'.');line(s.next?'Next reward in '+s.left+' day'+(s.left===1?'':'s')+': '+s.next.name:'All milestones earned.')},
   hint(){if(document.getElementById('game').hidden)return line('Open a mission first.','tcon-bad');const b=document.getElementById('hint');if(!b)return line('No hint button in this mission.','tcon-bad');b.click();line('Hint requested.','tcon-ok')},
+  // Render the main campaign map, challenge mode cards, streak card, and learner summary.
   menu(){close();menu()},
   story(){try{storyScenes(TLP_STORY.opening(PATH),()=>TLP_STORY.mark('intro'));line('Replaying the opening.','tcon-ok')}catch(e){line('Story is not available here.','tcon-bad')}},
   friends(){location.href='friends.html'},
@@ -2626,6 +2908,7 @@ initGameSession();
   glitch(){document.body.classList.add('zap');setTimeout(()=>document.body.classList.remove('zap'),420);line('Display glitch fired.','tcon-ok')},
   clear(){out.innerHTML=''}
  };
+ // Handle run logic.
  function run(raw){
   const text=String(raw||'').trim();if(!text)return;
   line('> '+text,'tcon-you');hist.push(text);hi=-1;
@@ -2635,10 +2918,12 @@ initGameSession();
  }
  btn.setAttribute('aria-expanded','false');
  btn.onclick=toggle;
+ // Register global listener to keep UI state synchronized.
  document.addEventListener('keydown',e=>{
   const tag=(document.activeElement&&document.activeElement.tagName)||'';
   if(e.key==='Escape'&&el&&!el.hidden){close();return}
   if(e.key==='`'&&!/INPUT|TEXTAREA|SELECT/.test(tag)){e.preventDefault();toggle()}
  });
+ // Expose the public module interface on window.
  window.TLP_CONSOLE={open:open,close:close,run:run};
 })();

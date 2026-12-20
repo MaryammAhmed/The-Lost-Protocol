@@ -1,5 +1,13 @@
+/*
+ * Module: Sign In and Registration Page Controller
+ * Handles learner Player ID sign in, email registration with birth month
+ * and year validation, privacy consent gating, confirmation resend cooldowns,
+ * password recovery flows, and QR magic link redemption.
+ */
+
 const $ = (s) => document.querySelector(s);
 const A = () => window.TLP_AUTH;
+// Escape HTML special characters before inserting dynamic text into markup.
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 
@@ -11,6 +19,8 @@ const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&':
 
 
 
+/*
+ * Deep link handling. Supabase returns recovery and confirmation results in the * URL hash (implicit flow) or query string (PKCE), and the parent dashboard * sends QR codes as #qr=... . Everything is parsed once here, before any DOM * listener is wired, so boot() can choose a view without a flash of the form. */
 const initialHash = window.location.hash.replace(/^#/, '');
 const hashParams = new URLSearchParams(initialHash);
 const queryParams = new URLSearchParams(window.location.search);
@@ -19,14 +29,20 @@ const isRecoveryLink = hashParams.get('type') === 'recovery' || queryParams.get(
 
 
 
+// QR sign in codes are 43 character base64url strings from the learner qr
+// function. Reject anything else now so malformed links fail before a request.
 const qrRaw = String(hashParams.get('qr') || '');
 const qrCode = /^[A-Za-z0-9_-]{40,64}$/.test(qrRaw) ? qrRaw : '';
 
 
 
+// Auth links report failures as error / error_description. Decode the URL
+// encoding (+ stands for a space) so the text can be shown safely, never as HTML.
 const linkError = hashParams.get('error_description')
   ? decodeURIComponent(String(hashParams.get('error_description')).replace(/\+/g, ' '))
-  : '';
+  : queryParams.get('error_description')
+    ? decodeURIComponent(String(queryParams.get('error_description')).replace(/\+/g, ' '))
+    : hashParams.get('error') || queryParams.get('error') || '';
 
 
 
@@ -34,6 +50,8 @@ const linkError = hashParams.get('error_description')
 
 
 
+/*
+ * Sign up choices. The descriptions are plain language on purpose: learners and * parents read them before an account exists, so they explain pace and hint * policy rather than naming internal difficulty ids. */
 const PATHS = [
   { id: 'g16', n: 'Grades 1 to 6', d: 'For primary-school learners. Each idea is introduced in the simplest possible way, with short explanations, generous hints and plenty of encouragement.' },
   { id: 'g710', n: 'Grades 7 to 10', d: 'For lower-secondary learners. Ideas are explained clearly, and the challenge increases steadily as the learner progresses.' },
@@ -45,6 +63,8 @@ const DIFFS = [
   { id: 'int', n: 'Intermediate', d: 'For learners with some experience. Finishing Intermediate unlocks Professional. Beginner stays locked until the whole game has been finished on Professional.' },
   { id: 'pro', n: 'Professional', d: 'For experienced learners. Hints are restricted and block limits apply. After finishing Professional, Beginner and Intermediate become available to revisit.' }
 ];
+// Restore the last sign up selection so returning users do not reselect it.
+// A corrupt or unavailable store must never block the page.
 let role = 'learner', pathId = 'g710', diffId = 'int';
 try { const _a = JSON.parse(localStorage.getItem('tlp-auth-sel') || 'null'); if (_a) { if (_a.role) role = _a.role; if (_a.pathId) pathId = _a.pathId; if (_a.diffId) diffId = _a.diffId; } } catch (e) {}
 
@@ -54,6 +74,7 @@ try { const _a = JSON.parse(localStorage.getItem('tlp-auth-sel') || 'null'); if 
 
 
 
+/** * Shows or clears the single alert banner at the top of the auth card. * @param {string} msg Text to display; an empty string clears the banner. * @param {'ok'|'err'} [kind] Visual style for the message. */
 function say(msg, kind) {
   const a = $('#alert');
   a.textContent = msg || '';
@@ -61,7 +82,62 @@ function say(msg, kind) {
   if (msg) a.scrollIntoView({ block: 'nearest' });
 }
 
+// Shared 60 second cooldown for "resend confirmation". Supabase rate limits
+// these calls, so a local countdown avoids pointless failures and duplicate mail.
+let resendReadyAt = 0, resendTimer = null;
+/** * Drives the resend button countdown, re scheduling itself once per second * until the cooldown expires, then re enables the button. * @param {HTMLButtonElement|null} btn Button to update. * @param {string} email Address reused if the button is clicked again. */
+function scheduleResend(btn, email) {
+  clearTimeout(resendTimer);
+  if (!btn) return;
+  const left = Math.ceil((resendReadyAt - Date.now()) / 1000);
+  if (left > 0) {
+    btn.disabled = true;
+    btn.textContent = 'Resend in ' + left + 's';
+    resendTimer = setTimeout(() => scheduleResend(btn, email), 1000);
+  } else {
+    btn.disabled = false;
+    btn.textContent = 'Resend confirmation email';
+  }
+}
+/** * Replaces the alert with a confirmation panel that includes a rate limited * resend button. All interpolated text is escaped by esc(), and the literal * token EMAIL in the message becomes the bolded address. * @param {string} email Address to resend to. * @param {string} title Heading text. * @param {string} message Body copy. * @param {'ok'|'err'} [kind] Visual style. */
+function showConfirmation(email, title, message, kind) {
+  say('');
+  const alertEl = $('#alert');
+  alertEl.className = 'alert show ' + (kind || 'ok');
+  alertEl.innerHTML = '<strong>' + esc(title) + '</strong>'
+    + '<p class="note">' + esc(message).replace('EMAIL', '<b>' + esc(email) + '</b>') + '</p>'
+    + '<div class="confirm-actions"><button class="btn ghost sm" id="resendConfirm" type="button">Resend confirmation email</button></div>'
+    + '<p class="note confirm-status" id="confirmStatus" role="status" aria-live="polite"></p>';
+  $('#resendConfirm').onclick = async () => {
+    const btn = $('#resendConfirm'), status = $('#confirmStatus');
+    if (!btn || !status || Date.now() < resendReadyAt) return;
+    btn.disabled = true;
+    btn.textContent = 'Sending…';
+    status.textContent = '';
+    try {
+      await A().resendEmailConfirmation(email);
+      resendReadyAt = Date.now() + 60000;
+      status.textContent = 'A new confirmation email has been requested. Check your inbox and spam folder.';
+    } catch (err) {
+      const text = (err && err.message) || 'Could not resend the email.';
+      // Supabase reports repeated sends as a rate limit error; reuse the local
+      // cooldown instead of surfacing the raw provider message.
+      const rateLimited = /only request this after|rate limit|too many/i.test(text);
+      if (rateLimited) resendReadyAt = Date.now() + 60000;
+      status.textContent = rateLimited
+        ? 'Please wait a minute before requesting another email.'
+        : text + ' Check the address, then try again.';
+    } finally {
+      scheduleResend(btn, email);
+    }
+  };
+  scheduleResend($('#resendConfirm'), email);
+  alertEl.scrollIntoView({ block: 'nearest' });
+}
 
+
+// Switches between the mutually exclusive cards (forms, signed in session,
+// forgot, reset, QR). Uses the hidden attribute so all markup stays reachable.
 function showView(which) {
   $('#formsView').hidden = which !== 'forms';
   $('#sessionView').hidden = which !== 'session';
@@ -71,6 +147,7 @@ function showView(which) {
 }
 
 
+/** * Renders a group of selectable cards and keeps aria pressed in sync. * @param {HTMLElement} el Container to fill. * @param {Array<{id:string,n:string,d:string}>} list Options. * @param {string} current Initially selected id. * @param {(id:string)=>void} onPick Called with the chosen id. */
 function cards(el, list, current, onPick) {
   el.innerHTML = list.map((x) => '<button type="button" class="pick" data-id="' + x.id + '" aria-pressed="' + (x.id === current) + '"><b>' + esc(x.n) + '</b><span>' + esc(x.d) + '</span></button>').join('');
   el.querySelectorAll('.pick').forEach((b) => b.onclick = () => {
@@ -78,6 +155,7 @@ function cards(el, list, current, onPick) {
     onPick(b.dataset.id);
   });
 }
+// Re renders the age group cards after the role changes and remembers the pick.
 function renderPaths() {
   cards($('#pathCards'), PATHS, pathId, (v) => { pathId = v; try { localStorage.setItem('tlp-auth-sel', JSON.stringify({ role, pathId, diffId })); } catch (e) {} });
 }
@@ -91,6 +169,7 @@ cards($('#diffCards'), DIFFS, diffId, (v) => { diffId = v; try { localStorage.se
 
 
 
+// Toggles between the sign in and sign up forms and persists the last choice.
 function tab(up) {
   $('#tabIn').setAttribute('aria-pressed', !up);
   $('#tabUp').setAttribute('aria-pressed', up);
@@ -111,13 +190,17 @@ $('#tabUp').onclick = () => openConsent();
 
 
 
+/*
+ * Sign up consent gate. A new account must accept the privacy notice once per * page load before the registration form appears. The modal checkbox is * mirrored into the form so the submit handler can enforce the same rule. */
 let consentSeen = false;
 const pv = () => $('#pvM');
 
+// Handle close pv logic.
 function closePv() {
   pv().hidden = true;
 }
 
+// Opens the privacy modal, or skips it if consent was already accepted this visit.
 function openConsent() {
   if (consentSeen) return tab(true);
 
@@ -145,10 +228,13 @@ $('#pvCancel').onclick = closePv;
 $('#pvX').onclick = closePv;
 
 pv().addEventListener('click', (e) => { if (e.target === pv()) closePv(); });
+// Register global listener to keep UI state synchronized.
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !pv().hidden) closePv();
 });
 
+// Switches sign in between email and Player ID. Player ID login hides the
+// forgot password link because managed learners have no mailbox of their own.
 function method(byId) {
   $('#mEmail').setAttribute('aria-pressed', !byId);
   $('#mId').setAttribute('aria-pressed', byId);
@@ -162,8 +248,12 @@ $('#mId').onclick = () => method(true);
 
 
 
+// Remember me defaults to on. tlp auth reads the same flag to choose
+// localStorage (persistent) or sessionStorage (this tab only) for the session.
 try { $('#liRemember').checked = localStorage.getItem('tlp-remember') !== '0'; } catch (e) {}
 
+// Role picker: parents get a name field and no path cards, learners keep the
+// age group and difficulty choices. Labels swap so the form reads naturally.
 document.querySelectorAll('#regForm .pick[data-role]').forEach((b) => b.onclick = () => {
   role = b.dataset.role;
   document.querySelectorAll('#regForm .pick[data-role]').forEach((o) => o.setAttribute('aria-pressed', o === b));
@@ -183,6 +273,7 @@ $('#rgName').placeholder = 'Name shown on the leaderboards';
 
 
 
+/** * Chooses the landing page for a signed in user. * @param {{isAdmin?: boolean, role?: string}} user Session user. * @returns {string} Admin dashboard, parent dashboard, or the game. */
 function where(user) {
   return user.isAdmin ? 'admin.html' : user.role === 'parent' ? 'parent.html' : 'webgame.html';
 }
@@ -193,6 +284,7 @@ function where(user) {
 
 
 
+/** * Connects a password input to the strength meter and hint line, using * TLP_PASSWORD.score when it is loaded and a neutral hint otherwise. * @param {string} inputSel Password input selector. * @param {string} meterSel Meter element selector. * @param {string} hintSel Hint element selector. * @param {string} idleText Hint shown while the field is empty. */
 function wireMeter(inputSel, meterSel, hintSel, idleText) {
   const input = $(inputSel), meter = $(meterSel), hint = $(hintSel);
   if (!input || !meter) return;
@@ -215,6 +307,8 @@ wireMeter('#npPw', '#npMeter', '#npHint', 'Use at least 10 characters. Three unr
 
 
 
+/*
+ * Sign in. Email and Player ID share one form; tlp auth maps a Player ID to the * learner's synthetic email. Provider errors are translated to friendly text * because Supabase messages are developer facing ("Email not confirmed"). */
 $('#loginForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   say('');
@@ -224,6 +318,7 @@ $('#loginForm').addEventListener('submit', async (e) => {
 
 
     try { localStorage.setItem('tlp-remember', $('#liRemember').checked ? '1' : '0'); } catch (e) {}
+    // The visible field group decides which login path runs.
     const byId = !$('#fId').hidden;
     const r = byId
       ? await A().loginWithPlayerId({ playerId: $('#liId').value, password: $('#liPw').value })
@@ -231,11 +326,13 @@ $('#loginForm').addEventListener('submit', async (e) => {
     location.href = where(r.user);
   } catch (err) {
     const m = (err && err.message) || 'Could not sign in.';
-    say(/confirm/i.test(m)
-      ? 'Your email address has not been confirmed yet. Please open the confirmation email, or contact the site owner.'
-      : /invalid login/i.test(m)
-        ? 'The email or password is not correct.'
-        : m);
+    if (/confirm/i.test(m)) {
+      const email = !byId ? $('#liEmail').value.trim() : '';
+      if (email) showConfirmation(email, 'Confirm your email to continue', 'Your account still needs email confirmation. We can send a new link to EMAIL. Check your spam folder too.', 'err');
+      else say('Your email address has not been confirmed yet. Please open the confirmation email, or contact the site owner.');
+    } else {
+      say(/invalid login/i.test(m) ? 'The email or password is not correct.' : m);
+    }
   } finally {
     btn.disabled = false;
   }
@@ -244,6 +341,8 @@ $('#loginForm').addEventListener('submit', async (e) => {
 
 
 
+/*
+ * Registration. Validates locally first (name, consent, password policy) so the * learner gets instant feedback, then lets tlp auth create the cloud or local * account. With email confirmation on there is no session yet, so the page * shows the confirmation panel instead of redirecting into the game. */
 $('#regForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   say('');
@@ -268,18 +367,9 @@ $('#regForm').addEventListener('submit', async (e) => {
       currentDiff: diffId
     });
     if (r.requiresEmailConfirmation) {
-
       showView('forms');
       tab(false);
-      const alertEl = $('#alert');
-      alertEl.className = 'alert show ok';
-      alertEl.innerHTML = `
-        <div style="text-align:center;padding:8px 0">
-          <div style="font-size:40px;margin-bottom:8px">✉️</div>
-          <strong style="font-size:17px;display:block;margin-bottom:6px">Check your inbox</strong>
-          <span>A confirmation email is on its way to <b>${esc($('#rgEmail').value)}</b>. It can take a few minutes — check your spam folder too. Once you click the link in the email, come back here and sign in.</span>
-        </div>`;
-      alertEl.scrollIntoView({ block: 'nearest' });
+      showConfirmation($('#rgEmail').value.trim(), 'Check your inbox', 'We have requested a confirmation email for EMAIL. It can take a few minutes. Open the link in that email, then return here to sign in. Check your spam folder too.', 'ok');
     } else {
       location.href = where(r.user);
     }
@@ -297,6 +387,8 @@ $('#regForm').addEventListener('submit', async (e) => {
 
 
 
+// Password recovery request. The response is deliberately generic so the page
+// never reveals whether a given address has an account.
 $('#forgotLink').onclick = () => {
   say('');
   showView('forgot');
@@ -334,6 +426,8 @@ $('#forgotForm').addEventListener('submit', async (e) => {
 
 
 
+// Password reset. This form only runs inside the recovery session created by
+// the email link; updatePassword() changes the currently signed in user.
 $('#resetForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   say('');
@@ -362,6 +456,8 @@ $('#resetForm').addEventListener('submit', async (e) => {
 
 
 
+/*
+ * QR sign in. A parent/educator generates a one time code that this device * redeems for a magic link session. The token is stripped from the URL after a * successful or abandoned attempt so it cannot be replayed from history. */
 $('#qrBack').onclick = () => {
 
 
@@ -401,6 +497,8 @@ $('#qrGo').onclick = async () => {
 
 
 
+// Fetches the latest conversations, invites, and block list from Supabase.
+/** * Rebuilds the signed in "session" card: display name, role label, Player ID, * landing links and delete account copy. Shows the forms view when signed out. * Reads from tlp auth only; it never mutates server state. */
 async function refresh() {
   await A().init();
   if (!A().isCloudConfigured()) say('The online service is not configured, so accounts are stored only in this browser.', 'err');
@@ -447,6 +545,8 @@ async function refresh() {
   $('#delText').disabled = $('#delBtn').disabled = !!u.isAdmin;
 }
 
+// Destructive account deletion is gated on typing the exact phrase, and is
+// disabled entirely for the owner administrator account.
 $('#delText').addEventListener('input', () => {
   $('#delBtn').disabled = $('#delText').value !== 'DELETE MY ACCOUNT AND ALL PROGRESS' || !!(A().getCurrentUser() || {}).isAdmin;
 });
@@ -484,7 +584,9 @@ $('#copyPid').onclick = () => {
 
 
 
+/** * Page bootstrap. Initialises auth once, then routes to the QR, link error, * recovery, confirmed, or normal session view. Confirmation links are checked * before refresh() so the "email confirmed" message is not overwritten. */
 (async function boot() {
+  // A QR link wins over everything else: it is a deliberate action on this device.
   if (qrRaw) {
     if (!qrCode) {
       showView('forms');
@@ -505,11 +607,15 @@ $('#copyPid').onclick = () => {
     $('#qrGo').focus();
     return;
   }
+  // Expired, already used or malformed email links arrive with an error in the URL.
   if (linkError) {
     showView('forms');
-    say('That reset link is no longer valid: ' + linkError + ' Please request a new one.', 'err');
+    say(isRecoveryLink
+      ? 'That reset link is no longer valid: ' + linkError + ' Please request a new one.'
+      : 'That confirmation link is no longer valid: ' + linkError + ' Sign in with your email and password to request a new confirmation email.', 'err');
     return;
   }
+  // Recovery links establish a temporary session and show the new password form.
   if (isRecoveryLink) {
     showView('reset');
     try {
@@ -525,6 +631,11 @@ $('#copyPid').onclick = () => {
   try {
     await A().init();
     const confirmStatus = await A().getEmailConfirmationStatus();
+    if (confirmStatus && confirmStatus.error) {
+      showView('forms');
+      say('We could not verify that confirmation link. Sign in with your email and password to request a new confirmation email.', 'err');
+      return;
+    }
     if (confirmStatus && confirmStatus.confirmed) {
       const alertEl = $('#alert');
       alertEl.className = 'alert show ok';

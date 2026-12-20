@@ -31,6 +31,9 @@ const cleanReply = (value: unknown, max: number) =>
     .trim()
     .slice(0, max);
 
+// Quiz mode asks the model for a single JSON object. Models sometimes wrap it in
+// prose or markdown fences, so locate the outermost braces and validate every
+// field and option before trusting the payload.
 type QuizPayload = {
   question: string;
   options: string[];
@@ -78,7 +81,10 @@ function parseQuizContent(content: string): QuizPayload | null {
   return { question, options, correctIndex: quiz.correctIndex, explanation };
 }
 
+// Obvious non-programming subjects are redirected before any AI call is spent.
 const OFF_TOPIC = /\b(celebrity|politics|president|football|soccer|recipe|cooking|weather|horoscope|dating|love life|space travel|astronomy|movie|music|song|lyrics|medicine|doctor|health advice)\b/i;
+// Per-caller timestamps of recent requests. Lives only in this isolate, which is
+// enough to stop runaway loops and scripted abuse of the Groq quota.
 const RATE = new Map<string, number[]>();
 
 // Limits each network caller to 20 AI requests per minute.
@@ -92,6 +98,9 @@ function chatAllowed(key: string) {
   return true;
 }
 
+// Request pipeline: answer CORS preflight, reject wrong methods, require the
+// server-side Groq key, rate limit the caller, validate and clean the body,
+// build the scoped system prompt, then call Groq with a hard timeout.
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "method" }, 405);
@@ -130,6 +139,8 @@ Deno.serve(async (req) => {
   const quizMode = body.quizMode === true;
   const simpleExamples = body.simpleExamples === true;
 
+  // Keep only the last eight turns, only valid roles, and cap each message.
+  // Assistant history is cleaned less aggressively so code fences survive.
   const history = Array.isArray(body.history)
     ? body.history.slice(-8).filter((item: any) =>
         item && ["user", "assistant"].includes(item.role) &&
@@ -177,6 +188,8 @@ RESPONSE STYLE:
 - Keep the first answer concise (roughly 150-260 words), then invite the learner to ask for simpler, easier, more detail, or a quiz.
 - Do not produce dangerous, malicious, or weaponized code.`;
 
+  // Abort the upstream call after 20 seconds so a slow provider cannot hold the
+  // edge function open until its own platform timeout.
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 20000);
 
@@ -213,6 +226,8 @@ RESPONSE STYLE:
       return json({ error: "RoboUnison is temporarily unable to answer. Please try again." }, 502);
     }
 
+    // Raw reply is kept for quiz parsing and a cleaned copy is used for normal
+    // chat so control characters never reach the page.
     const rawReply = String(result?.choices?.[0]?.message?.content ?? "");
     const reply = cleanReply(rawReply, 6000);
     if (!reply) return json({ error: "RoboUnison returned an empty answer." }, 502);

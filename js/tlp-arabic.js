@@ -1,3 +1,10 @@
+/*
+ * Module: Live Bilingual Arabic Translation Engine
+ * Decorates English controls, prose, tooltips, and dynamic status messages
+ * with right to left Arabic pills and blocks while keeping original English
+ * source text intact and observing DOM mutations for dynamic UI updates.
+ */
+
 (function () {
   'use strict';
   if (window.TLP_ARABIC) return;
@@ -13,6 +20,16 @@
 
 
 
+  /* 
+ PHRASE MAP (partial match dictionary)
+ Each pair is [English fragment, Arabic fragment]. These are deliberately
+ short fragments ("set a variable", "three stars", ...) because they are
+ substituted inside longer sentences by the PHRASE_RE regex built in
+ ensureDictionary(). Longer phrases must appear before shorter ones in the
+ array, but the compiler re sorts by length so order here is mostly for
+ readability. Prefer adding whole, unambiguous phrases: a very short entry
+ such as "if" can match inside unrelated English words.
+ */
   var MAP = [
 
     ['A variable stores a value',          'المتغير variable يخزّن قيمة'],
@@ -299,6 +316,14 @@
   ];
 
 
+  /* 
+ EXACT MATCH TABLE
+ Full sentence translations for the explainer / lesson copy. Keys are
+ compared case insensitively after whitespace normalisation, so a hit here
+ short circuits the template and phrase passes in translate(). This table
+ is the first choice for long static prose where partial phrase swapping
+ would read badly.
+ */
   var EXACT = {
   "A variable is a labelled box that remembers a value.": "المتغير variable صندوقٌ له اسم يتذكّر قيمة.",
   "set puts a value in the box. change adds to it: change by 3 is addition, and change by minus 1 is subtraction.": "كتلة set تضع قيمة في الصندوق. و change تضيف إليها: change by 3 جمع، و change by minus 1 طرح.",
@@ -390,6 +415,13 @@
   "You searched, compared, looped and used functions together.": "بحثتَ، وقارنتَ، وكرّرتَ، واستخدمتَ functions معاً."
 };
 
+  /* 
+ GAME EXACT TABLE
+ Full sentence translations for in game lesson text, tutorial steps and
+ guardian dialogue. Kept separate from EXACT so the large game copy can be
+ edited without touching marketing/legal prose, but both feed the same
+ lookup index in ensureDictionary().
+ */
   var GAME_EXACT = {
   "An eight-bit byte": "بايت من ثمانية bits",
   "A byte has eight bits. From left to right they are worth 128, 64, 32, 16, 8, 4, 2 and 1.": "يحتوي البايت على ثمانية bits. من اليسار إلى اليمين تساوي قيمها 128 و64 و32 و16 و8 و4 و2 و1.",
@@ -1915,11 +1947,27 @@
   "The final guardian. Everything you have learned leads here.": "الحارس الأخير. كل ما تعلّمته يقودك إلى هنا."
 };
 
+  /* 
+ DICTIONARY INDEXES
+ EXACT_INDEX, lowercase sentence to translation, built once from UI_MAP,
+ SITE, EXACT and GAME_EXACT (later sources win).
+ PHRASES, lowercase fragment to translation, from MAP only.
+ PHRASE_RE, one alternation regex of every phrase, longest first, with
+ word boundaries that treat digits/underscore as word chars.
+ All three are compiled lazily by ensureDictionary() on the first
+ translate() call so the data tables cost nothing until Arabic is used.
+ */
   var EXACT_INDEX = {};
   var PHRASES = {};
   var PHRASE_RE = null;
   var dictionaryReady = false;
 
+  // Build stage. Order matters: MAP is folded into PHRASES, while the four
+  // sentence tables are folded into one lowercase index where the last source
+  // wins (SITE overrides UI_MAP, GAME_EXACT overrides both). The alternation
+  // is sorted longest first so "set a variable" beats "variable"; the
+  // (?=[^a z0 9_]|$) lookahead stops matches inside larger identifiers.
+  // Compiles the phrase lookup index and regex matcher once on first use.
   function ensureDictionary() {
     if (dictionaryReady) return;
     Object.keys(UI_MAP).forEach(function (key) { EXACT_INDEX[key.toLowerCase()] = UI_MAP[key]; });
@@ -1937,10 +1985,18 @@
     dictionaryReady = true;
   }
 
+  // Collapses whitespace and trims text before translation lookup.
   function normalizeText(text) {
     return String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
   }
 
+  // Template pass: recognises strings whose wording is stable but whose
+  // numbers/names change at runtime (scores, streaks, test results, counts).
+  // Each early return builds the Arabic sentence directly instead of relying
+  // on phrase substitution, which cannot reorder words reliably. Patterns are
+  // anchored with ^...$ so they only apply to the whole string; the final
+  // empty string return means "no template matched, fall through".
+  // Translates dynamic parameterized strings such as scores, streaks, and tests.
   function templateTranslation(t) {
     var match;
     if ((match = t.match(/^(.+?)\s*(->|=>|>|›|»|←|→|↑|↓)$/))) return translate(match[1]) + ' ' + match[2];
@@ -2068,6 +2124,22 @@
     if ((match = t.match(/^seen\s+(\d+)\s+min ago$/i))) return 'رُؤي منذ ' + match[1] + ' دقيقة';
     if ((match = t.match(/^seen\s+(\d+)\s+hr ago$/i))) return 'رُؤي منذ ' + match[1] + ' ساعة';
     if ((match = t.match(/^seen\s+(\d+)\s+days? ago$/i))) return 'رُؤي منذ ' + match[1] + ' أيام';
+    if ((match = t.match(/^(.+?) invited you · (\d+) members?$/i))) return 'دعاك «' + match[1] + '» · ' + match[2] + ' أعضاء';
+    if ((match = t.match(/^(\d+) members · (waiting for invitations|group chat)$/i))) return match[1] + ' أعضاء · ' + (match[2].toLowerCase() === 'group chat' ? 'دردشة مجموعة' : 'بانتظار الدعوات');
+    if ((match = t.match(/^waiting for (\d+) more learner\(s\) to accept\. the owner can invite more friends\.$/i))) return 'بانتظار ' + match[1] + (match[1] === '1' ? ' متعلم إضافي لقبول الدعوة.' : ' متعلمين إضافيين لقبول الدعوات.') + ' يمكن للمالك دعوة المزيد من الأصدقاء.';
+    if ((match = t.match(/^members · (\d+)$/i))) return 'الأعضاء · ' + match[1];
+    if ((match = t.match(/^pending invitations · (\d+)$/i))) return 'الدعوات المعلّقة · ' + match[1];
+    if ((match = t.match(/^blocked in chat · (\d+)$/i))) return 'المحظورون في الدردشة · ' + match[1];
+    if ((match = t.match(/^(.+?) asked to clear this history\. (\d+) of (\d+) required approvals received(?::\s*(.*?))?\. History stays until every current member approves\.$/i))) {
+      return 'طلب «' + match[1] + '» مسح هذا السجل. تلقت ' + match[2] + ' من ' + match[3] + ' موافقات مطلوبة' + (match[4] ? ': ' + match[4] : '') + '. يبقى السجل حتى يوافق كل عضو حالي.';
+    }
+    if ((match = t.match(/^block (.+) in chat\?$/i))) return 'حظر «' + match[1] + '» في الدردشة؟';
+    if ((match = t.match(/^block (.+) in chat$/i))) return 'حظر «' + match[1] + '» في الدردشة';
+    if ((match = t.match(/^(.+) was blocked in chat\.$/i))) return 'تم حظر «' + match[1] + '» في الدردشة.';
+    if ((match = t.match(/^remove (.+)\?$/i))) return 'إزالة «' + match[1] + '»؟';
+    if ((match = t.match(/^(\d+)\/(\d+) selected$/i))) return 'تم تحديد ' + match[1] + ' من ' + match[2];
+    if ((match = t.match(/^(\d+) selected$/i))) return 'تم تحديد ' + match[1];
+    if ((match = t.match(/^you:\s*(.+)$/i))) return 'أنت: ' + match[1];
     if (/^1\s+open$/i.test(t)) return 'طلب مفتوح واحد';
     if ((match = t.match(/^(\d+)\s+open$/i))) return match[1] + ' طلبات مفتوحة';
     if ((match = t.match(/^(.+?)\s+sent you a friend request$/i))) return 'أرسل لك «' + match[1] + '» طلب صداقة';
@@ -2107,6 +2179,10 @@
     return '';
   }
 
+  // Early out guards before any lookup: control codes, pure numbers/operators,
+  // destructive confirmations, learner IDs, e mail addresses and URLs must be
+  // returned untouched so identifiers are never "translated" into Arabic.
+  // Translates an English UI string into Arabic using exact, template, or phrase rules.
   function translate(text) {
     ensureDictionary();
     if (text == null) return '';
@@ -2129,6 +2205,7 @@
     return translated;
   }
 
+  // Injects the Arabic RTL and toggle button stylesheet into the document head.
   function injectCSS() {
     if (document.getElementById('tlp-ar-css')) return;
     var css = [
@@ -2194,11 +2271,12 @@
 
   var SOURCE_ATTR = 'data-tlp-ar-source';
   var ATTRS = ['aria-label', 'title', 'placeholder', 'alt'];
-  var CONTROL_SEL = 'button,a,[role="button"],.navlink,.fxb,.hm,.tlpm-btn,.navmenu-btn,.navmenu-btn>span,.themetog,.today,.lbbtn,.econ-btn,.ex-btn,.tab,.nt button,.tabs button,.tabs2 button,.chips2 button,label,legend,.av-item b,.econ-item b,.shop-item b,.wheel-prize-name,.daily-payoff b,.badge-lab,.who b,.who small,.sline b,.setrow b,.setrow small,.pick b,.choice b,.role-card b,.mode-card b,.ex-k,.binlab-k,.binlab-readout small,.idbox span,th,.thead span,.ahead span,.lbhero-tags span,.kscore span,.pcard>span,.mr-lbl,.hud-eyebrow,.hud-who b,.hud-score span,.how span,.eb-tx b,.eb-tx small,.pstats span,.pstats small,.pcount span,.psteps b,.selfact small,.selfact b,.self-profile small,.av-save-state,.fr-step,.sync-mode,.pn>div>small,.wheel-reveal-kicker,.wheel-kicker,.wheel-timer,.wheel-spins,.kick,.facts span,.lf-title,.lf-sub,.lf-tip,.tc-head span,.tc-head small,.tc-stat span,.label,.pvcard>b,.cchip,.fbl,.fbchips button,.wotd-label,.wotd-type,.pvb-runline,#pathBadge,#themes small,.diff,.trk-lab,.lab,.coach .cbody>b,#tourK,button>b,button>small,.mode-reset,#contName,.psum>b,.tscopy>b,.tsbest small,.tsfoot>span,.dhead>b,.dhead>span,.dmt>b,.dmt>span,.ss-txt small,.ss-stats,.ss-stats>span,.gd small,.dclaim,.hs-lbl,.actt,#tally,.mem-label,.mem-sub,.ch-label,.ch-pts,.ch-title,.why b,.toast b,#toast b';
+  var CONTROL_SEL = 'button,a,[role="button"],.navlink,.fxb,.hm,.tlpm-btn,.navmenu-btn,.navmenu-btn>span,.themetog,.today,.lbbtn,.econ-btn,.ex-btn,.tab,.nt button,.tabs button,.tabs2 button,.chips2 button,label,legend,.av-item b,.econ-item b,.shop-item b,.wheel-prize-name,.daily-payoff b,.badge-lab,.who b,.who small,.sline b,.setrow b,.setrow small,.pick b,.choice b,.role-card b,.mode-card b,.ex-k,.binlab-k,.binlab-readout small,.idbox span,th,.thead span,.ahead span,.lbhero-tags span,.kscore span,.pcard>span,.mr-lbl,.hud-eyebrow,.hud-who b,.hud-score span,.how span,.eb-tx b,.eb-tx small,.pstats span,.pstats small,.pcount span,.psteps b,.selfact small,.selfact b,.self-profile small,.av-save-state,.fr-step,.sync-mode,.pn>div>small,.wheel-reveal-kicker,.wheel-kicker,.wheel-timer,.wheel-spins,.kick,.facts span,.lf-title,.lf-sub,.lf-tip,.tc-head span,.tc-head small,.tc-stat span,.label,.pvcard>b,.cchip,.fbl,.fbchips button,.wotd-label,.wotd-type,.pvb-runline,#pathBadge,#themes small,.diff,.trk-lab,.lab,.coach .cbody>b,#tourK,button>b,button>small,.mode-reset,#contName,.psum>b,.tscopy>b,.tsbest small,.tsfoot>span,.dhead>b,.dhead>span,.dmt>b,.dmt>span,.ss-txt small,.ss-stats,.ss-stats>span,.gd small,.dclaim,.hs-lbl,.actt,#tally,.mem-label,.mem-sub,.ch-label,.ch-pts,.ch-title,.why b,.toast b,#toast b,.chat-brand b,.chat-brand small,.chat-status,.chat-day,.chat-thread-heading b,.chat-thread-heading small,.chat-message-meta b';
   var PROSE_SEL = 'p,li,h1,h2,h3,h4,h5,h6,blockquote,figcaption,.hand,.binlab-controls>span,.binlab-explain,.mis,.learned b,.learned li,.payoff span,.nextup,.goals li,.sline span,.clines p,.msg,.msg3,.toast,.gate,.warn,.lead,.sub,.rules,.admin-kick,.lbkick,.gcap,.touchnote,.daily-payoff span,.sobj,.wheel-conversion,.econ-modal p,.econ-modal h2,.econ-modal h3,.av-copy,.story-copy,.friend-card p,.fr-banner,#friendToast,#presenceToast,#avToast,#econToast,.wl-lab,.wheel-note,.flocal,.fdot,.report-copy,.pick span,.choice span,.role-card span,.mode-card span,label span,button span,a span,.pwhint,.note,.s-name,.pvlist li,.kstars,.ameta span,.tfootline,.srnote,#gate,footer span,.warnbox,.palt,.pfind,.qrstat,.msg2,.pkick,.meta,.pfine,.msg4,.frnote,.m,.fr-kicker,.home-who,.wotd-def,.wotd-origin,.wotd-ex,.chip,.fbcheck,#msg,.empty,.pvb-k,.pvb-blk,.psteps li div>span,.psum>span,.tscopy>span,.gtxt,.mode-best,.dfoot,.mem-ans,.why li,.toast>div,#toast>div';
-  var SKIP_SEL = '.ar-line,.ar-btn,.ar-bilingual,#arToggle,script,style,noscript,template,svg,canvas,pre,code,.blk,.pro-code,.codeview,.console-code,input,textarea';
+  var SKIP_SEL = '.ar-line,.ar-btn,.ar-bilingual,#arToggle,script,style,noscript,template,svg,canvas,pre,code,.blk,.pro-code,.codeview,.console-code,input,textarea,.chat-message-body,.chat-report-preview';
   var ATTR_SKIP_SEL = '.ar-line,.ar-btn,.ar-bilingual,#arToggle,script,style,noscript,template,svg,canvas,pre,code,.blk,.pro-code,.codeview,.console-code';
 
+  // Return direct child Arabic translation elements attached to a node.
   function directArabic() {
     var result = [];
     for (var i = 0; i < this.children.length; i++) {
@@ -2208,6 +2286,7 @@
     return result;
   }
 
+  // Remove Arabic translation elements and restore original English attributes.
   function clearArabic(el) {
     directArabic.call(el).forEach(function (node) { node.remove(); });
     el.removeAttribute(SOURCE_ATTR);
@@ -2224,12 +2303,14 @@
     }
   }
 
+  // Removes all injected Arabic translation nodes and restores original attributes.
   function removeArabic() {
     document.querySelectorAll('[' + SOURCE_ATTR + '],[' + SOURCE_ATTR + '-aria-label],[' + SOURCE_ATTR + '-title],[' + SOURCE_ATTR + '-placeholder],[' + SOURCE_ATTR + '-alt],[data-tlp-ar-option]').forEach(clearArabic);
     document.querySelectorAll('.ar-line,.ar-btn').forEach(function (el) { el.remove(); });
     document.documentElement.classList.remove('tlp-ar-on');
   }
 
+  // Translates accessibility and tooltip attributes (aria label, title, placeholder).
   function decorateAttributes(el) {
     if (!active || el.matches(ATTR_SKIP_SEL) || el.closest(ATTR_SKIP_SEL)) return;
     ATTRS.forEach(function (name) {
@@ -2245,6 +2326,7 @@
     });
   }
 
+  // Extract clean English text from an element while skipping injected Arabic nodes.
   function readableSource(el) {
     var parts = [];
     for (var i = 0; i < el.childNodes.length; i++) {
@@ -2255,6 +2337,7 @@
     return normalizeText(parts.join(''));
   }
 
+  // Extract direct text nodes inside buttons or links without nested child spans.
   function directTextSource(el) {
     var parts = [];
     for (var i = 0; i < el.childNodes.length; i++) {
@@ -2263,6 +2346,7 @@
     return normalizeText(parts.join(''));
   }
 
+  // Appends an inline or block Arabic translation element for a matched DOM node.
   function decorateElement(el) {
     if (!active || el.matches(SKIP_SEL) || el.closest(SKIP_SEL)) return;
     var isControl = el.matches(CONTROL_SEL);
@@ -2322,6 +2406,7 @@
     requestAnimationFrame(function () { tag.classList.add('show'); });
   }
 
+  // Traverses a DOM subtree to translate matching controls, prose, and attributes.
   function decorate(root) {
     if (!active || !root || root.nodeType !== 1) return;
     decorateAttributes(root);
@@ -2332,6 +2417,7 @@
     });
   }
 
+  // Applies Arabic translations across document.body when Arabic mode is active.
   function injectArabic() {
     if (!active) return;
     decorate(document.body);
@@ -2342,6 +2428,7 @@
   }
 
   var decoratorTimer = null;
+  // Debounce repeated DOM translation passes after MutationObserver events.
   function scheduleChrome() {
     if (!active || decoratorTimer) return;
     decoratorTimer = setTimeout(function () {
@@ -3415,6 +3502,182 @@
   "Those pages are public. Test accounts are left out. A parent or educator sees only the learners they created. The site owner can see the account list, feedback and bug reports. Nothing else is shown to other users.": "هذه الصفحات عامة. تُستبعد حسابات الاختبار. لا يرى ولي الأمر أو المعلّم إلا المتعلمين الذين أنشأهم. يستطيع مالك الموقع رؤية قائمة الحسابات والملاحظات وتقارير الأخطاء. لا يُعرض شيء آخر للمستخدمين.",
   "Children": "الأطفال",
   "A child should not create an account alone. A parent, guardian or teacher creates the profile in the Parent and Educator area, using their own email address for the adult account. The child then signs in with a Player ID and the password set for them. That adult can reset the password or delete the profile at any time.": "لا ينبغي للطفل إنشاء حساب وحده. ينشئ ولي أمر أو وصي أو معلّم الملف في منطقة ولي الأمر والمعلّم، باستخدام بريده الإلكتروني لحساب البالغ. ثم يسجّل الطفل الدخول بمعرف اللاعب وكلمة المرور المحددة له. يستطيع ذلك البالغ إعادة تعيين كلمة المرور أو حذف الملف في أي وقت.",
+  "Last updated 29 November 2026.": "آخر تحديث في 29 نوفمبر 2026.",
+  "Friends chat": "دردشة الأصدقاء",
+  "Friends chat stores text messages, group names, group membership, invitations, blocks, reports and clear-chat approvals. Direct messages are available only between accepted friends. Groups contain 3 to 10 learners and open after enough invitations are accepted. There are no public chat profiles, public invite links, attachments or media, and links are rejected in messages.": "تحفظ دردشة الأصدقاء الرسائل النصية وأسماء المجموعات وعضويتها والدعوات والحظر والتقارير وموافقات مسح الدردشة. الرسائل المباشرة متاحة فقط بين الأصدقاء المقبولين. تضم المجموعات من 3 إلى 10 متعلمين وتُفتح بعد قبول العدد الكافي من الدعوات. لا توجد ملفات دردشة عامة أو روابط دعوة عامة أو مرفقات أو وسائط، وتُرفض الروابط في الرسائل.",
+  "Chat is off by default for every managed learner created in the Parent and Educator area. The parent or guardian who created that learner must turn it on. This setting is enforced by the server and can be changed at any time. Turning chat off pauses new messages. It does not give the parent or guardian access to message contents; reports are reviewed privately by the site owner.": "الدردشة متوقفة افتراضياً لكل متعلم مُدار أُنشئ في منطقة ولي الأمر والمعلّم. يجب على ولي الأمر أو الوصي الذي أنشأ ذلك المتعلم تشغيلها. يفرض الخادم هذا الإعداد ويمكن تغييره في أي وقت. إيقاف الدردشة يوقف الرسائل الجديدة مؤقتاً. لا يمنح هذا الإعداد ولي الأمر أو الوصي الوصول إلى محتوى الرسائل؛ وتُراجع التقارير بشكل خاص من قبل مالك الموقع.",
+  "Messages are filtered on the server for English and Arabic abusive language. Learners can block other learners in chat and report a specific message. A block syncs across the blocker's devices and removes direct messages and shared groups with that learner. It does not remove the friendship.": "يرشّح الخادم الرسائل بحثاً عن لغة مسيئة بالإنجليزية والعربية. يمكن للمتعلمين حظر متعلمين آخرين في الدردشة والإبلاغ عن رسالة محددة. يتزامن الحظر عبر أجهزة الشخص الذي حظر ويزيل الرسائل المباشرة والمجموعات المشتركة مع ذلك المتعلم. ولا يزيل الصداقة.",
+  "A learner can request to clear a chat. In a direct message, both learners must approve. In a group, every current member must approve. History is deleted only after all required approvals; a declined, cancelled, expired or membership-invalidated request keeps the history. Group invitations expire after seven days and clear-chat requests expire after 48 hours. Reports and moderation records are kept for safety review.": "يمكن للمتعلم طلب مسح الدردشة. في الرسالة المباشرة يجب أن يوافق المتعلمان. وفي المجموعة يجب أن يوافق كل عضو حالي. لا يُحذف السجل إلا بعد جميع الموافقات المطلوبة؛ ويبقى السجل إذا رُفض الطلب أو أُلغي أو انتهت صلاحيته أو تغيّرت العضوية. تنتهي دعوات المجموعات بعد سبعة أيام، وتنتهي طلبات مسح الدردشة بعد 48 ساعة. تُحفظ التقارير وسجلات الإشراف لمراجعة السلامة.",
+  "Messages": "الرسائل",
+  "Group chat": "دردشة مجموعة",
+  "Direct message": "رسالة مباشرة",
+  "Today": "اليوم",
+  "Yesterday": "أمس",
+  "Messages, {count} unread": "الرسائل، {count} غير مقروءة",
+  "Live updates are reconnecting. You can still refresh.": "جارٍ إعادة الاتصال بالتحديثات المباشرة. يمكنك التحديث يدوياً.",
+  "Connecting to chat…": "جارٍ الاتصال بالدردشة…",
+  "Checking this learner's chat access.": "جارٍ التحقق من وصول هذا المتعلم إلى الدردشة.",
+  "Chat is turned off": "الدردشة متوقفة",
+  "A parent or guardian must enable chat for this learner in the Parent area.": "يجب على ولي الأمر أو الوصي تفعيل الدردشة لهذا المتعلم من منطقة ولي الأمر.",
+  "Group invitations": "دعوات المجموعات",
+  "Accept": "قبول",
+  "Decline": "رفض",
+  "No conversations yet": "لا توجد محادثات بعد",
+  "Message a friend or create a group to get started.": "راسل صديقاً أو أنشئ مجموعة للبدء.",
+  "You:": "أنت:",
+  "Waiting for invitations": "بانتظار الدعوات",
+  "No messages yet": "لا رسائل بعد",
+  "Archived": "مؤرشفة",
+  "Your messages": "رسائلك",
+  "Choose a conversation, message a friend, or invite two to nine friends to a private group.": "اختر محادثة، أو راسل صديقاً، أو ادعُ من صديقين إلى تسعة أصدقاء إلى مجموعة خاصة.",
+  "You": "أنت",
+  "Report": "إبلاغ",
+  "This group opens when at least three learners accept their invitations.": "تُفتح هذه المجموعة عندما يقبل ثلاثة متعلمين على الأقل دعواتهم.",
+  "No messages yet. Say hello.": "لا رسائل بعد. قل مرحباً.",
+  "This conversation is not open for messages.": "هذه المحادثة غير مفتوحة للرسائل.",
+  "Clear chat requested": "تم طلب مسح الدردشة",
+  "Approve clear": "الموافقة على المسح",
+  "Decline clear": "رفض المسح",
+  "Cancel request": "إلغاء الطلب",
+  "Members": "الأعضاء",
+  "Pending invitations": "الدعوات المعلّقة",
+  "No pending invitations.": "لا دعوات معلّقة.",
+  "Invite friends": "دعوة الأصدقاء",
+  "Conversation": "المحادثة",
+  "Mute": "كتم",
+  "Unmute": "إلغاء الكتم",
+  "Archive": "أرشفة",
+  "Unarchive": "إلغاء الأرشفة",
+  "Clear chat": "مسح الدردشة",
+  "Leave group": "مغادرة المجموعة",
+  "Blocked in chat": "المحظورون في الدردشة",
+  "Unblock": "إلغاء الحظر",
+  "No one is blocked in chat.": "لا أحد محظور في الدردشة.",
+  "Chat blocks sync across devices. Blocking also removes shared chats and group membership.": "تتزامن حظر الدردشة عبر الأجهزة. ويزيل الحظر أيضاً الدردشات المشتركة وعضوية المجموعات.",
+  "Chatting": "يدردش",
+  "Chat is not available for this learner right now.": "الدردشة غير متاحة لهذا المتعلم حالياً.",
+  "Opening conversation…": "جارٍ فتح المحادثة…",
+  "Group invitation accepted.": "تم قبول دعوة المجموعة.",
+  "Group invitation declined.": "تم رفض دعوة المجموعة.",
+  "Everyone approved. The chat history was cleared for all members.": "وافق الجميع. تم مسح سجل الدردشة لجميع الأعضاء.",
+  "Clear-chat request declined. History was kept.": "تم رفض طلب مسح الدردشة. أُبقي السجل.",
+  "Request to clear this chat?": "طلب مسح هذه الدردشة؟",
+  "Every current member must approve. Until then, everyone keeps the history. Once all approvals are in, the messages are permanently deleted for everyone.": "يجب أن يوافق كل عضو حالي. وحتى ذلك الحين يبقى السجل لدى الجميع. بعد اكتمال الموافقات تُحذف الرسائل نهائياً للجميع.",
+  "Request clear": "طلب المسح",
+  "Clear-chat request sent. Waiting for every member to approve.": "أُرسل طلب مسح الدردشة. بانتظار موافقة كل عضو.",
+  "Leave this group?": "مغادرة هذه المجموعة؟",
+  "You will lose access to this group and its messages. Other members keep the conversation.": "ستفقد الوصول إلى هذه المجموعة ورسائلها. يحتفظ الأعضاء الآخرون بالمحادثة.",
+  "Block learner": "حظر المتعلم",
+  "Remove member": "إزالة العضو",
+  "Messages can be up to 1000 characters.": "الحد الأقصى للرسائل 1000 حرف.",
+  "Sending…": "جارٍ الإرسال…",
+  "A censored word was replaced before this message was sent.": "تم استبدال كلمة ممنوعة قبل إرسال هذه الرسالة.",
+  "You need at least two synced friends to create a group.": "تحتاج إلى صديقين متزامنين على الأقل لإنشاء مجموعة.",
+  "No other available friends to invite.": "لا أصدقاء آخرون متاحون للدعوة.",
+  "This group has no open spaces, including pending invitations.": "لا توجد أماكن متاحة في هذه المجموعة، بما في ذلك الدعوات المعلّقة.",
+  "Choose 2 to 9 friends for a group of 3 to 10 learners.": "اختر من صديقين إلى 9 أصدقاء لمجموعة من 3 إلى 10 متعلمين.",
+  "Group created. Invitations sent.": "تم إنشاء المجموعة وإرسال الدعوات.",
+  "Group invitations sent.": "تم إرسال دعوات المجموعة.",
+  "Report sent privately to the site owner.": "أُرسل التقرير بشكل خاص إلى مالك الموقع.",
+  "Friends only · private groups": "للأصدقاء فقط · مجموعات خاصة",
+  "Close messages": "إغلاق الرسائل",
+  "Conversations": "المحادثات",
+  "New group": "مجموعة جديدة",
+  "Refresh": "تحديث",
+  "Back to conversations": "العودة إلى المحادثات",
+  "Conversation details": "تفاصيل المحادثة",
+  "Load earlier messages": "تحميل الرسائل السابقة",
+  "Write a message. Links are not allowed.": "اكتب رسالة. الروابط غير مسموحة.",
+  "Message": "رسالة",
+  "Send": "إرسال",
+  "Text only. Never share passwords or personal details.": "نص فقط. لا تشارك كلمات المرور أو التفاصيل الشخصية.",
+  "Group not open yet": "المجموعة ليست مفتوحة بعد",
+  "Details": "التفاصيل",
+  "Close details": "إغلاق التفاصيل",
+  "Choose 2 to 9 friends. With you, the group will have 3 to 10 learners. Everyone must accept before the group opens.": "اختر من صديقين إلى 9 أصدقاء. معك ستصبح المجموعة من 3 إلى 10 متعلمين. يجب أن يقبل الجميع قبل أن تُفتح المجموعة.",
+  "Group name": "اسم المجموعة",
+  "Create group": "إنشاء مجموعة",
+  "Invite to group": "الدعوة إلى مجموعة",
+  "Invite available friends. Pending invitations count toward the 10-learner limit.": "ادعُ الأصدقاء المتاحين. تُحتسب الدعوات المعلّقة ضمن حد 10 متعلمين.",
+  "Send invitations": "إرسال الدعوات",
+  "Report message": "الإبلاغ عن رسالة",
+  "This goes privately to the site owner. Do not include passwords, addresses or other private details.": "يُرسل هذا بشكل خاص إلى مالك الموقع. لا تُضمّن كلمات مرور أو عناوين أو تفاصيل خاصة أخرى.",
+  "Category": "الفئة",
+  "Bullying": "تنمّر",
+  "Harassment": "تحرّش",
+  "Hate speech": "خطاب كراهية",
+  "Sexual content": "محتوى جنسي",
+  "Threat or danger": "تهديد أو خطر",
+  "Spam": "رسائل مزعجة",
+  "Other": "أخرى",
+  "What happened?": "ماذا حدث؟",
+  "Send report": "إرسال التقرير",
+  "Please confirm": "يرجى التأكيد",
+  "Continue": "متابعة",
+  "Chat access": "الوصول إلى الدردشة",
+  "Parent or guardian control": "تحكم ولي الأمر أو الوصي",
+  "Managed learners have chat off by default. Turning it on allows friend-only direct messages and private groups. You can turn it off again at any time.": "الدردشة متوقفة افتراضياً للمتعلمين المُدارين. تشغيلها يسمح بالرسائل المباشرة للأصدقاء فقط والمجموعات الخاصة. يمكنك إيقافها مجدداً في أي وقت.",
+  "This setting does not give you access to message contents. Reports and moderation remain private to the site owner.": "لا يمنحك هذا الإعداد الوصول إلى محتوى الرسائل. تبقى التقارير والإشراف خاصة بمالك الموقع.",
+  "Turn chat on": "تشغيل الدردشة",
+  "Turn chat off": "إيقاف الدردشة",
+  "Loading chat setting…": "جارٍ تحميل إعداد الدردشة…",
+  "Loading…": "جارٍ التحميل…",
+  "Unavailable": "غير متاح",
+  "Chat is on for this learner.": "الدردشة مفعّلة لهذا المتعلم.",
+  "Chat is off for this learner.": "الدردشة متوقفة لهذا المتعلم.",
+  "You can only change chat access for learners you created.": "يمكنك تغيير وصول الدردشة فقط للمتعلمين الذين أنشأتهم.",
+  "Turning chat on…": "جارٍ تشغيل الدردشة…",
+  "Turning chat off…": "جارٍ إيقاف الدردشة…",
+  "Chat is on. The learner can now use friend-only messages and groups.": "الدردشة مفعّلة. يمكن للمتعلم الآن استخدام رسائل الأصدقاء والمجموعات.",
+  "Chat is off. Sending is paused for this learner.": "الدردشة متوقفة. توقف إرسال الرسائل لهذا المتعلم.",
+  "Could not update chat access.": "تعذّر تحديث الوصول إلى الدردشة.",
+  "Blocking a friend here hides them on this device. Inside Messages, chat blocks sync across devices and remove shared chats and groups. Report opens a private message for the site owner. Never share your password or personal details.": "حظر صديق هنا يخفيه على هذا الجهاز. داخل الرسائل، تتزامن حظر الدردشة عبر الأجهزة ويزيل الدردشات والمجموعات المشتركة. يفتح الإبلاغ رسالة خاصة لمالك الموقع. لا تشارك كلمة مرورك أو تفاصيلك الشخصية.",
+  "This learner cannot use chat.": "لا يستطيع هذا المتعلم استخدام الدردشة.",
+  "Chat is turned off for this learner. A parent or guardian can change chat access in the Parent and Educator area.": "الدردشة متوقفة لهذا المتعلم. يمكن لولي الأمر أو الوصي تغيير وصول الدردشة في منطقة ولي الأمر والمعلّم.",
+  "Conversation not found.": "لم تُعثر على المحادثة.",
+  "You are not a member of this conversation.": "لست عضواً في هذه المحادثة.",
+  "Write a message first.": "اكتب رسالة أولاً.",
+  "Links and email addresses are not allowed in chat.": "الروابط وعناوين البريد الإلكتروني غير مسموحة في الدردشة.",
+  "This message was blocked because it contains language that is not allowed in chat.": "حُظرت هذه الرسالة لأنها تحتوي على لغة غير مسموحة في الدردشة.",
+  "This message was blocked because it contains disguised language that is not allowed in chat.": "حُظرت هذه الرسالة لأنها تحتوي على لغة مموّهة غير مسموحة في الدردشة.",
+  "You can create up to 5 groups per day.": "يمكنك إنشاء 5 مجموعات كحد أقصى يومياً.",
+  "You can send up to 20 group invitations per day.": "يمكنك إرسال 20 دعوة مجموعة كحد أقصى يومياً.",
+  "You can send up to 10 messages per minute. Wait a moment and try again.": "يمكنك إرسال 10 رسائل كحد أقصى في الدقيقة. انتظر قليلاً وحاول مجدداً.",
+  "You can send up to 500 messages per day.": "يمكنك إرسال 500 رسالة كحد أقصى يومياً.",
+  "You can send up to 5 reports per day.": "يمكنك إرسال 5 تقارير كحد أقصى يومياً.",
+  "You can only message friends.": "يمكنك مراسلة الأصدقاء فقط.",
+  "Group names must be 1 to 60 characters.": "يجب أن يتكون اسم المجموعة من 1 إلى 60 حرفاً.",
+  "Choose each friend only once.": "اختر كل صديق مرة واحدة فقط.",
+  "Every invited learner must be an available friend.": "يجب أن يكون كل متعلم مدعو صديقاً متاحاً.",
+  "Only the group owner can invite learners.": "يمكن لمالك المجموعة فقط دعوة المتعلمين.",
+  "Choose at least one friend to invite.": "اختر صديقاً واحداً على الأقل للدعوة.",
+  "This group can have at most 10 learners, including pending invitations.": "يمكن أن تضم المجموعة 10 متعلمين كحد أقصى، بما في ذلك الدعوات المعلّقة.",
+  "Invitation not found.": "لم تُعثر على الدعوة.",
+  "This invitation is not for you.": "هذه الدعوة ليست لك.",
+  "This invitation has already been answered.": "تم الرد على هذه الدعوة بالفعل.",
+  "This invitation has expired.": "انتهت صلاحية هذه الدعوة.",
+  "This group is no longer available.": "لم تعد هذه المجموعة متاحة.",
+  "Direct conversations cannot be left. Block the learner or clear the chat instead.": "لا يمكن مغادرة المحادثات المباشرة. احظر المتعلم أو امسح الدردشة بدلاً من ذلك.",
+  "Only the group owner can remove members.": "يمكن لمالك المجموعة فقط إزالة الأعضاء.",
+  "Use Leave group instead of removing yourself.": "استخدم مغادرة المجموعة بدلاً من إزالة نفسك.",
+  "That learner is not in this group.": "ذلك المتعلم ليس في هذه المجموعة.",
+  "This conversation is not open for messages.": "هذه المحادثة غير مفتوحة للرسائل.",
+  "A message identifier is required.": "معرّف الرسالة مطلوب.",
+  "Chat is paused because a member's parent or guardian turned it off.": "الدردشة متوقفة لأن ولي أمر أحد الأعضاء أو وصيه أوقفها.",
+  "This conversation is unavailable because a learner was blocked.": "هذه المحادثة غير متاحة لأن أحد المتعلمين محظور.",
+  "Choose another learner to block.": "اختر متعلماً آخراً للحظر.",
+  "That message is no longer available to report.": "لم تعد تلك الرسالة متاحة للإبلاغ.",
+  "You cannot report your own message.": "لا يمكنك الإبلاغ عن رسالتك.",
+  "Choose a report category.": "اختر فئة للتقرير.",
+  "Report details must be 1 to 1000 characters.": "يجب أن تكون تفاصيل التقرير من 1 إلى 1000 حرف.",
+  "There are no messages to clear yet.": "لا توجد رسائل لمسحها بعد.",
+  "A clear-chat request is already waiting for approval.": "هناك طلب مسح دردشة بانتظار الموافقة بالفعل.",
+  "Clear-chat request not found.": "لم يُعثر على طلب مسح الدردشة.",
+  "You were not a member when this request was made.": "لم تكن عضواً عند تقديم هذا الطلب.",
+  "A parent or guardian must choose a chat setting.": "يجب على ولي الأمر أو الوصي اختيار إعداد للدردشة.",
+  "Sign in required.": "تسجيل الدخول مطلوب.",
+  "Learner not found.": "لم يُعثر على المتعلم.",
+  "You cannot view this chat setting.": "لا يمكنك عرض إعداد الدردشة هذا.",
   "Playing without an account": "اللعب دون حساب",
   "Guest play needs no name, email or sign-in. Progress stays in that browser and is not saved to an account, so it does not appear on the leaderboards and cannot be opened on another device.": "لا يحتاج اللعب كضيف إلى اسم أو بريد أو تسجيل دخول. يبقى التقدم في ذلك المتصفح ولا يُحفظ في حساب، لذلك لا يظهر في لوحات المتصدرين ولا يمكن فتحه على جهاز آخر.",
   "Saved in your browser": "المحفوظ في متصفحك",
@@ -3784,6 +4047,7 @@
     ['Come back tomorrow for another reward', 'عد غداً لمكافأة أخرى']
   ]);
 
+  // Update the header Arabic button label, state class, and aria pressed flag.
   function syncToggle() {
     if (!toggleBtn) return;
     toggleBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
@@ -3794,6 +4058,7 @@
     toggleBtn.classList.toggle('on', active);
   }
 
+  // Toggle Arabic mode on or off, persist preference, and notify listeners.
   function setActive(value, persist) {
     active = !!value;
     if (persist) {
@@ -3806,6 +4071,7 @@
     window.dispatchEvent(new CustomEvent('tlp-arabic-change', { detail: { active: active } }));
   }
 
+  // Create the header Arabic toggle button with globe icon and click handler.
   function createToggleButton() {
     if (toggleBtn) return toggleBtn;
     var btn = document.createElement('button');
@@ -3818,6 +4084,7 @@
     return btn;
   }
 
+  // Mount the Arabic toggle button cleanly inside the active page header.
   function insertToggle() {
     var btn = createToggleButton();
     btn.classList.remove('ar-fallback');
@@ -3846,6 +4113,7 @@
     document.body.appendChild(btn);
   }
 
+  // Clear cached source attributes when external scripts overwrite element text.
   function resetSourceFor(el) {
     if (!el || el.nodeType !== 1 || el.id === 'arToggle') return;
     if (el.hasAttribute(SOURCE_ATTR) || el.hasAttribute('data-tlp-ar-option')) {
@@ -3855,6 +4123,7 @@
     }
   }
 
+  // Observes dynamic DOM mutations to translate newly rendered UI elements.
   function watchDocument() {
     if (!window.MutationObserver || !document.body) return;
     var observer = new MutationObserver(function (mutations) {
@@ -3911,6 +4180,7 @@
     });
   }
 
+  // Run singleton Supabase auth initialization and return the shared promise.
   function init() {
     injectCSS();
     insertToggle();
@@ -3926,6 +4196,7 @@
 
   window.addEventListener('tlp-nav-ready', insertToggle);
 
+  // Expose the module public API on window.
   window.TLP_ARABIC = {
     isActive: function () { return active; },
     t: function (text) { return active ? translate(text) : String(text == null ? '' : text); },

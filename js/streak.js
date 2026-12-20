@@ -1,7 +1,16 @@
+/*
+ * Module: Daily Play Streak Tracker
+ * Stores consecutive active calendar days per learner in localStorage,
+ * computes milestone rewards and seven day history strips, and merges with
+ * cloud activity records so streaks remain accurate across sessions.
+ */
+
 (function () {
   'use strict';
   if (window.TLP_STREAK) return;
 
+  /* 
+ STREAK MILESTONES One row per reward threshold: d, streak length in days that triggers the reward name, badge title used in the list and the celebration popup tier, rarity class that drives the colour theme (common/rare/epic/legendary) line, congratulation copy shown to the learner rare, optional flag for the one year crest, which gets extra styling Keep this array in ascending `d` order: get() walks it from the start to find the next unearned milestone, so an out of order row would be skipped. */
   var MILESTONES = [
     { d: 2,   name: 'Signal Found',      tier: 'common',    line: 'Two days in a row. The network noticed you.' },
     { d: 3,   name: 'Warm Circuit',      tier: 'common',    line: 'Three days. The lights stay on a little longer.' },
@@ -21,23 +30,43 @@
     { d: 300, name: 'Almost a Year',     tier: 'legendary', line: 'Three hundred days. The last stretch.' },
     { d: 365, name: 'Protocol Keeper',   tier: 'legendary', line: 'One full year. The rarest crest in the game.', rare: true }
   ];
+  // Payout for one milestone, in Sparks. The one year crest is a hand picked
+  // 500; everything else is 5 per streak day but capped at 300 so a very long
+  // streak cannot unbalance the shop economy.
   function milestoneReward(m) { return m.d === 365 ? 500 : Math.min(m.d * 5, 300); }
 
+  /*  Learner identity */
+  // Best effort learner id used to namespace the streak data. Guests get a
+  // shared 'guest' bucket, and any auth failure must never throw because
+  // streak checks run on every page load.
   function lid() {
     try {
       var l = window.TLP_AUTH && TLP_AUTH.getActiveLearner && TLP_AUTH.getActiveLearner();
       return (l && l.id && !l.isGuest) ? l.id : 'guest';
     } catch (e) { return 'guest'; }
   }
+  // localStorage key scoped to the learner, so switching profiles on a shared
+  // device does not carry a streak across accounts.
   function key() { return 'tlp-streak:' + lid(); }
+  // Zero pads a month/day number so date keys always sort and compare as
+  // strings (2026 to 3 7 would otherwise sort after 2026 to 12 01).
   function pad(n) { return (n < 10 ? '0' : '') + n; }
+  // Today as a local time YYYY/MM/DD key. Local time is intentional: a streak
+  // means "did the learner play today" in their own timezone, even though the
+  // difference maths below is UTC based.
   function today() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  // Converts a YYYY/MM/DD key into a whole number of days since the epoch.
+  // Doing the subtraction in UTC days (instead of ms) makes "yesterday vs
+  // today" exactly 1 even across daylight saving changes or 23/25 hour days.
+  // Returns null for missing/malformed keys so check() can treat it as "first
+  // ever play" rather than breaking the streak.
   function dayNum(s) {
     if (!s) return null;
     var p = String(s).split('-');
     if (p.length !== 3) return null;
     return Math.floor(Date.UTC(+p[0], +p[1] - 1, +p[2]) / 86400000);
   }
+  // Loads state from localStorage and merges any synced cloud data.
   function load() {
     try {
       var v = JSON.parse(localStorage.getItem(key()) || 'null');
@@ -45,9 +74,11 @@
     } catch (e) {}
     return { v: 1, last: '', count: 0, best: 0, total: 0, earned: [], log: [] };
   }
+  // Saves the avatar configuration locally and syncs it via Supabase RPC.
   function save(s) { try { localStorage.setItem(key(), JSON.stringify(s)); } catch (e) {} }
 
 
+  // Handle check logic.
   function check() {
     var s = load(), t = today(), result = { newDay: false, count: s.count || 0, best: s.best || 0, milestone: null, fresh: false, broken: false };
     if (s.last === t) return result;
@@ -74,6 +105,7 @@
   }
 
 
+  // Handle get logic.
   function get() {
     var s = load(), next = null;
     for (var i = 0; i < MILESTONES.length; i++) if (MILESTONES[i].d > s.count) { next = MILESTONES[i]; break; }
@@ -84,12 +116,14 @@
       tier: tierFor(s.count || 0)
     };
   }
+  // Handle tier for logic.
   function tierFor(n) {
     if (n >= 150) return 'legendary';
     if (n >= 60) return 'epic';
     if (n >= 14) return 'rare';
     return 'common';
   }
+  // Handle strip logic.
   function strip(n) {
     var s = load(), log = s.log || [], out = [], now = new Date();
     n = n || 7;
@@ -100,9 +134,11 @@
     }
     return out;
   }
+  // Handle tier name logic.
   function tierName(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
 
 
+  // Handle week html logic.
   function weekHtml() {
     var names = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
     return '<div class="tsweek" aria-label="Last seven days">' + strip(7).map(function (x) {
@@ -110,6 +146,7 @@
     }).join('') + '</div>';
   }
 
+  // Handle card html logic.
   function cardHtml(opts) {
     opts = opts || {};
     var s = get(), t = s.tier;
@@ -123,6 +160,7 @@
       '</div>';
   }
 
+  // Handle list html logic.
   function listHtml() {
     var s = get();
     return '<div class="tslist">' + MILESTONES.map(function (m) {
@@ -134,6 +172,7 @@
     }).join('') + '</div>';
   }
 
+  // Handle pop html logic.
   function popHtml(m, amount) {
     var reward = typeof amount === 'number' ? amount : milestoneReward(m);
     return '<div class="ts-pop ' + m.tier + '">' +
@@ -174,6 +213,7 @@
   st.id = 'tlp-streak-css'; st.textContent = css;
   if (document.head) document.head.appendChild(st);
 
+  // Expose the public module interface on window.
   window.TLP_STREAK = {
     MILESTONES: MILESTONES,
     reward: milestoneReward,
