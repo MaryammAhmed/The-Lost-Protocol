@@ -1,11 +1,12 @@
 Team photo for the About us page
 ================================
 
-Save the photo of Joumana, Raghad and Maryam here as:
+The photo of Joumana, Raghad and Maryam lives here as:
 
-    about-us.jpg
+    about-us.png
 
 The About us page (index.html#/about) uses it as the animated backdrop.
-Until the file exists, the page falls back to a gradient background.
+If you want to swap it, replace the file and keep the same name, or update
+the url() in css/pages/about-us.css.
 
-Recommended: a landscape JPEG, at least 1200px wide, ideally around 16:9.
+Recommended: a landscape image, at least 1200px wide, ideally around 16:9.
