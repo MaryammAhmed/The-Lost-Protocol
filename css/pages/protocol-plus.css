@@ -683,3 +683,41 @@
 @media (prefers-reduced-motion: reduce) {
   .track i, .track.fogmod .chip { transition: none; }
 }
+
+/* ---- Duel Protocol ---- */
+.mode-duel { --mode-color: #fb7185; }
+.mb-badge.mb-duel { background: #fb7185; color: #2a0710; }
+
+/* ---- Ghost Racing ---- */
+.ghost {
+  position: absolute;
+  z-index: 1;
+  bottom: 8px;
+  left: calc(var(--gp, 0) * 100% / 9);
+  display: grid;
+  width: calc(100% / 9);
+  place-items: center;
+  opacity: .5;
+  pointer-events: none;
+  transition: left .12s linear;
+}
+
+.ghost .bd {
+  width: 34px;
+  height: 30px;
+  border: 1.5px dashed color-mix(in srgb, var(--a) 80%, #fff);
+  border-radius: 12px 12px 7px 7px;
+  background: color-mix(in srgb, var(--a) 16%, transparent);
+  box-shadow: 0 0 18px -4px color-mix(in srgb, var(--a) 55%, transparent);
+  animation: ghostFloat 2.2s ease-in-out infinite;
+}
+
+@keyframes ghostFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ghost { transition: none; }
+  .ghost .bd { animation: none; }
+}
