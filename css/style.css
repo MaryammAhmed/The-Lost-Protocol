@@ -2903,3 +2903,103 @@ html[data-theme="light"] body.page-home::before {
 
 body.page-home #rain,
 body.page-home #scan { display: none !important; }
+
+/* ==========================================================================
+   Shared UI polish
+   Small, safe refinements to the components every page reuses: buttons,
+   focus rings, form fields, cards, footer links and scrollbars.
+   ========================================================================== */
+
+/* Primary buttons get a soft gradient and a lift instead of a flat fill. */
+.btn:not(.ghost):not(.danger) {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--a), color-mix(in srgb, var(--b) 55%, var(--a)));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .22),
+    0 10px 26px -14px color-mix(in srgb, var(--a) 70%, transparent);
+  transition: transform .16s, box-shadow .16s, filter .16s;
+}
+
+.btn:not(.ghost):not(.danger):hover {
+  transform: translateY(-1px);
+  filter: saturate(1.06) brightness(1.03);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .25),
+    0 16px 32px -14px color-mix(in srgb, var(--a) 80%, transparent);
+}
+
+.btn:not(.ghost):not(.danger):active {
+  transform: translateY(0) scale(.985);
+}
+
+/* One consistent keyboard focus ring across the whole site. */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--a);
+  outline-offset: 2px;
+}
+
+/* Form fields glow in the theme colour while focused. */
+input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+  transition: border-color .16s, box-shadow .16s, background .16s;
+}
+
+input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):focus,
+select:focus,
+textarea:focus {
+  border-color: var(--a);
+  outline: none;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--a) 16%, transparent);
+}
+
+/* Selection and footer links. */
+::selection {
+  background: color-mix(in srgb, var(--a) 45%, transparent);
+  color: var(--fg);
+}
+
+.fnav a {
+  transition: color .15s, transform .15s;
+}
+
+.fnav a:hover {
+  transform: translateY(-1px);
+  color: var(--fg);
+}
+
+/* Cards get depth without changing their palette. */
+.card {
+  box-shadow: 0 22px 54px -48px #000;
+}
+
+/* Slim themed scrollbars. */
+* {
+  scrollbar-color: color-mix(in srgb, var(--a) 45%, transparent) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 11px;
+  height: 11px;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--a) 45%, transparent) padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--a) padding-box;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .fnav a {
+    transition: none !important;
+  }
+}
