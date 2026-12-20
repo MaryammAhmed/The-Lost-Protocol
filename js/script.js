@@ -437,12 +437,17 @@ el.innerHTML=`<div class="au-scene">
   <div class="au-glow" aria-hidden="true"><i></i><i></i><i></i></div>
   <div class="wrap au-wrap">
     <article class="au-card">
-      <span class="au-kick">the story behind the protocol</span>
-      <h1 class="au-title" aria-label="About us"><span class="au-word" style="--i:0">About</span> <span class="au-word au-word-accent" style="--i:1">us</span></h1>
-      <div class="au-names" aria-label="Joumana, Raghad and Maryam">
-        <span class="au-name" style="--i:0">Joumana</span><i class="au-dot" aria-hidden="true"></i>
-        <span class="au-name" style="--i:1">Raghad</span><i class="au-dot" aria-hidden="true"></i>
-        <span class="au-name" style="--i:2">Maryam</span>
+      <div class="au-hero">
+        <figure class="au-photo"><img src="assets/team/about-us.png" alt="Joumana, Raghad and Maryam smiling together at university" width="432" height="250"></figure>
+        <div class="au-hero-copy">
+          <span class="au-kick">the story behind the protocol</span>
+          <h1 class="au-title" aria-label="About us"><span class="au-word" style="--i:0">About</span> <span class="au-word au-word-accent" style="--i:1">us</span></h1>
+          <div class="au-names" aria-label="Joumana, Raghad and Maryam">
+            <span class="au-name" style="--i:0">Joumana</span>
+            <span class="au-name" style="--i:1">Raghad</span>
+            <span class="au-name" style="--i:2">Maryam</span>
+          </div>
+        </div>
       </div>
       <div class="au-trail" aria-hidden="true"><span style="--i:0">first day</span><i>&#8594;</i><span style="--i:1">Python lectures</span><i>&#8594;</i><span style="--i:2">late nights</span><i>&#8594;</i><span style="--i:3">this game</span></div>
       <div class="au-copy">${US.lines.map((t,i)=>`<p style="--i:${i}">${t}</p>`).join('')}</div>
