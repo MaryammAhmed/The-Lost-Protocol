@@ -3001,6 +3001,11 @@ pgT=setTimeout(proGlitch,15000);
 let contHandled=false;
 // Handle init game session logic.
 async function initGameSession(){
+  /* This function is registered for DOMContentLoaded and also invoked directly;
+     without a guard a slow auth init can let the second run call menu() after a
+     URL-launched mode or resume has already opened the game. */
+  if(initGameSession._started)return;
+  initGameSession._started=true;
   if(window.TLP_AUTH){
     try{
       await window.TLP_AUTH.init();
