@@ -575,6 +575,53 @@ function addBlockToEnd(type) {
   });
 }
 
+// ---- Voice-coded robot ----
+// Small spoken-command grammar, kept deliberately simple: one instruction per
+// utterance, matched against the blocks the current mission allows.
+const VOICE_CMDS=[
+  {re:/^(?:move|walk|go)(?: forward)?\s*(\d+)?/i,build:m=>({t:'move',src:'#',n:Math.max(1,+m[1]||1)})},
+  {re:/^(?:repeat|loop)\s*(\d+)/i,build:m=>({t:'rep',n:Math.min(12,Math.max(1,+m[1]||2))})},
+  {re:/^set\s+([a-z_][\w]*)\s*(?:to|=)\s*(-?\d+)/i,build:m=>({t:'set',v:m[1],val:m[2]})},
+  {re:/^(?:change|add)\s+(-?\d+)\s+to\s+([a-z_][\w]*)/i,build:m=>({t:'change',v:m[2],n:+m[1]})},
+  {re:/^change\s+([a-z_][\w]*)\s+by\s+(-?\d+)/i,build:m=>({t:'change',v:m[1],n:+m[2]})},
+  {re:/^say\s+([a-z_][\w]*)/i,build:m=>({t:'say',src:m[1]})},
+  {re:/^(?:switch on|turn on)\s+bit\s+(\d+)/i,build:m=>({t:'bit',n:+m[1]})}
+];
+function voiceParse(text){
+  const t=String(text||'').toLowerCase().replace(/[.,!?]/g,' ').replace(/\s+/g,' ').trim();
+  for(const cmd of VOICE_CMDS){const m=t.match(cmd.re);if(m)return cmd.build(m)}
+  return null;
+}
+function voiceAdd(spec){
+  if(!spec)return false;
+  if(!(lv().allow||[]).includes(spec.t)){msg('This mission does not allow '+((NAMES&&NAMES[spec.t])||spec.t)+' blocks.','bad');return false}
+  const b=mk(spec.t);
+  Object.keys(spec).forEach(k=>{if(k!=='t')b[k]=spec[k]});
+  S.script.push(b);render();focusBlock(b.id);snd('tick');
+  requestAnimationFrame(()=>{const el=document.querySelector('.blk[data-id="'+b.id+'"]');if(el)pulse(el,1.2,200)});
+  return true;
+}
+function initVoice(){
+  const btn=$('#voiceBtn');if(!btn)return;
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){btn.hidden=true;return}
+  let rec=null,busy=false;
+  btn.onclick=()=>{
+    if(busy){try{rec&&rec.stop()}catch(e){}return}
+    try{rec=new SR();rec.lang='en-US';rec.interimResults=false;rec.maxAlternatives=1}catch(e){btn.hidden=true;return}
+    busy=true;btn.classList.add('listening');btn.textContent='Listening...';
+    rec.onresult=e=>{
+      const text=e.results[0][0].transcript,spec=voiceParse(text);
+      if(spec){if(voiceAdd(spec))msg('<b>Voice:</b> added '+((NAMES&&NAMES[spec.t])||spec.t)+'. Heard: "'+text+'"','good')}
+      else msg('Voice: could not match "'+text+'". Try "move 3", "repeat 2" or "set steps to 5".','bad');
+    };
+    rec.onerror=e=>{msg('Voice input stopped: '+e.error+'.','bad')};
+    rec.onend=()=>{busy=false;btn.classList.remove('listening');btn.textContent='Voice'};
+    try{rec.start()}catch(e){busy=false;btn.classList.remove('listening');btn.textContent='Voice'}
+  };
+}
+initVoice();
+
 
 let ambientStarted=false;
 // Handle init ambient background logic.
@@ -1019,7 +1066,7 @@ async function exec(list){for(const b of list){if(!S.run)return;const el=$('.blk
   if(b.t==='base'){const x=env[b.src];if(b.to==='bin'){if(!Number.isInteger(+x)||+x<0||+x>255){S.errId=b.id;fail('Convert to binary needs a whole number from 0 to 255. The box "'+b.src+'" does not contain one.');el&&el.classList.remove('run');return}env[b.v]=(+x).toString(2)}else{const raw=String(x??'').trim();if(!/^[01]+$/.test(raw)||parseInt(raw,2)>255){S.errId=b.id;fail('Convert from binary needs only 0 and 1, with a value no greater than 255. Check the box "'+b.src+'".');el&&el.classList.remove('run');return}env[b.v]=parseInt(raw,2)}mem(b.v)}
   if(b.t==='def'){FN[b.v]=b}
   if(b.t==='call'){const f=FN[b.v];if(!f){S.errId=b.id;fail('The function "'+b.v+'" is not defined yet. Define it above the place where you call it.');el&&el.classList.remove('run');return}if(++fdepth>30){S.errId=b.id;fail('Too many nested calls. A recursive function needs a stopping rule (a base case).');el&&el.classList.remove('run');return}const keep=env;env={...env};await exec(f.c);env=keep;if(onBits.size){const t=[...onBits].reduce((a,c)=>a+c,0);env.total=t;env.bin=t.toString(2)}fdepth--;mem()}
-  el&&el.classList.remove('run');traceStep(b)}}
+  el&&el.classList.remove('run');traceStep(b);sndCode(b.t)}}
 
 
 let missionTimerInterval = null;
@@ -1810,6 +1857,24 @@ function snd(k){if(mute)return;try{AC=AC||new(window.AudioContext||window.webkit
   tick:()=>tone(520,.06,'triangle',.05),step:()=>tone(240,.05,'triangle',.04),chime:()=>{tone(784,.18,'sine',.07);tone(1175,.3,'sine',.06,.09)},err:()=>tone(150,.22,'sawtooth',.07,0,90),ach:()=>[784,988,1319].forEach((f,i)=>tone(f,.22,'sine',.07,i*.1)),
   b1:()=>{tone(300,.5,'sawtooth',.09,0,1200);[523,659,784,1047].forEach((f,i)=>tone(f,.35,'square',.07,.45+i*.1))},b2:()=>[1319,1568,2093,1568,2637].forEach((f,i)=>tone(f,.45,'sine',.08,i*.12)),b3:()=>{[0,.08,.16].forEach(s=>tone(120,.05,'square',.09,s));[392,494,587,784].forEach(f=>tone(f,.9,'triangle',.06,.35))},b4:()=>{[262,330,392,523].forEach(f=>tone(f,1.4,'sawtooth',.05,0));[523,659,784,1047,1319].forEach((f,i)=>tone(f,.5,'square',.06,.5+i*.14))}};
  SF[k]&&SF[k]()}catch(e){}}
+// Plays a soft pentatonic note per executed block, so a finished script sounds
+// like a small tune and a bug is audible as a wrong note.
+const CODE_SCALE=[261.63,293.66,329.63,392,440,523.25,587.33,659.25];
+const CODE_NOTE={move:0,set:2,change:3,say:4,rep:5,if:1,while:1,def:6,call:6,pick:7,ask:7,bit:5,base:7,join:4,cast:3,calc:2,note:7};
+function sndCode(type){
+  if(mute||still||CODE_NOTE[type]==null)return;
+  try{
+    AC=AC||new(window.AudioContext||window.webkitAudioContext)();
+    const t=AC.currentTime,fxv=window.TLP_VOL?TLP_VOL.factor('fx'):1;if(fxv<=0)return;
+    const o=AC.createOscillator(),g=AC.createGain();
+    o.type='triangle';
+    o.frequency.value=CODE_SCALE[CODE_NOTE[type]%CODE_SCALE.length];
+    g.gain.setValueAtTime(.0001,t);
+    g.gain.exponentialRampToValueAtTime(.04*fxv,t+.015);
+    g.gain.exponentialRampToValueAtTime(.0001,t+.18);
+    o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+.2);
+  }catch(e){}
+}
 // Handle toggle mute logic.
 function toggleMute(){mute=!mute;try{localStorage.setItem('tlp-mute',mute?'1':'0')}catch(e){}const g=$('#sndg');if(g)g.innerHTML=mute?'<i class=ic-mute></i>':'<i class=ic-volume></i>';const s=$('#snd');if(s)s.textContent='Sound: '+(mute?'off':'on')}
 // Handle puff logic.
@@ -2011,6 +2076,31 @@ const SEEDED_TITLES={daily:'Daily Protocol',seed:'Seed Run',bug:'Bug Hunter',ran
 const SEEDED_RULES={daily:{count:3,lives:3,timeLimitMs:110000,hintCost:40},seed:{count:5,lives:3,timeLimitMs:100000,hintCost:40},bug:{count:3,lives:3,timeLimitMs:90000,hintCost:40},random:{count:3,lives:3,timeLimitMs:120000,hintCost:40,rewardMult:2},coop:{count:3,lives:4,timeLimitMs:120000,hintCost:20}};
 function isSeededKind(kind){return kind==='daily'||kind==='seed'||kind==='bug'||kind==='random'||kind==='coop'}
 function seedEsc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+// Concepts tracked by the mastery map. Each one maps to the block types that
+// practise it, so progress can be summarised without new data.
+const CONCEPTS=[
+  {id:'variables',label:'Variables',types:['set','change'],color:'#60a5fa'},
+  {id:'loops',label:'Loops',types:['rep','while'],color:'#4ade80'},
+  {id:'conditions',label:'If / Else',types:['if'],color:'#fbbf24'},
+  {id:'functions',label:'Functions',types:['def','call'],color:'#c084fc'},
+  {id:'arrays',label:'Arrays',types:['pick'],color:'#fb7185'},
+  {id:'binary',label:'Binary & Bits',types:['bit','base'],color:'#38bdf8'},
+  {id:'text',label:'Text & Types',types:['join','cast'],color:'#f472b6'},
+  {id:'input',label:'Input & Output',types:['ask','say'],color:'#34d399'}
+];
+// Sums available stars per concept from campaign progress.
+function conceptStats(){
+  const stats={};
+  CONCEPTS.forEach(cp=>{stats[cp.id]={total:0,stars:0}});
+  CH.forEach((chapter,c)=>chapter.L.forEach((level,l)=>{
+    if(level.boss||!Array.isArray(level.allow))return;
+    const st=S.prog[key(c,l)]||0;
+    CONCEPTS.forEach(cp=>{
+      if(cp.types.some(t=>level.allow.includes(t))){stats[cp.id].total++;stats[cp.id].stars+=st}
+    });
+  }));
+  return stats;
+}
 function seededMult(streak){return 1+Math.min(Math.max((streak||1)-1,0),4)*0.25}
 function seededFmtMult(m){return 'x'+(Math.round(m*100)/100)}
 function seededShareLink(kind,seed){try{const u=new URL(location.href);u.search='';u.hash='';if(kind==='daily'){u.searchParams.set('mode','daily')}else if(kind==='coop'){u.searchParams.set('coop','1');u.searchParams.set('seed',seed)}else if(kind==='random'){u.searchParams.set('mode','random')}else{u.searchParams.set('seed',seed);if(kind==='bug')u.searchParams.set('mode','bug')}return u.toString()}catch(e){return location.href}}
@@ -2081,7 +2171,7 @@ function completeSeededStage(st,n){
   const bugNote=(current.kind==='bug'&&L.fixNote)?' Rival\'s bug: '+L.fixNote:'';
   stopMissionTimer();
   try{confetti()}catch(e){}
-  msg('<b>'+(player?seedEsc(player)+' cleared the round!':'Stage '+(current.index+1)+' cleared!')+'</b> +'+earned+' pts'+(rewardMult>1?' &middot; x2 wildcard bonus':'')+(player?' &middot; '+seedEsc(player)+'\'s round':'')+' &middot; streak '+R.streak+' ('+seededFmtMult(mult)+')'+(hints?' &middot; '+hints+' hint'+(hints>1?'s':'')+' used':'')+'.'+bugNote,'good');
+  msg('<b>'+(player?seedEsc(player)+' cleared the round!':'Stage '+(current.index+1)+' cleared!')+'</b> +'+earned+' pts &middot; '+n+' blocks'+(rewardMult>1?' &middot; x2 wildcard bonus':'')+(player?' &middot; '+seedEsc(player)+'\'s round':'')+' &middot; streak '+R.streak+' ('+seededFmtMult(mult)+')'+(hints?' &middot; '+hints+' hint'+(hints>1?'s':'')+' used':'')+'.'+bugNote,'good');
   current.index++;
   renderModeBar();
   setTimeout(function(){if(modeRun!==current)return;if(current.index<current.queue.length)showModeStage();else endSeededRun(true)},1800);
@@ -2094,7 +2184,7 @@ function endSeededRun(completed){
   const cleared=completed?total:current.index;
   const durationMs=(R.totalTimeMs||0)+(completed?0:(current.stageT0?Date.now()-current.stageT0:0));
   current.over=true;
-  const record={kind:current.kind,seed:current.seed,points:current.points,cleared:cleared,total:total,completed:!!completed,maxStreak:R.maxStreak||0,misses:R.misses||0,hintsUsed:R.hintsTotal||0,durationMs:durationMs,path:PATH,diff:DIFF,month:modeMonth(),date:new Date().toISOString().slice(0,10),stages:current.stageLog,scripts:current.scripts,ts:Date.now()};
+  const record={kind:current.kind,seed:current.seed,points:current.points,cleared:cleared,total:total,completed:!!completed,maxStreak:R.maxStreak||0,misses:R.misses||0,hintsUsed:R.hintsTotal||0,durationMs:durationMs,path:PATH,diff:DIFF,month:modeMonth(),date:new Date().toISOString().slice(0,10),stages:current.stageLog,scripts:current.scripts,blocksUsed:current.stageLog.reduce(function(sum,s){return sum+(s.blocks||0)},0),fewestStageBlocks:current.stageLog.reduce(function(m,s){return m==null?s.blocks:(s.blocks<m?s.blocks:m)},null),ts:Date.now()};
   const old=readModeBest(current.kind,current.seed);
   const better=(record.points>0||record.cleared>0||record.completed)&&(!old||record.points>old.points||(record.points===old.points&&record.completed&&!old.completed));
   if(better){try{localStorage.setItem(modeRecordKey(current.kind,current.seed),JSON.stringify(record))}catch(e){}}
@@ -2108,10 +2198,10 @@ function endSeededRun(completed){
   const topScore=co?Math.max(co.scores[0],co.scores[1]):0;
   const title=kind==='coop'?(completed?(co&&co.scores[0]===co.scores[1]?'Perfect tie!':'Co-op complete!'):'Run over'):(completed?(better?'New personal best!':(kind==='daily'&&old&&old.completed?'Daily complete again':'Run complete!')):'Run over');
   const sub=kind==='coop'?(completed?'All rounds cleared together. Campaign stars, scores and chapter unlocks were left unchanged.':'You ran out of shared hearts. Try again - you make a great team.'):(completed?'Every stage cleared. Campaign stars, scores and chapter unlocks were left unchanged.':'You ran out of lives. The score you reached is kept as your personal best if it beat your record.');
-  const stageRows=record.stages.map(function(s,i){return '<li><span>'+(i+1)+'. '+(s.player?seedEsc(s.player)+' &middot; ':'')+((window.TLP_SEEDED&&TLP_SEEDED.familyNames[s.family])||s.family)+'</span><b>+'+s.points+' pts</b></li>'}).join('');
+  const stageRows=record.stages.map(function(s,i){return '<li><span>'+(i+1)+'. '+(s.player?seedEsc(s.player)+' &middot; ':'')+((window.TLP_SEEDED&&TLP_SEEDED.familyNames[s.family])||s.family)+(s.blocks?' &middot; '+s.blocks+' blocks':'')+'</span><b>+'+s.points+' pts</b></li>'}).join('');
   const payoff=co
     ? '<div class="payoff seeded-payoff coop-payoff">'+co.players.map(function(p,i){return '<span'+(co.scores[i]===topScore?' class="lead"':'')+'><small>'+seedEsc(p)+'</small><b>'+co.scores[i]+' points</b></span>'}).join('')+'<span><small>Rounds</small><b>'+cleared+' / '+total+'</b></span><span><small>Time</small><b>'+timeTxt+'</b></span><span><small>Hints used</small><b>'+record.hintsUsed+'</b></span></div>'
-    : '<div class="payoff seeded-payoff"><span><small>This run</small><b>'+record.points+' points</b></span><span><small>Stages cleared</small><b>'+cleared+' / '+total+'</b></span><span><small>Best streak</small><b>'+seededFmtMult(mult)+'</b></span><span><small>Time</small><b>'+timeTxt+'</b></span><span><small>Hints used</small><b>'+record.hintsUsed+'</b></span><span><small>Personal best</small><b>'+(best?best.points:record.points)+' pts</b></span></div>';
+    : '<div class="payoff seeded-payoff"><span><small>This run</small><b>'+record.points+' points</b></span><span><small>Stages cleared</small><b>'+cleared+' / '+total+'</b></span><span><small>Best streak</small><b>'+seededFmtMult(mult)+'</b></span><span><small>Time</small><b>'+timeTxt+'</b></span><span><small>Hints used</small><b>'+record.hintsUsed+'</b></span><span><small>Blocks used</small><b>'+record.blocksUsed+'</b></span><span><small>Personal best</small><b>'+(best?best.points:record.points)+' pts</b></span></div>';
   $('#pan').innerHTML='<span class="hand">'+titleTxt+' &middot; '+seed+'</span><h2>'+title+'</h2>'+
     payoff+
     (stageRows?'<ul class="seeded-stages">'+stageRows+'</ul>':'')+
@@ -2135,8 +2225,16 @@ function wildcardPool(){const pool=[];CH.forEach(function(chapter,c){chapter.L.f
 // Builds random stages from the whole game, reusing campaign level data
 // without ever touching CH or the player's progress.
 function buildWildcardQueue(seed,count){
-  const pool=modeShuffle(wildcardPool(),'wild:'+seed).slice(0,count||3);
-  return pool.map(function(it){
+  const all=modeShuffle(wildcardPool(),'wild:'+seed);
+  const stats=conceptStats();
+  const masteryOf=cp=>{const s=stats[cp.id];return s&&s.total?s.stars/(s.total*3):0};
+  const needs=it=>{const L=CH[it.c].L[it.l];return CONCEPTS.some(cp=>cp.types.some(t=>(L.allow||[]).includes(t))&&masteryOf(cp)<.5)};
+  const weak=all.filter(needs),strong=all.filter(x=>!needs(x));
+  const n=count||3,wantWeak=Math.max(1,Math.min(2,n-1)),picked=[];
+  for(let i=0;i<wantWeak&&i<weak.length;i++)picked.push(weak[i]);
+  for(let i=0;picked.length<n&&i<strong.length;i++)picked.push(strong[i]);
+  for(let i=0;picked.length<n&&i<weak.length;i++)if(picked.indexOf(weak[i])<0)picked.push(weak[i]);
+  return picked.map(function(it){
     const L=cloneLevel(CH[it.c].L[it.l]);
     L.gen=true;L.wild=true;L.genLabel='Wildcard Protocol';L.genSub=CH[it.c].t;L.family='wildcard';
     return {seedMode:true,gen:L,timeLimitMs:SEEDED_RULES.random.timeLimitMs,c:it.c,l:it.l};
@@ -2260,7 +2358,7 @@ function renderModeHall(){
   if(best){
     const b=readModeBest('monthly'),dBug=readModeBest('bug'),dWild=readModeBest('random'),dDaily=dailySeed?readModeBest('daily',dailySeed):null;
     const parts=[];
-    if(dDaily)parts.push('Today\'s Daily Protocol best: '+dDaily.points+' pts ('+dDaily.cleared+'/'+(dDaily.total||3)+' stages'+(dDaily.completed?'':' - unfinished')+').');
+    if(dDaily)parts.push('Today\'s Daily Protocol best: '+dDaily.points+' pts ('+dDaily.cleared+'/'+(dDaily.total||3)+' stages'+(dDaily.blocksUsed?' - '+dDaily.blocksUsed+' blocks':'')+(dDaily.completed?'':' - unfinished')+').');
     else if(dailySeed)parts.push('Today\'s Daily Protocol ('+dailySeed+') has not been played yet.');
     if(dBug)parts.push('Bug Hunter best this month: '+dBug.points+' pts.');
     if(dWild)parts.push('Wildcard best this month: '+dWild.points+' pts.');
@@ -2269,6 +2367,25 @@ function renderModeHall(){
     best.textContent=parts.join(' ');
   }
 }
+// Renders the local mastery heatmap: stars earned per concept out of all
+// available stars, with a gentle nudge toward the weakest area.
+function renderMasteryMap(){
+  const box=$('#masteryMap');if(!box)return;
+  const stats=conceptStats();
+  let best=null,weakest=null;
+  const items=CONCEPTS.map(cp=>{
+    const s=stats[cp.id]||{total:0,stars:0},ratio=s.total?s.stars/(s.total*3):0,pct=Math.round(ratio*100);
+    const band=ratio>=.75?'high':ratio>=.45?'mid':ratio>0?'low':'none';
+    if(s.total&&(!best||ratio>best.ratio))best={cp:cp,ratio:ratio};
+    if(s.total&&(!weakest||ratio<weakest.ratio))weakest={cp:cp,ratio:ratio};
+    return '<div class="mm-cell '+band+'" style="--mm:'+pct+'%;--mm-c:'+cp.color+'" title="'+cp.label+': '+pct+'% of available stars"><span class="mm-label">'+cp.label+'</span><span class="mm-pct">'+pct+'%</span><i class="mm-bar"><b></b></i></div>';
+  }).join('');
+  const hasStars=Object.keys(stats).some(id=>stats[id].stars>0);
+  box.innerHTML='<div class="mm-head"><div><span class="hand">mastery map</span><h3>Where you shine, and what to practise next</h3></div><span class="mm-legend"><span><i class="none"></i>new</span><span><i class="low"></i>learning</span><span><i class="mid"></i>good</span><span><i class="high"></i>mastered</span></span></div>'+
+    '<div class="mm-grid">'+items+'</div>'+
+    (!hasStars?'<p class="mm-tip">Play a few missions and your concept map will fill in here. Wildcard runs favour whichever concepts need practice.</p>':(weakest&&weakest.ratio<.75?'<p class="mm-tip">Suggested next: <b>'+weakest.cp.label+'</b>. Wildcard runs now favour missions that practise your weaker concepts.</p>':'<p class="mm-tip">Strongest area: <b>'+best.cp.label+'</b>. Keep it sharp!</p>'));
+}
+
 // Launch a timed or constrained challenge queue (Debug Rush, Loop Lab, or Monthly Protocol).
 function startMode(kind,replay,seed,opts){
   try{sessionStorage.removeItem('tlp-resume')}catch(e){}
@@ -2318,7 +2435,7 @@ function showModeStage(){
 // Handle complete mode stage logic.
 function completeModeStage(st,n){if(!modeRun)return;if(modeRun.seedMode){completeSeededStage(st,n);return}const current=modeRun;current.scripts.push(JSON.parse(JSON.stringify(S.script)));current.points+=Math.max(50,500-n*25+st*50);if(++current.index<current.queue.length){showModeStage();return}if(current.replay){S.ci=current.returnSpot.c;S.li=current.returnSpot.l;modeRun=null;menu();toast('Best-run replay complete. No campaign score changed.');return}const old=readModeBest(current.kind),record={points:current.points,month:modeMonth(),path:PATH,diff:DIFF,levels:current.queue,scripts:current.scripts},newBest=!old||record.points>old.points;if(newBest){try{localStorage.setItem(modeRecordKey(current.kind),JSON.stringify(record))}catch(e){}}const best=readModeBest(current.kind);S.ci=current.returnSpot.c;S.li=current.returnSpot.l;modeRun=null;const replayButton=best&&best.scripts?'<button type="button" id="modeReplayBest">Replay best run</button>':'';$('#pan').innerHTML='<span class="hand">'+current.title+' - '+current.queue.length+' puzzles</span><h2>'+(newBest?'New personal best':'Challenge complete')+'</h2><div class="payoff"><span><small>This run</small><b>'+record.points+' points</b></span><span><small>Personal best</small><b>'+(best?best.points:record.points)+' points</b></span><span><small>Season</small><b>'+modeMonth()+'</b></span></div><p>Every puzzle is solved. Campaign stars, scores, and chapter unlocks were left unchanged.</p><div class="mode-result"><button class="primary" id="modeAgain">Play this mode again</button>'+replayButton+'<button id="modeMap">Chapter map</button></div>';$('#pan').classList.add('big');$('#res').hidden=false;document.getElementById('modeAgain').onclick=()=>{document.getElementById('res').hidden=true;startMode(current.kind,false)};document.getElementById('modeMap').onclick=()=>{document.getElementById('res').hidden=true;menu()};const replay=document.getElementById('modeReplayBest');if(replay)replay.onclick=()=>{document.getElementById('res').hidden=true;startMode(current.kind,true)};renderModeHall()}
 // Renders the main chapter map, mode hall, and learner dashboard.
-function menu(){if(modeRun){S.ci=modeRun.returnSpot.c;S.li=modeRun.returnSpot.l}modeRun=null;GENLV=null;renderModeBar();try{sessionStorage.removeItem('tlp-resume')}catch(e){}try{localStorage.removeItem('tlp-bossend'+S.ci)}catch(e){}stopBossClock();stopNarration();stopMissionTimer();document.querySelectorAll('.coach').forEach(x=>x.remove());try{window.TLP_MUSIC&&TLP_MUSIC.setTheme(PATH)}catch(e){};const hudEl=$('#hud');if(hudEl)hudEl.hidden=false;$('#menu').hidden=false;$('#game').hidden=true;window.scrollTo({top:0,left:0,behavior:'instant'});hudFit();$('#exit').hidden=true;$('#name').value=S.name;delete document.body.dataset.sec;hud();renderPick();renderModeHall();renderContinue();renderTally();renderStreak();renderDaily();renderStatusStrip();mountAvatarLife();if(window.TLP_PRESENCE)TLP_PRESENCE.setActivity('On the chapter map · '+(PATHS_CFG[PATH]?PATHS_CFG[PATH].n:''));
+function menu(){if(modeRun){S.ci=modeRun.returnSpot.c;S.li=modeRun.returnSpot.l}modeRun=null;GENLV=null;renderModeBar();try{sessionStorage.removeItem('tlp-resume')}catch(e){}try{localStorage.removeItem('tlp-bossend'+S.ci)}catch(e){}stopBossClock();stopNarration();stopMissionTimer();document.querySelectorAll('.coach').forEach(x=>x.remove());try{window.TLP_MUSIC&&TLP_MUSIC.setTheme(PATH)}catch(e){};const hudEl=$('#hud');if(hudEl)hudEl.hidden=false;$('#menu').hidden=false;$('#game').hidden=true;window.scrollTo({top:0,left:0,behavior:'instant'});hudFit();$('#exit').hidden=true;$('#name').value=S.name;delete document.body.dataset.sec;hud();renderPick();renderModeHall();renderMasteryMap();renderContinue();renderTally();renderStreak();renderDaily();renderStatusStrip();mountAvatarLife();if(window.TLP_PRESENCE)TLP_PRESENCE.setActivity('On the chapter map · '+(PATHS_CFG[PATH]?PATHS_CFG[PATH].n:''));
 
 
   const MS=mainSecs(),kd=MS.filter(s=>done(s.boss)).length;
