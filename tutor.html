@@ -22,7 +22,7 @@
 <link rel="stylesheet" href="css/style.css?v=34">
 <link rel="stylesheet" href="css/pages/wheel.css?v=9">
 <link rel="stylesheet" href="css/pages/webgame.css?v=30">
-<link rel="stylesheet" href="css/pages/tutor.css?v=14">
+<link rel="stylesheet" href="css/pages/tutor.css?v=15">
 <link rel="stylesheet" href="css/premium.css?v=12">
 </head>
 <body class="page-tutor" data-music="home" data-activity="Learning with RoboUnison">
@@ -117,11 +117,12 @@
       <header class="tutor-head">
         <div class="tutor-bot-id">
           <div class="tutor-bot-badge" aria-hidden="true">
+            <span class="tutor-bot-glow"></span>
             <svg viewBox="0 0 36 36" width="32" height="32"><rect x="4" y="7" width="28" height="22" rx="8" fill="currentColor" opacity=".16" stroke="currentColor" stroke-width="2"/><circle cx="13" cy="18" r="2.6" fill="currentColor"/><circle cx="23" cy="18" r="2.6" fill="currentColor"/><path d="M13 24h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="18" y1="2" x2="18" y2="7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
           </div>
-          <div>
-            <h2>RoboUnison</h2>
-            <p class="tutor-status"><span class="tutor-dot" aria-hidden="true"></span> AI programming tutor · ready to help</p>
+          <div class="tutor-head-copy">
+            <div class="tutor-title-row"><h2>RoboUnison</h2><span class="tutor-beta">AI tutor</span></div>
+            <p class="tutor-status"><span class="tutor-dot" aria-hidden="true"></span> Online &middot; programming only &middot; answers in seconds</p>
           </div>
         </div>
         <div class="tutor-head-acts">
@@ -130,6 +131,7 @@
       </header>
 
       <div class="tutor-feed" id="tutorMessages" role="log" aria-live="polite"></div>
+      <button type="button" class="tutor-scroll" id="tutorScrollBtn" hidden aria-label="Scroll to the newest message">&#8595;</button>
 
       <form class="tutor-composer" id="tutorForm" autocomplete="off">
         <div class="tutor-quick-bar" aria-label="Quick question helpers">
@@ -141,9 +143,12 @@
           <button type="button" class="tq-btn" data-action="quiz">Multiple-choice quiz</button>
         </div>
         <div class="tutor-input-row">
-          <input id="tutorInput" type="text" maxlength="320" placeholder="Ask any programming concept (e.g. How do loops work? What is 13 in binary?)" aria-label="Ask a programming question" required>
-          <button type="submit" class="btn" id="tutorSend">Ask</button>
+          <div class="tutor-field">
+            <textarea id="tutorInput" rows="1" maxlength="320" placeholder="Ask any programming concept (e.g. How do loops work? What is 13 in binary?)" aria-label="Ask a programming question" required></textarea>
+          </div>
+          <button type="submit" class="btn" id="tutorSend"><span>Ask</span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13"/><path d="m12 5 7 7-7 7"/></svg></button>
         </div>
+        <div class="tutor-compose-foot"><span>Enter to send &middot; Shift + Enter for a new line</span><span id="tutorCount">0 / 320</span></div>
       </form>
     </section>
   </main>
@@ -157,6 +162,6 @@
 <script src="js/tlp-economy.js?v=21"></script>
 <script src="js/tlp-lifeline.js?v=14"></script>
 <script src="js/tlp-look.js?v=14"></script>
-<script src="js/pages/tutor.js?v=8"></script>
+<script src="js/pages/tutor.js?v=9"></script>
 </body>
 </html>
