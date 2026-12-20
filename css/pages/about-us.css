@@ -288,11 +288,64 @@
   animation: auHeart 1.8s ease-in-out infinite;
 }
 
-.au-card .btn {
-  display: inline-block;
+.au-back {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  overflow: hidden;
+  padding: 8px 20px 8px 9px;
+  border: 1px solid color-mix(in srgb, var(--a) 45%, var(--line));
+  border-radius: 999px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--a) 16%, transparent), color-mix(in srgb, var(--b) 10%, transparent));
+  box-shadow: 0 14px 34px -24px var(--a);
+  color: var(--fg);
+  font: 800 12px var(--sans);
+  letter-spacing: .04em;
   text-decoration: none;
   opacity: 0;
   animation: auFadeUp .8s 1.75s forwards;
+  transition: transform .18s, border-color .18s, box-shadow .18s;
+}
+
+.au-back-ico {
+  display: grid;
+  width: 27px;
+  height: 27px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--a);
+  color: var(--ink);
+  font-size: 14px;
+  transition: transform .18s;
+}
+
+.au-back:hover,
+.au-back:focus-visible {
+  transform: translateY(-2px);
+  border-color: var(--a);
+  box-shadow: 0 20px 40px -22px var(--a);
+  outline: none;
+}
+
+.au-back:hover .au-back-ico,
+.au-back:focus-visible .au-back-ico {
+  transform: translateX(-3px);
+}
+
+.au-back::after {
+  position: absolute;
+  inset: -40% -60%;
+  background: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, .16) 50%, transparent 58%);
+  transform: translateX(-80%) rotate(8deg);
+  pointer-events: none;
+  content: "";
+  transition: transform .55s ease;
+}
+
+.au-back:hover::after,
+.au-back:focus-visible::after {
+  transform: translateX(80%) rotate(8deg);
 }
 
 /* ---- Keyframes ---- */
@@ -457,7 +510,7 @@
   .au-copy p,
   .au-foot,
   .au-heart,
-  .au-card .btn {
+  .au-back {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
