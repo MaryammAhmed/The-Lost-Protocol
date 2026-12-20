@@ -9,7 +9,9 @@
   'use strict';
   if (window.TLP_ARABIC) return;
 
-  var active = true;
+  /* Arabic starts off. It only turns on when the learner explicitly enables
+     it with the header toggle, and that choice is remembered below. */
+  var active = false;
   var toggleBtn = null;
 
 

@@ -1218,7 +1218,7 @@
     var ctx = getLearnerContext();
 
     var row = document.createElement('article');
-    row.className = 'tmsg ' + role + (payload.offtopic ? ' offtopic' : '');
+    row.className = 'tmsg ' + role + (payload.offtopic ? ' offtopic' : '') + (payload.className ? ' ' + payload.className : '');
 
     var av = document.createElement('div');
     av.className = 'tmsg-av';
@@ -1243,15 +1243,24 @@
         '</div>';
     }
 
-    body.innerHTML = whoHtml + '<div class="tmsg-text">' + (payload.html || '<p>' + esc(payload.text) + '</p>') + '</div>' + actsHtml;
+    var suggHtml = '';
+    if (payload.suggestions && payload.suggestions.length) {
+      suggHtml = '<div class="tmsg-sugg">' + payload.suggestions.map(function (q) {
+        return '<button type="button" class="tsugg" data-sugg="' + esc(q) + '">' + esc(q) + '</button>';
+      }).join('') + '</div>';
+    }
+
+    body.innerHTML = whoHtml + '<div class="tmsg-text">' + (payload.html || '<p>' + esc(payload.text) + '</p>') + '</div>' + actsHtml + suggHtml;
     row.appendChild(av);
     row.appendChild(body);
+    var nearBottom = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 140;
     feed.appendChild(row);
-    feed.scrollTop = feed.scrollHeight;
+    if (role === 'user' || nearBottom) feed.scrollTop = feed.scrollHeight;
 
     wireCopyButtons(body);
     wireQuizHandlers(body);
     wireActionButtons(body);
+    wireSuggestions(body);
     return row;
   }
 
@@ -1526,6 +1535,7 @@
       if (input) {
         input.value = 'Show me a simple code example for ';
         input.focus();
+        input.dispatchEvent(new Event('input', { bubbles: true }));
       }
       return;
     }
@@ -1593,6 +1603,13 @@
     });
   }
 
+  // Wires the starter suggestion chips shown in the welcome message.
+  function wireSuggestions(container) {
+    container.querySelectorAll('[data-sugg]').forEach(function (btn) {
+      btn.onclick = function () { askTutor(btn.dataset.sugg || btn.textContent); };
+    });
+  }
+
   // Sends a user prompt to Groq through the secure RoboUnison Edge Function.
   // It keeps conversation context while also preserving the existing local UI.
   async function askTutor(question, options) {
@@ -1614,7 +1631,7 @@
       : state.lang === 'java' ? 'Java' : 'Blocks and JavaScript';
     var loading = appendMessage('bot', {
       tag: 'RoboUnison is thinking',
-      html: '<p><span class="tutor-dot" aria-hidden="true"></span> Building a precise programming answer…</p>',
+      html: '<div class="tutor-typing" role="status" aria-label="RoboUnison is typing"><i></i><i></i><i></i></div>',
       actions: false
     });
 
@@ -1714,9 +1731,14 @@
     state.lastTopicId = '';
     state.lastUserQuestion = '';
     appendMessage('bot', {
+      className: 'welcome',
       tag: 'Welcome',
-      html: '<p>Hi <b>' + esc(ctx.name) + '</b>! I’m RoboUnison, your programming tutor for the <b>' + esc(ctx.pathLabel) + '</b> path.</p>' +
-        '<p>Ask a coding question or choose a topic. I can explain it simply, step by step, with examples, or as a quick quiz.</p>',
+      html: '<div class="tw-hero">' +
+        '<span class="tw-kicker">Your personal AI tutor</span>' +
+        '<h3>What should we learn today, ' + esc(ctx.name) + '?</h3>' +
+        '<p>I am <b>RoboUnison</b>, your programming tutor for the <b>' + esc(ctx.pathLabel) + '</b> path. Ask me anything about code, or start with one of these:</p>' +
+        '</div>',
+      suggestions: ['What is a loop?', 'Explain variables simply', 'How does binary work?', 'Quiz me on functions', 'Difference between == and ==='],
       actions: false
     });
     feed.scrollTop = 0;
@@ -1787,14 +1809,46 @@
 
     var form = $('#tutorForm');
     var input = $('#tutorInput');
+    var count = $('#tutorCount');
+    // Keeps the composer textarea sized to its content and refreshes the counter.
+    function syncComposer() {
+      if (!input) return;
+      input.style.height = 'auto';
+      input.style.height = Math.min(132, Math.max(50, input.scrollHeight || 0)) + 'px';
+      if (count) count.textContent = input.value.length + ' / 320';
+    }
     if (form && input) {
       form.addEventListener('submit', function (e) {
         e.preventDefault();
         var q = input.value.trim();
         if (!q) return;
         input.value = '';
+        syncComposer();
         askTutor(q);
       });
+      input.addEventListener('input', syncComposer);
+      input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          if (form.requestSubmit) form.requestSubmit();
+          else form.dispatchEvent(new Event('submit', { cancelable: true }));
+        }
+      });
+      syncComposer();
+    }
+
+    var feed = $('#tutorMessages');
+    var scrollBtn = $('#tutorScrollBtn');
+    if (feed && scrollBtn) {
+      var syncScroll = function () {
+        scrollBtn.hidden = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 120;
+      };
+      feed.addEventListener('scroll', syncScroll, { passive: true });
+      if (window.MutationObserver) {
+        new MutationObserver(function () { window.setTimeout(syncScroll, 40); }).observe(feed, { childList: true, subtree: true });
+      }
+      scrollBtn.onclick = function () { feed.scrollTo({ top: feed.scrollHeight, behavior: 'smooth' }); };
+      syncScroll();
     }
 
     if ($('#tutorClearBtn')) {
@@ -1837,6 +1891,7 @@
         if (input) {
           input.value = prefix + input.value.replace(/^(Explain simply: |Step by step easy guide: |Show code example for |Difference between )/i, '');
           input.focus();
+          input.dispatchEvent(new Event('input', { bubbles: true }));
         }
       };
     });

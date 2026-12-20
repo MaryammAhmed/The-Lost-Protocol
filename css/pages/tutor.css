@@ -996,3 +996,543 @@
     transition-duration: .01ms !important;
   }
 }
+
+/* ==========================================================================
+   RoboUnison chat refresh
+   Layered on top of the layout above: a richer chat surface, message bubbles,
+   welcome hero, animated typing state, floating composer and scroll control.
+   ========================================================================== */
+
+/* ---- Chat panel surface ---- */
+.page-tutor .tutor-main {
+  border-color: color-mix(in srgb, var(--a) 30%, var(--line));
+  background:
+    radial-gradient(ellipse at 85% -12%, color-mix(in srgb, var(--a) 15%, transparent), transparent 30rem),
+    linear-gradient(180deg, color-mix(in srgb, var(--bg) 86%, #1a2536), color-mix(in srgb, var(--bg) 94%, #0a111c));
+  box-shadow:
+    0 34px 90px -60px #000,
+    0 0 0 1px color-mix(in srgb, var(--a) 12%, transparent),
+    0 0 70px -34px color-mix(in srgb, var(--a) 55%, transparent);
+}
+
+/* ---- Header ---- */
+.tutor-head {
+  position: relative;
+  min-height: 86px;
+  padding: 14px 20px;
+  border-bottom: 1px solid color-mix(in srgb, var(--a) 20%, var(--line));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--a) 7%, transparent), transparent);
+}
+
+.tutor-head::after {
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--a) 70%, transparent), transparent);
+  content: "";
+}
+
+.tutor-bot-badge {
+  position: relative;
+  isolation: isolate;
+  width: 50px;
+  height: 50px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--a) 55%, var(--line));
+  background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--a) 30%, transparent), color-mix(in srgb, var(--bg) 80%, transparent));
+  box-shadow:
+    0 0 24px -6px color-mix(in srgb, var(--a) 60%, transparent),
+    inset 0 0 18px color-mix(in srgb, var(--a) 18%, transparent);
+}
+
+.tutor-bot-glow {
+  position: absolute;
+  z-index: -1;
+  inset: -7px;
+  border-radius: 22px;
+  background: conic-gradient(from 0deg, transparent, color-mix(in srgb, var(--a) 55%, transparent), transparent 55%);
+  filter: blur(9px);
+  opacity: .85;
+  animation: tutorOrb 6s linear infinite;
+}
+
+@keyframes tutorOrb {
+  to { transform: rotate(360deg); }
+}
+
+.tutor-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tutor-title-row h2 {
+  font-size: 22px;
+  letter-spacing: -.01em;
+}
+
+.tutor-beta {
+  padding: 3px 8px;
+  border: 1px solid color-mix(in srgb, var(--a) 45%, var(--line));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--a) 12%, transparent);
+  color: var(--a);
+  font: 800 8.5px var(--sans);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+
+.tutor-status .tutor-dot {
+  animation: tutorPulse 2.4s ease-in-out infinite;
+}
+
+@keyframes tutorPulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, #4ade80 55%, transparent), 0 0 8px #4ade80; }
+  50% { box-shadow: 0 0 0 5px transparent, 0 0 12px #4ade80; }
+}
+
+.tutor-head-acts .btn {
+  border-color: color-mix(in srgb, var(--a) 30%, var(--line));
+  background: color-mix(in srgb, var(--a) 8%, transparent);
+  transition: border-color .16s, background .16s, transform .16s;
+}
+
+.tutor-head-acts .btn:hover {
+  transform: translateY(-1px);
+  border-color: var(--a);
+  background: color-mix(in srgb, var(--a) 16%, transparent);
+}
+
+/* ---- Feed ---- */
+.tutor-feed {
+  gap: 16px;
+  padding: 24px clamp(14px, 3vw, 36px) 28px;
+  scroll-behavior: smooth;
+  background:
+    radial-gradient(ellipse at 12% 0%, color-mix(in srgb, var(--a) 6%, transparent), transparent 26rem),
+    radial-gradient(ellipse at 90% 100%, color-mix(in srgb, var(--b) 5%, transparent), transparent 26rem),
+    radial-gradient(color-mix(in srgb, var(--fg) 4.5%, transparent) 1px, transparent 1.4px);
+  background-size: auto, auto, 22px 22px;
+}
+
+/* ---- Message bubbles ---- */
+.tmsg {
+  gap: 12px;
+  animation: tmsgUp .3s cubic-bezier(.2, .8, .3, 1) both;
+}
+
+@keyframes tmsgUp {
+  from { opacity: 0; transform: translateY(10px) scale(.985); filter: blur(2px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+
+.tmsg-av {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--a) 35%, var(--line));
+  background: linear-gradient(160deg, color-mix(in srgb, var(--a) 20%, var(--bg)), color-mix(in srgb, var(--bg) 70%, #000));
+  box-shadow: 0 6px 18px -12px var(--a);
+}
+
+.tmsg.user .tmsg-av {
+  border-color: color-mix(in srgb, var(--b) 40%, var(--line));
+  background: linear-gradient(160deg, color-mix(in srgb, var(--b) 20%, var(--bg)), var(--bg));
+}
+
+.tmsg-body {
+  padding: 13px 16px;
+  border-radius: 18px 18px 18px 6px;
+  border-color: color-mix(in srgb, var(--a) 18%, var(--line));
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--a) 6%, color-mix(in srgb, var(--bg) 70%, #fff 2%)), color-mix(in srgb, var(--bg) 64%, #fff 2%));
+  box-shadow:
+    0 18px 40px -34px #000,
+    inset 0 1px 0 color-mix(in srgb, #fff 6%, transparent);
+  font-size: 14px;
+  line-height: 1.62;
+}
+
+.tmsg.user .tmsg-body {
+  border-radius: 18px 18px 6px 18px;
+  border-color: transparent;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--a) 92%, #fff 5%), color-mix(in srgb, var(--b) 75%, var(--a)));
+  color: var(--ink);
+  box-shadow: 0 16px 34px -26px var(--a);
+}
+
+.tmsg.user .tmsg-who,
+.tmsg.user .tmsg-who b {
+  color: color-mix(in srgb, var(--ink) 78%, transparent);
+}
+
+.tmsg.user .tmsg-text code {
+  border-color: color-mix(in srgb, #000 20%, transparent);
+  background: color-mix(in srgb, #000 18%, transparent);
+  color: var(--ink);
+}
+
+.tmsg-who {
+  margin-bottom: 7px;
+  font-size: 10px;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.tmsg-tag {
+  padding: 3px 9px;
+  border: 1px solid color-mix(in srgb, var(--a) 22%, transparent);
+  background: color-mix(in srgb, var(--a) 10%, transparent);
+  font-size: 8.5px;
+  letter-spacing: .1em;
+}
+
+/* ---- Welcome hero ---- */
+.tmsg.welcome {
+  width: min(92%, 780px);
+  max-width: min(92%, 780px);
+}
+
+.tmsg.welcome .tmsg-body {
+  padding: 22px 24px;
+  border-radius: 22px;
+  border-color: color-mix(in srgb, var(--a) 30%, var(--line));
+  background:
+    radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--a) 14%, transparent), transparent 18rem),
+    linear-gradient(145deg, color-mix(in srgb, var(--a) 9%, var(--bg)), color-mix(in srgb, var(--bg) 70%, #101826));
+}
+
+.tw-kicker {
+  display: inline-block;
+  margin-bottom: 7px;
+  color: var(--a);
+  font: 800 9px var(--sans);
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+
+.tmsg.welcome h3 {
+  margin: 0 0 8px;
+  color: var(--fg);
+  font: 800 clamp(20px, 2.4vw, 26px)/1.15 var(--serif);
+  letter-spacing: -.01em;
+}
+
+.tmsg.welcome p {
+  margin: 0 0 6px;
+  color: var(--mut);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.tmsg-sugg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 14px;
+}
+
+.tsugg {
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--a) 30%, var(--line));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--a) 7%, transparent);
+  color: var(--fg);
+  font: 700 11px var(--sans);
+  cursor: pointer;
+  transition: transform .16s, border-color .16s, background .16s, box-shadow .16s;
+}
+
+.tsugg:hover,
+.tsugg:focus-visible {
+  transform: translateY(-2px);
+  border-color: var(--a);
+  background: color-mix(in srgb, var(--a) 16%, transparent);
+  box-shadow: 0 10px 24px -18px var(--a);
+  outline: none;
+}
+
+/* ---- Typing indicator ---- */
+.tutor-typing {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 2px;
+}
+
+.tutor-typing i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--a);
+  animation: tutorType 1.1s ease-in-out infinite;
+}
+
+.tutor-typing i:nth-child(2) { animation-delay: .15s; }
+.tutor-typing i:nth-child(3) { animation-delay: .3s; }
+
+@keyframes tutorType {
+  0%, 60%, 100% { transform: translateY(0); opacity: .35; }
+  30% { transform: translateY(-5px); opacity: 1; }
+}
+
+/* ---- Code blocks ---- */
+.tmsg-code {
+  border-radius: 13px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 76%, #000), color-mix(in srgb, var(--bg) 88%, #000));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 5%, transparent);
+}
+
+.tmsg-code-head {
+  gap: 8px;
+  padding: 8px 12px;
+  background: color-mix(in srgb, var(--a) 6%, transparent);
+}
+
+.tmsg-code-head::before {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: #ff7a90;
+  box-shadow: 12px 0 #ffd36a, 24px 0 #4ade80;
+  content: "";
+  margin-right: 20px;
+}
+
+.tmsg-code-head span { flex: 1; }
+
+.tmsg-copy {
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+  transition: border-color .15s, background .15s, color .15s;
+}
+
+.tmsg-copy:hover {
+  background: color-mix(in srgb, var(--a) 16%, transparent);
+  color: var(--a);
+}
+
+/* ---- Quiz ---- */
+.tquiz {
+  border-radius: 16px;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--a) 10%, transparent), color-mix(in srgb, var(--bg) 78%, #0d1520));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 5%, transparent);
+}
+
+.tquiz-opt {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg) 60%, transparent);
+}
+
+.tquiz-letter {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--a) 10%, transparent);
+}
+
+.tquiz-opt.ok {
+  box-shadow: 0 0 22px -12px #3ddc84;
+}
+
+.tquiz-opt.no {
+  box-shadow: 0 0 22px -12px #ef7a8c;
+}
+
+/* ---- Action chips ---- */
+.tmsg-acts {
+  gap: 6px;
+  margin-top: 11px;
+  padding-top: 9px;
+}
+
+.ta-btn {
+  padding: 6px 10px;
+  transition: transform .15s, border-color .15s, background .15s, box-shadow .15s;
+}
+
+.ta-btn:hover:not(:disabled) {
+  box-shadow: 0 8px 20px -16px var(--a);
+}
+
+/* ---- Composer ---- */
+.tutor-composer {
+  gap: 10px;
+  padding: 14px 20px 16px;
+  border-top-color: color-mix(in srgb, var(--a) 18%, var(--line));
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--bg) 94%, #101826) 30%);
+}
+
+.tutor-quick-bar {
+  gap: 7px;
+  padding-bottom: 1px;
+}
+
+.tq-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 11px;
+  border-color: color-mix(in srgb, var(--a) 20%, var(--line));
+  background: color-mix(in srgb, var(--fg) 3%, transparent);
+  transition: transform .15s, border-color .15s, background .15s, color .15s;
+}
+
+.tq-btn:hover {
+  transform: translateY(-1px);
+}
+
+.tutor-input-row {
+  grid-template-columns: minmax(0, 1fr) 104px;
+  align-items: end;
+  gap: 10px;
+}
+
+.tutor-field {
+  display: flex;
+  min-width: 0;
+}
+
+.tutor-field textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 50px;
+  max-height: 132px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--bg) 72%, #fff 3%);
+  color: var(--fg);
+  font: 500 13.5px/1.55 var(--sans);
+  outline: none;
+  resize: none;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  transition: border-color .16s, box-shadow .16s, background .16s;
+}
+
+.tutor-field textarea::placeholder { color: var(--mut); opacity: .8; }
+
+.tutor-field textarea:focus {
+  border-color: var(--a);
+  background: color-mix(in srgb, var(--bg) 82%, #fff 3%);
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--a) 16%, transparent),
+    0 12px 30px -24px var(--a);
+}
+
+.tutor-input-row .btn,
+.page-tutor #tutorSend {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 104px;
+  height: 50px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--a), color-mix(in srgb, var(--b) 60%, var(--a)));
+  box-shadow: 0 12px 26px -16px var(--a);
+  transition: transform .15s, box-shadow .15s, filter .15s;
+}
+
+.tutor-input-row .btn:hover:not(:disabled),
+.page-tutor #tutorSend:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: saturate(1.08);
+  box-shadow: 0 16px 30px -14px var(--a);
+}
+
+.tutor-compose-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 4px;
+  color: var(--mut);
+  font: 600 10px var(--sans);
+}
+
+#tutorCount {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---- Scroll to newest ---- */
+.tutor-scroll {
+  position: absolute;
+  z-index: 6;
+  right: clamp(16px, 4vw, 40px);
+  bottom: 150px;
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--a) 40%, var(--line));
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--bg) 80%, #fff 4%);
+  color: var(--fg);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 10px 26px -14px #000;
+  transition: transform .15s, border-color .15s, background .15s;
+}
+
+.tutor-scroll:hover {
+  transform: translateY(-2px);
+  border-color: var(--a);
+  background: color-mix(in srgb, var(--a) 12%, var(--bg));
+}
+
+.tutor-scroll[hidden] { display: none; }
+
+/* ---- Sidebar polish ---- */
+.page-tutor .tutor-side {
+  border-color: color-mix(in srgb, var(--a) 16%, var(--line));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 84%, #151e2a), color-mix(in srgb, var(--bg) 90%, #0c1420));
+}
+
+.tt-chip {
+  border-radius: 11px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--fg) 5%, transparent), transparent);
+}
+
+.tt-chip:hover {
+  box-shadow: 0 8px 20px -18px var(--a);
+}
+
+.tutor-guard {
+  border-radius: 14px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--b) 7%, var(--bg)), color-mix(in srgb, var(--bg) 92%, #0c1420));
+}
+
+/* ---- Small screens ---- */
+@media (max-width: 600px) {
+  .tutor-head { min-height: 62px; padding: 9px 10px; }
+  .tutor-bot-badge { width: 40px; height: 40px; border-radius: 13px; }
+  .tutor-bot-badge svg { width: 27px; height: 27px; }
+  .tutor-title-row h2 { font-size: 18px; }
+  .tutor-beta { display: none; }
+  .tutor-status { max-width: 200px; overflow: hidden; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+  .tutor-feed { gap: 12px; padding: 12px 10px; }
+  .tmsg.welcome { width: 100%; max-width: 100%; }
+  .tmsg.welcome .tmsg-body { padding: 15px 14px; border-radius: 16px; }
+  .tmsg.welcome h3 { font-size: 19px; }
+  .tsugg { padding: 7px 10px; font-size: 10px; }
+  .tutor-input-row { grid-template-columns: minmax(0, 1fr) 54px; gap: 6px; }
+  .tutor-field textarea { min-height: 44px; padding: 11px 12px; border-radius: 12px; font-size: 12px; }
+  .tutor-input-row .btn,
+  .page-tutor #tutorSend { width: 54px; height: 44px; padding: 0; border-radius: 12px; }
+  #tutorSend span { display: none; }
+  .tutor-compose-foot { justify-content: flex-end; }
+  .tutor-compose-foot span:first-child { display: none; }
+  .tutor-scroll { right: 14px; bottom: 132px; width: 34px; height: 34px; }
+  .tq-btn { padding: 6px 9px; font-size: 9px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tutor-bot-glow { animation: none !important; }
+  .tutor-typing i { animation: none !important; opacity: .7; }
+  .tmsg { animation: none !important; }
+}
