@@ -25,7 +25,7 @@
   <link rel="stylesheet" href="css/pages/webgame.css?v=30">
   <link rel="stylesheet" href="css/pages/explainers.css?v=14">
   <link rel="stylesheet" href="css/premium.css?v=12">
-  <link rel="stylesheet" href="css/pages/protocol-plus.css?v=1">
+  <link rel="stylesheet" href="css/pages/protocol-plus.css?v=2">
 </head>
 <body data-music="g710" data-activity="Playing the game">
 <div id="dim"></div><div id="achs"></div>
@@ -77,6 +77,7 @@
         <button class="mode-card mode-daily" id="modeDaily" type="button"><span class="mode-icon" aria-hidden="true">&#9788;</span><span class="mode-kicker">SAME PUZZLE FOR ALL</span><b>Daily Protocol</b><small>Three seeded puzzles from today's UTC date. Lives, a timer and a streak multiplier.</small><span class="mode-commands" id="modeDailyCommands"></span></button>
         <button class="mode-card mode-seed" id="modeSeed" type="button"><span class="mode-icon" aria-hidden="true">&#9881;</span><span class="mode-kicker">SHARE A SEED</span><b>Seed Run</b><small>Enter any seed to race the same five random puzzles as a friend.</small><span class="mode-commands" id="modeSeedCommands"></span></button>
         <button class="mode-card mode-bug" id="modeBug" type="button"><span class="mode-icon" aria-hidden="true">&#128027;</span><span class="mode-kicker">REVERSE CODING</span><b>Bug Hunter</b><small>An AI rival wrote the script. Find the planted bug and repair it before time runs out.</small><span class="mode-commands" id="modeBugCommands"></span></button>
+        <button class="mode-card mode-random" id="modeRandom" type="button"><span class="mode-icon" aria-hidden="true">&#127922;</span><span class="mode-kicker">ANY MISSION</span><b>Wildcard Protocol</b><small>A random mission from anywhere in the game - even one you have not unlocked - with double points.</small><span class="mode-commands" id="modeRandomCommands"></span></button>
       </div>
       <div class="mode-best" id="modeBestLine" aria-live="polite"></div>
     </section>
@@ -94,6 +95,15 @@
   </div>
 
   <div id="modeBar" class="mode-bar" hidden></div>
+  <div id="coopPass" class="coop-pass" hidden>
+    <div class="cp-card" role="dialog" aria-modal="true" aria-labelledby="cpTitle">
+      <span class="cp-kicker">Co-op Protocol</span>
+      <div class="cp-players" id="cpPlayers"></div>
+      <h2 id="cpTitle">Pass the device</h2>
+      <p id="cpSub"></p>
+      <button type="button" class="btn cp-ready" id="cpReady">Ready</button>
+    </div>
+  </div>
   <div id="game" class="game" hidden>
     <div class="col">
       <div class="card learn" id="learn"></div>
@@ -129,6 +139,13 @@
   <div class="tt-head"><div><span class="hand">Time-travel debugger</span><h2 id="ttTitle">Scrub your run</h2></div><button type="button" class="tt-close" id="ttClose" aria-label="Close time-travel debugger">×</button></div>
   <div id="ttBody"></div>
 </div></div>
+<div class="modal" id="modeTut" hidden><div class="pan tut-pan" role="dialog" aria-modal="true" aria-labelledby="tutTitle">
+  <button type="button" class="tt-close tut-close" id="tutClose" aria-label="Close tutorial">&times;</button>
+  <span class="hand" id="tutKicker">Quick tutorial</span>
+  <h2 id="tutTitle">Wildcard Protocol</h2>
+  <div class="tut-steps" id="tutSteps"></div>
+  <div class="mode-result"><button type="button" class="primary" id="tutGo">Let's play</button></div>
+</div></div>
 
 <script src="js/explainers.js?v=15"></script>
 <script src="js/tlp-wotd.js?v=14"></script>
@@ -138,6 +155,6 @@
 <script src="js/tlp-lifeline.js?v=13"></script>
 <script src="js/tlp-extras.js?v=13"></script>
 <script src="js/tlp-seeded.js?v=1"></script>
-<script src="js/pages/webgame.js?v=39"></script>
+<script src="js/pages/webgame.js?v=40"></script>
 </body>
 </html>

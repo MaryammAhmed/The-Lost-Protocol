@@ -219,3 +219,294 @@
 @media (prefers-reduced-motion: reduce) {
   .mode-bar, .tt-bot, .tt-chip, .mode-card::after, .tt-btn, .tt-box { animation: none !important; transition: none !important; }
 }
+
+/* ==========================================================================
+   Wildcard, co-op, tutorials and motion
+   ========================================================================== */
+
+/* ---- Wildcard accent ---- */
+.mode-random { --mode-color: #fbbf24; }
+.mb-badge.mb-random { background: #fbbf24; color: #2a1a02; }
+.mb-badge.mb-coop { background: #5eead4; color: #04211d; }
+
+.mb-x2 {
+  padding: 3px 8px;
+  border: 1px solid color-mix(in srgb, #fbbf24 60%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, #fbbf24 14%, transparent);
+  color: #fbbf24;
+  font: 800 10px var(--sans);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  animation: x2Pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes x2Pulse {
+  0%, 100% { box-shadow: 0 0 0 0 transparent; }
+  50% { box-shadow: 0 0 16px -4px color-mix(in srgb, #fbbf24 55%, transparent); }
+}
+
+/* ---- Co-op HUD ---- */
+.mb-coop { display: inline-flex; align-items: center; gap: 6px; }
+
+.mb-player {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+  color: var(--mut);
+  font: 700 11px var(--sans);
+  transition: border-color .2s, background .2s, box-shadow .2s, transform .2s;
+}
+
+.mb-player b { color: var(--fg); }
+.mb-player small { color: var(--mut); font: 800 10px var(--sans); }
+
+.mb-player.on {
+  border-color: color-mix(in srgb, var(--a) 60%, var(--line));
+  background: color-mix(in srgb, var(--a) 14%, transparent);
+  box-shadow: 0 0 18px -8px var(--a);
+  transform: translateY(-1px);
+}
+
+.mb-player.on small { color: var(--a); }
+
+/* ---- HUD reactions ---- */
+.mb-hit { animation: mbHit .4s cubic-bezier(.36, .07, .19, .97); }
+
+@keyframes mbHit {
+  10%, 90% { transform: translateX(-1px); }
+  20%, 80% { transform: translateX(2px); }
+  30%, 50%, 70% { transform: translateX(-3px); }
+  40%, 60% { transform: translateX(3px); }
+}
+
+.mb-pts { animation: ptsPop .45s cubic-bezier(.2, 1.4, .4, 1); }
+
+@keyframes ptsPop {
+  from { opacity: .4; transform: scale(.7); }
+  to { opacity: 1; transform: none; }
+}
+
+.mb-lives i.on { animation: heartBeat 2.6s ease-in-out infinite; }
+.mb-lives i.on:nth-child(2) { animation-delay: .15s; }
+.mb-lives i.on:nth-child(3) { animation-delay: .3s; }
+.mb-lives i.on:nth-child(4) { animation-delay: .45s; }
+
+@keyframes heartBeat {
+  0%, 100% { transform: scale(1); }
+  8% { transform: scale(1.18); }
+  16% { transform: scale(.98); }
+  24% { transform: scale(1.08); }
+  32% { transform: scale(1); }
+}
+
+.mb-stage b { display: inline-block; animation: stagePop .45s cubic-bezier(.2, 1.4, .4, 1); }
+
+@keyframes stagePop {
+  from { opacity: .3; transform: scale(.6); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---- Mode hall entrance and dice ---- */
+.mode-grid .mode-card { animation: modeCardIn .55s cubic-bezier(.2, .8, .2, 1) both; }
+.mode-grid .mode-card:nth-child(1) { animation-delay: .02s; }
+.mode-grid .mode-card:nth-child(2) { animation-delay: .06s; }
+.mode-grid .mode-card:nth-child(3) { animation-delay: .1s; }
+.mode-grid .mode-card:nth-child(4) { animation-delay: .14s; }
+.mode-grid .mode-card:nth-child(5) { animation-delay: .18s; }
+.mode-grid .mode-card:nth-child(6) { animation-delay: .22s; }
+.mode-grid .mode-card:nth-child(7) { animation-delay: .26s; }
+
+@keyframes modeCardIn {
+  from { opacity: 0; transform: translateY(14px) scale(.97); }
+  to { opacity: 1; transform: none; }
+}
+
+.mode-random .mode-icon { display: inline-block; animation: diceRoll 7s ease-in-out infinite; }
+
+@keyframes diceRoll {
+  0%, 84%, 100% { transform: none; }
+  88% { transform: rotate(-14deg); }
+  92% { transform: rotate(12deg); }
+  96% { transform: rotate(-6deg); }
+}
+
+/* ---- Co-op pass-the-device overlay ---- */
+.coop-pass {
+  position: fixed;
+  z-index: 60;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(5, 8, 14, .72);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  animation: cpFade .25s ease both;
+}
+
+.coop-pass[hidden] { display: none !important; }
+
+.cp-card {
+  width: min(520px, 100%);
+  padding: clamp(22px, 4vw, 34px);
+  border: 1px solid color-mix(in srgb, var(--a) 40%, var(--line));
+  border-radius: 24px;
+  background:
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--a) 14%, transparent), transparent 60%),
+    color-mix(in srgb, var(--bg) 90%, #101826);
+  box-shadow: 0 40px 100px -50px #000;
+  text-align: center;
+  animation: cpIn .45s cubic-bezier(.2, 1.2, .4, 1) both;
+}
+
+.cp-kicker {
+  color: var(--a);
+  font: 800 10px var(--sans);
+  letter-spacing: .18em;
+  text-transform: uppercase;
+}
+
+.cp-players {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 14px 0;
+}
+
+.cp-player {
+  display: grid;
+  gap: 2px;
+  padding: 10px 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+  color: var(--fg);
+  font: 700 13px var(--sans);
+  transition: border-color .2s, background .2s, box-shadow .2s, transform .2s;
+}
+
+.cp-player small { color: var(--mut); font-size: 10px; }
+
+.cp-player.on {
+  border-color: var(--a);
+  background: color-mix(in srgb, var(--a) 14%, transparent);
+  box-shadow: 0 0 26px -10px var(--a);
+  transform: scale(1.05);
+}
+
+.cp-vs { color: var(--a); font-size: 18px; }
+
+.cp-card h2 {
+  margin: 6px 0 8px;
+  font: 800 clamp(26px, 4vw, 38px)/1.1 var(--serif);
+}
+
+.cp-card h2 em { color: var(--a); font-style: normal; }
+
+.cp-card p {
+  max-width: 42ch;
+  margin: 0 auto 18px;
+  color: var(--mut);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.cp-ready { min-width: 180px; }
+
+@keyframes cpFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes cpIn { from { opacity: 0; transform: translateY(18px) scale(.96); } to { opacity: 1; transform: none; } }
+
+/* ---- Tutorial modal ---- */
+.tut-pan {
+  position: relative;
+  width: min(560px, 100%);
+  padding: 26px;
+  text-align: left;
+}
+
+.tut-close { position: absolute; top: 14px; right: 14px; }
+
+.tut-pan h2 {
+  margin: 2px 0 14px;
+  font-size: clamp(26px, 4vw, 34px);
+  text-align: left;
+}
+
+.tut-steps { display: grid; gap: 10px; margin-bottom: 18px; }
+
+.tut-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+  animation: tutStep .5s both;
+  animation-delay: calc(var(--i) * .12s + .1s);
+}
+
+.tut-ico {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  place-items: center;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--a) 14%, transparent);
+  color: var(--a);
+  font-size: 19px;
+}
+
+.tut-step b { display: block; color: var(--fg); font: 800 13px var(--sans); }
+.tut-step p { margin: 3px 0 0; color: var(--mut); font-size: 12px; line-height: 1.5; }
+
+@keyframes tutStep {
+  from { opacity: 0; transform: translateX(-10px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---- Co-op result ---- */
+.coop-payoff span.lead {
+  border-color: color-mix(in srgb, #fbbf24 55%, var(--line));
+  background: color-mix(in srgb, #fbbf24 9%, transparent);
+}
+
+.coop-payoff span.lead b { color: #fbbf24; }
+
+.coop-cheer {
+  margin: 0 0 8px;
+  color: var(--a);
+  font: 600 18px var(--hand);
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .mb-mid { row-gap: 6px; }
+  .mb-coop { width: 100%; justify-content: space-between; }
+  .mb-player { flex: 1 1 0; justify-content: center; }
+  .cp-card { border-radius: 18px; }
+  .tut-pan { padding: 22px 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mode-grid .mode-card,
+  .mode-random .mode-icon,
+  .mb-x2,
+  .mb-pts,
+  .mb-stage b,
+  .mb-lives i.on,
+  .coop-pass,
+  .cp-card,
+  .tut-step {
+    animation: none !important;
+  }
+}

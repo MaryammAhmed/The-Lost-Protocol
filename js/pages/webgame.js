@@ -1380,7 +1380,7 @@ function initBinaryLab(){
   binaryArabicDraw=draw;draw();
 }
 // Handle lesson card logic.
-function lessonCard(L,c){const gen=!!(L.gen||GENLV);const ex=(!L.boss&&!gen&&window.TLP_EXPLAIN)?TLP_EXPLAIN.html(c):'';const hand=gen?`<span class="hand">${L.genLabel||(modeRun?modeRun.title:'Challenge')} · ${(window.TLP_SEEDED&&TLP_SEEDED.familyNames[L.family])||'Seeded'}</span>`:`<span class="hand">${CH[c].n} · ${CH[c].t}</span>`;return `${S.li===0&&!gen?sectionArt(c):''}${hand}<span class="diff">${L.df}</span><h2>${L.t}</h2>${ex}<p>${L.learn}</p>${gen?'':binaryLab(c)}<div class="mis"><b>Mission:</b> ${L.mis}</div><button class="btn ghost sm" id="nar">Narrate lesson</button><ul class="goals" id="goals"></ul>`}
+function lessonCard(L,c){const gen=!!(L.gen||GENLV);const ex=(!L.boss&&!gen&&window.TLP_EXPLAIN)?TLP_EXPLAIN.html(c):'';const sub=L.genSub!=null?L.genSub:((window.TLP_SEEDED&&TLP_SEEDED.familyNames[L.family])||'Seeded');const hand=gen?`<span class="hand">${L.genLabel||(modeRun?modeRun.title:'Challenge')} · ${sub}</span>`:`<span class="hand">${CH[c].n} · ${CH[c].t}</span>`;return `${S.li===0&&!gen?sectionArt(c):''}${hand}<span class="diff">${L.df}</span><h2>${L.t}</h2>${ex}<p>${L.learn}</p>${gen?'':binaryLab(c)}<div class="mis"><b>Mission:</b> ${L.mis}</div><button class="btn ghost sm" id="nar">Narrate lesson</button><ul class="goals" id="goals"></ul>`}
 // Handle mount lesson logic.
 function mountLesson(c){const f=$('#ex');if(f&&window.TLP_EXPLAIN)TLP_EXPLAIN.mount(f,c);initBinaryLab()}
 // Handle narration label logic.
@@ -2006,13 +2006,14 @@ function modeLevels(kind){const month=modeMonth(),items=modeCandidates(kind);ret
 function modeRecordKey(kind,seed){if(kind==='daily')return 'tlp-mode-best:daily:'+(seed||'')+':'+PATH+':'+DIFF;if(kind==='seed')return 'tlp-mode-best:seed:'+((window.TLP_SEEDED?TLP_SEEDED.normalizeSeed(seed):String(seed||'').toUpperCase()))+':'+PATH+':'+DIFF;if(kind==='bug')return 'tlp-mode-best:bug:'+modeMonth()+':'+PATH+':'+DIFF;return 'tlp-mode-best:'+kind+':'+modeMonth()+':'+PATH+':'+DIFF}
 // Handle read mode best logic.
 function readModeBest(kind,seed){try{return JSON.parse(localStorage.getItem(modeRecordKey(kind,seed))||'null')}catch(e){return null}}
-/* ==== Seeded challenge modes: Daily Protocol, Seed Run and Bug Hunter ==== */
-const SEEDED_TITLES={daily:'Daily Protocol',seed:'Seed Run',bug:'Bug Hunter'};
-const SEEDED_RULES={daily:{count:3,lives:3,timeLimitMs:110000,hintCost:40},seed:{count:5,lives:3,timeLimitMs:100000,hintCost:40},bug:{count:3,lives:3,timeLimitMs:90000,hintCost:40}};
-function isSeededKind(kind){return kind==='daily'||kind==='seed'||kind==='bug'}
+/* ==== Seeded challenge modes: Daily Protocol, Seed Run, Bug Hunter, Wildcard and Co-op ==== */
+const SEEDED_TITLES={daily:'Daily Protocol',seed:'Seed Run',bug:'Bug Hunter',random:'Wildcard Protocol',coop:'Co-op Protocol'};
+const SEEDED_RULES={daily:{count:3,lives:3,timeLimitMs:110000,hintCost:40},seed:{count:5,lives:3,timeLimitMs:100000,hintCost:40},bug:{count:3,lives:3,timeLimitMs:90000,hintCost:40},random:{count:3,lives:3,timeLimitMs:120000,hintCost:40,rewardMult:2},coop:{count:3,lives:4,timeLimitMs:120000,hintCost:20}};
+function isSeededKind(kind){return kind==='daily'||kind==='seed'||kind==='bug'||kind==='random'||kind==='coop'}
+function seedEsc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function seededMult(streak){return 1+Math.min(Math.max((streak||1)-1,0),4)*0.25}
 function seededFmtMult(m){return 'x'+(Math.round(m*100)/100)}
-function seededShareLink(kind,seed){try{const u=new URL(location.href);u.search='';u.hash='';if(kind==='daily'){u.searchParams.set('mode','daily')}else{u.searchParams.set('seed',seed);if(kind==='bug')u.searchParams.set('mode','bug')}return u.toString()}catch(e){return location.href}}
+function seededShareLink(kind,seed){try{const u=new URL(location.href);u.search='';u.hash='';if(kind==='daily'){u.searchParams.set('mode','daily')}else if(kind==='coop'){u.searchParams.set('coop','1');u.searchParams.set('seed',seed)}else if(kind==='random'){u.searchParams.set('mode','random')}else{u.searchParams.set('seed',seed);if(kind==='bug')u.searchParams.set('mode','bug')}return u.toString()}catch(e){return location.href}}
 let _toastTimer=null;
 function toast(t){try{showToast(t,'ok','OK');if(_toastTimer)clearTimeout(_toastTimer);_toastTimer=setTimeout(hideToast,3200)}catch(e){}}
 function modeShareText(data){const kind=data.kind,seed=data.seed,mult=seededMult(data.maxStreak||1);const lines=['The Lost Protocol - '+SEEDED_TITLES[kind]+' ('+seed+')','Score '+data.points+' - '+data.cleared+'/'+data.total+' stages'+(mult>1?' - best streak '+seededFmtMult(mult):''),(kind==='daily'?('Daily seed '+seed+' - '):'')+seededShareLink(kind,seed)];return lines.join('\n')}
@@ -2021,14 +2022,18 @@ function copyText(text,okMsg){const done=()=>{if(okMsg)toast(okMsg)};const fallb
 function renderModeBar(){
   const bar=$('#modeBar');if(!bar)return;
   if(!modeRun||!modeRun.seedMode||!$('#game')||$('#game').hidden){bar.hidden=true;bar.innerHTML='';return}
-  const R=modeRun.rules,total=modeRun.queue.length,cur=modeRun.index+1;
+  const R=modeRun.rules,total=modeRun.queue.length,cur=modeRun.index+1,co=modeRun.coop||null;
   const hearts=Array.from({length:R.maxLives},function(_,i){return '<i class="'+(i<R.lives?'on':'off')+'" aria-hidden="true">&#9829;</i>'}).join('');
   const mult=seededMult(Math.max(1,R.streak||0));
-  const icon={daily:'&#9788;',seed:'&#9881;',bug:'&#128027;'}[modeRun.kind]||'&#9733;';
+  const icon={daily:'&#9788;',seed:'&#9881;',bug:'&#128027;',random:'&#127922;',coop:'&#129309;'}[modeRun.kind]||'&#9733;';
+  const x2=modeRun.kind==='random'?'<span class="mb-x2" title="Wildcard stages pay double">x2 reward</span>':'';
+  const mid=co
+    ? '<span class="mb-stage">Round <b>'+cur+'</b> / '+total+'</span><span class="mb-lives" aria-label="'+R.lives+' of '+R.maxLives+' team lives left">'+hearts+'</span><span class="mb-coop">'+co.players.map(function(p,i){return '<span class="mb-player'+(i===co.active?' on':'')+'" title="'+seedEsc(p)+'\'s turn"><b>'+seedEsc(p)+'</b><small>'+co.scores[i]+'</small></span>'}).join('')+'</span>'
+    : '<span class="mb-stage">Stage <b>'+cur+'</b> / '+total+'</span><span class="mb-lives" aria-label="'+R.lives+' of '+R.maxLives+' lives left">'+hearts+'</span><span class="mb-streak'+(R.streak>1?' hot':'')+'">Streak <b>'+(R.streak||0)+'</b> &middot; <b>'+seededFmtMult(mult)+'</b></span>';
   bar.hidden=false;
   bar.innerHTML='<div class="mb-left"><span class="mb-badge mb-'+modeRun.kind+'">'+icon+' '+modeRun.title+'</span><span class="mb-seed"><small>seed</small><b>'+modeRun.seed+'</b><button type="button" class="mb-copy" id="mbCopy" title="Copy seed">Copy</button></span></div>'+
-    '<div class="mb-mid"><span class="mb-stage">Stage <b>'+cur+'</b> / '+total+'</span><span class="mb-lives" aria-label="'+R.lives+' of '+R.maxLives+' lives left">'+hearts+'</span><span class="mb-streak'+(R.streak>1?' hot':'')+'">Streak <b>'+(R.streak||0)+'</b> &middot; <b>'+seededFmtMult(mult)+'</b></span></div>'+
-    '<div class="mb-right"><span class="mb-pts">'+modeRun.points+' pts</span><button type="button" class="mb-share" id="mbShare">Share</button></div>';
+    '<div class="mb-mid">'+mid+'</div>'+
+    '<div class="mb-right">'+x2+'<span class="mb-pts">'+modeRun.points+' pts</span><button type="button" class="mb-share" id="mbShare">Share</button></div>';
   const cp=bar.querySelector('#mbCopy');if(cp)cp.onclick=function(){if(modeRun)copyText(modeRun.seed,'Seed copied: '+modeRun.seed)};
   const sh=bar.querySelector('#mbShare');if(sh)sh.onclick=shareSeededRun;
 }
@@ -2036,7 +2041,9 @@ function shareSeededRun(){if(!modeRun||!modeRun.seedMode)return;const R=modeRun.
 // Removes one life in a seeded run and returns a short note to append to the message.
 function seededLoseLife(){
   if(!modeRun||!modeRun.seedMode||modeRun.over)return '';
-  const R=modeRun.rules;R.lives=Math.max(0,(R.lives||0)-1);R.streak=0;R.misses=(R.misses||0)+1;renderModeBar();
+  const R=modeRun.rules;R.lives=Math.max(0,(R.lives||0)-1);R.streak=0;R.misses=(R.misses||0)+1;
+  const bar=$('#modeBar');if(bar){bar.classList.remove('mb-hit');void bar.offsetWidth;bar.classList.add('mb-hit')}
+  renderModeBar();
   if(R.lives<=0){const current=modeRun;current.over=true;S.run=false;stopMissionTimer();setTimeout(function(){if(modeRun===current)endSeededRun(false)},1200);return ' <b>No lives left.</b> Run over.'}
   return ' <b>-1 life</b> ('+R.lives+' left). Streak reset.';
 }
@@ -2062,15 +2069,19 @@ function completeSeededStage(st,n){
   const mult=seededMult(R.streak);
   const hints=R.hints||0;
   const base=Math.max(50,500-n*25+st*50);
-  const earned=Math.max(20,Math.round((base+timeBonus-hints*R.hintCost)*mult));
+  const rewardMult=current.kind==='random'?2:1;
+  const earned=Math.max(20,Math.round((base+timeBonus-hints*R.hintCost)*mult))*rewardMult;
   const elapsed=current.stageT0?Date.now()-current.stageT0:0;
   R.totalTimeMs=(R.totalTimeMs||0)+elapsed;
+  const player=current.coop?current.coop.players[current.coop.active]:'';
+  if(current.coop){current.coop.scores[current.coop.active]=(current.coop.scores[current.coop.active]||0)+earned;current.coop.rounds=(current.coop.rounds||0)+1}
   current.points+=earned;
   current.scripts.push(JSON.parse(JSON.stringify(S.script)));
-  current.stageLog.push({family:L.family,title:L.t,stars:st,blocks:n,points:earned,hints:hints,timeLeft:timeLeft,streak:R.streak,mult:mult,fixNote:L.fixNote||''});
+  current.stageLog.push({family:L.genSub||L.family,title:L.t,player:player,stars:st,blocks:n,points:earned,hints:hints,timeLeft:timeLeft,streak:R.streak,mult:mult,fixNote:L.fixNote||''});
   const bugNote=(current.kind==='bug'&&L.fixNote)?' Rival\'s bug: '+L.fixNote:'';
   stopMissionTimer();
-  msg('<b>Stage '+(current.index+1)+' cleared!</b> +'+earned+' pts &middot; streak '+R.streak+' ('+seededFmtMult(mult)+')'+(hints?' &middot; '+hints+' hint'+(hints>1?'s':'')+' used':'')+'.'+bugNote,'good');
+  try{confetti()}catch(e){}
+  msg('<b>'+(player?seedEsc(player)+' cleared the round!':'Stage '+(current.index+1)+' cleared!')+'</b> +'+earned+' pts'+(rewardMult>1?' &middot; x2 wildcard bonus':'')+(player?' &middot; '+seedEsc(player)+'\'s round':'')+' &middot; streak '+R.streak+' ('+seededFmtMult(mult)+')'+(hints?' &middot; '+hints+' hint'+(hints>1?'s':'')+' used':'')+'.'+bugNote,'good');
   current.index++;
   renderModeBar();
   setTimeout(function(){if(modeRun!==current)return;if(current.index<current.queue.length)showModeStage();else endSeededRun(true)},1800);
@@ -2093,16 +2104,21 @@ function endSeededRun(completed){
   const secs=Math.max(1,Math.round(durationMs/1000));
   const timeTxt=Math.floor(secs/60)+'m '+String(secs%60).padStart(2,'0')+'s';
   const mult=seededMult(record.maxStreak||1);
-  const title=completed?(better?'New personal best!':(kind==='daily'&&old&&old.completed?'Daily complete again':'Run complete!')):'Run over';
-  const sub=completed?'Every stage cleared. Campaign stars, scores and chapter unlocks were left unchanged.':'You ran out of lives. The score you reached is kept as your personal best if it beat your record.';
-  const stageRows=record.stages.map(function(s,i){return '<li><span>'+(i+1)+'. '+((window.TLP_SEEDED&&TLP_SEEDED.familyNames[s.family])||s.family)+'</span><b>+'+s.points+' pts</b></li>'}).join('');
+  const co=current.coop||null;
+  const topScore=co?Math.max(co.scores[0],co.scores[1]):0;
+  const title=kind==='coop'?(completed?(co&&co.scores[0]===co.scores[1]?'Perfect tie!':'Co-op complete!'):'Run over'):(completed?(better?'New personal best!':(kind==='daily'&&old&&old.completed?'Daily complete again':'Run complete!')):'Run over');
+  const sub=kind==='coop'?(completed?'All rounds cleared together. Campaign stars, scores and chapter unlocks were left unchanged.':'You ran out of shared hearts. Try again - you make a great team.'):(completed?'Every stage cleared. Campaign stars, scores and chapter unlocks were left unchanged.':'You ran out of lives. The score you reached is kept as your personal best if it beat your record.');
+  const stageRows=record.stages.map(function(s,i){return '<li><span>'+(i+1)+'. '+(s.player?seedEsc(s.player)+' &middot; ':'')+((window.TLP_SEEDED&&TLP_SEEDED.familyNames[s.family])||s.family)+'</span><b>+'+s.points+' pts</b></li>'}).join('');
+  const payoff=co
+    ? '<div class="payoff seeded-payoff coop-payoff">'+co.players.map(function(p,i){return '<span'+(co.scores[i]===topScore?' class="lead"':'')+'><small>'+seedEsc(p)+'</small><b>'+co.scores[i]+' points</b></span>'}).join('')+'<span><small>Rounds</small><b>'+cleared+' / '+total+'</b></span><span><small>Time</small><b>'+timeTxt+'</b></span><span><small>Hints used</small><b>'+record.hintsUsed+'</b></span></div>'
+    : '<div class="payoff seeded-payoff"><span><small>This run</small><b>'+record.points+' points</b></span><span><small>Stages cleared</small><b>'+cleared+' / '+total+'</b></span><span><small>Best streak</small><b>'+seededFmtMult(mult)+'</b></span><span><small>Time</small><b>'+timeTxt+'</b></span><span><small>Hints used</small><b>'+record.hintsUsed+'</b></span><span><small>Personal best</small><b>'+(best?best.points:record.points)+' pts</b></span></div>';
   $('#pan').innerHTML='<span class="hand">'+titleTxt+' &middot; '+seed+'</span><h2>'+title+'</h2>'+
-    '<div class="payoff seeded-payoff"><span><small>This run</small><b>'+record.points+' points</b></span><span><small>Stages cleared</small><b>'+cleared+' / '+total+'</b></span><span><small>Best streak</small><b>'+seededFmtMult(mult)+'</b></span><span><small>Time</small><b>'+timeTxt+'</b></span><span><small>Hints used</small><b>'+record.hintsUsed+'</b></span><span><small>Personal best</small><b>'+(best?best.points:record.points)+' pts</b></span></div>'+
+    payoff+
     (stageRows?'<ul class="seeded-stages">'+stageRows+'</ul>':'')+
     '<p>'+sub+'</p>'+
-    '<div class="mode-result"><button class="primary" id="srAgain">'+(kind==='bug'?'New Bug Hunter run':kind==='seed'?'Replay this seed':'Try again today')+'</button><button type="button" id="srShare">Copy result</button><button type="button" id="srSeed">Copy seed</button><button type="button" id="srMap">Chapter map</button></div>';
+    '<div class="mode-result"><button class="primary" id="srAgain">'+(kind==='coop'?'Rematch':kind==='random'?'New wildcard run':kind==='bug'?'New Bug Hunter run':kind==='seed'?'Replay this seed':'Try again today')+'</button><button type="button" id="srShare">Copy result</button><button type="button" id="srSeed">Copy seed</button><button type="button" id="srMap">Chapter map</button></div>';
   $('#pan').classList.add('big');$('#res').hidden=false;
-  const again=document.getElementById('srAgain');if(again)again.onclick=function(){$('#res').hidden=true;startMode(kind,false,kind==='bug'?null:seed)};
+  const again=document.getElementById('srAgain');if(again)again.onclick=function(){$('#res').hidden=true;if(kind==='coop')startMode('coop',false,seed,{partner:co?co.players[1]:'A friend'});else startMode(kind,false,(kind==='bug'||kind==='random')?null:seed)};
   const share=document.getElementById('srShare');if(share)share.onclick=function(){copyText(modeShareText(record),'Result copied to clipboard.');share.textContent='Copied!';setTimeout(function(){if(share)share.textContent='Copy result'},1500)};
   const cs=document.getElementById('srSeed');if(cs)cs.onclick=function(){copyText(seed,'Seed copied: '+seed);cs.textContent='Copied!';setTimeout(function(){if(cs)cs.textContent='Copy seed'},1500)};
   const map=document.getElementById('srMap');if(map)map.onclick=function(){$('#res').hidden=true};
@@ -2111,6 +2127,54 @@ function endSeededRun(completed){
 function openSeedModal(){const m=$('#seedModal'),inp=$('#seedInput');if(!m||!inp)return;let last='';try{last=localStorage.getItem('tlp-seed-last')||''}catch(e){}inp.value=(window.TLP_SEEDED&&TLP_SEEDED.normalizeSeed(last))||'';if(!inp.value&&window.TLP_SEEDED)inp.value=TLP_SEEDED.randomSeed();m.hidden=false;setTimeout(function(){inp.focus();inp.select()},40)}
 function closeSeedModal(){const m=$('#seedModal');if(m)m.hidden=true}
 function submitSeedModal(){const inp=$('#seedInput');let seed=inp?String(inp.value||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12):'';if(!seed&&window.TLP_SEEDED)seed=TLP_SEEDED.randomSeed();closeSeedModal();if(seed)startMode('seed',false,seed)}
+/* ==== Wildcard and co-op helpers ==== */
+// Deep clone that keeps functions (levels can carry rule callbacks).
+function cloneLevel(x){if(Array.isArray(x))return x.map(cloneLevel);if(x&&typeof x==='object'){const o={};for(const k in x)o[k]=cloneLevel(x[k]);return o}return x}
+// Every playable (non-boss) campaign mission, locked or not.
+function wildcardPool(){const pool=[];CH.forEach(function(chapter,c){chapter.L.forEach(function(level,l){if(level.boss||!Array.isArray(level.allow))return;pool.push({c:c,l:l})})});return pool}
+// Builds random stages from the whole game, reusing campaign level data
+// without ever touching CH or the player's progress.
+function buildWildcardQueue(seed,count){
+  const pool=modeShuffle(wildcardPool(),'wild:'+seed).slice(0,count||3);
+  return pool.map(function(it){
+    const L=cloneLevel(CH[it.c].L[it.l]);
+    L.gen=true;L.wild=true;L.genLabel='Wildcard Protocol';L.genSub=CH[it.c].t;L.family='wildcard';
+    return {seedMode:true,gen:L,timeLimitMs:SEEDED_RULES.random.timeLimitMs,c:it.c,l:it.l};
+  });
+}
+// Shows the pass-the-device overlay before a co-op round and starts its timer
+// only when the active player says they are ready.
+function prepareCoopStage(){
+  const co=modeRun&&modeRun.coop;if(!co)return;
+  co.active=modeRun.index%co.players.length;
+  renderModeBar();
+  const ov=$('#coopPass');
+  if(!ov){modeRun.stageT0=Date.now();startMissionTimer(modeRun.rules.timeLimitMs);return}
+  const p=co.players[co.active];
+  $('#cpPlayers').innerHTML=co.players.map(function(n,i){return '<span class="cp-player'+(i===co.active?' on':'')+'"><b>'+seedEsc(n)+'</b><small>'+co.scores[i]+' pts</small></span>'}).join('<span class="cp-vs" aria-hidden="true">&#8652;</span>');
+  $('#cpTitle').innerHTML=(modeRun.index?'Pass to ':'')+'<em>'+seedEsc(p)+'</em>'+(modeRun.index?'':' starts!');
+  $('#cpSub').textContent=modeRun.index?('Hand the device to '+p+'. Round '+(modeRun.index+1)+' of '+modeRun.queue.length+' - you share the hearts, so help each other.'):('Round 1 of '+modeRun.queue.length+'. You share the hearts and take turns. Have fun!');
+  ov.hidden=false;
+  const btn=$('#cpReady');
+  if(btn){btn.textContent=modeRun.index?"I'm "+p+" - ready":"Let's go";btn.onclick=function(){ov.hidden=true;modeRun.stageT0=Date.now();startMissionTimer(modeRun.rules.timeLimitMs)}}
+}
+// First-run tutorial for Wildcard. Everything is explained before playing.
+function maybeWildTutorial(){
+  let seen=false;try{seen=!!localStorage.getItem('tlp-wild-seen')}catch(e){}
+  const modal=$('#modeTut');if(seen||!modal)return;
+  const steps=[
+    ['&#127922;','Any mission','A random mission from anywhere in the game can appear - even one you have not unlocked yet.'],
+    ['&#10024;','Double reward','Every Wildcard stage pays x2 points. Streaks stack on top of that.'],
+    ['&#128737;','Your progress is safe','Stars, unlocks and your campaign record never change from a Wildcard run.']
+  ];
+  $('#tutTitle').textContent='Wildcard Protocol';
+  $('#tutKicker').textContent='Quick tutorial';
+  $('#tutSteps').innerHTML=steps.map(function(s,i){return '<div class="tut-step" style="--i:'+i+'"><span class="tut-ico" aria-hidden="true">'+s[0]+'</span><div><b>'+s[1]+'</b><p>'+s[2]+'</p></div></div>'}).join('');
+  modal.hidden=false;
+  const dismiss=function(){modal.hidden=true;try{localStorage.setItem('tlp-wild-seen','1')}catch(e){}};
+  const go=$('#tutGo');if(go)go.onclick=dismiss;
+  const close=$('#tutClose');if(close)close.onclick=dismiss;
+}
 /* ==== Time-travel debugger UI ==== */
 let ttIndex=0,ttTimer=null,ttResumeTimer=false;
 function ttEsc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -2190,31 +2254,41 @@ function renderModeHall(){
   let lastSeed='';try{lastSeed=window.TLP_SEEDED?TLP_SEEDED.normalizeSeed(localStorage.getItem('tlp-seed-last')||''):''}catch(e){}
   bind('modeSeed','modeSeedCommands',lastSeed?['Last: '+lastSeed,'5 puzzles','Share a link']:['Any seed','5 puzzles','Share a link'],openSeedModal);
   bind('modeBug','modeBugCommands',['Reverse coding','3 stages','3 lives'],()=>startMode('bug',false));
+  bind('modeRandom','modeRandomCommands',['Any mission','Even locked','x2 points'],()=>startMode('random',false));
   const reset=document.getElementById('modeResetLabel');if(reset)reset.textContent='Rotation '+modeMonth()+' UTC'+(dailySeed?' - Daily '+dailySeed:'');
   const best=document.getElementById('modeBestLine');
   if(best){
-    const b=readModeBest('monthly'),dBug=readModeBest('bug'),dDaily=dailySeed?readModeBest('daily',dailySeed):null;
+    const b=readModeBest('monthly'),dBug=readModeBest('bug'),dWild=readModeBest('random'),dDaily=dailySeed?readModeBest('daily',dailySeed):null;
     const parts=[];
     if(dDaily)parts.push('Today\'s Daily Protocol best: '+dDaily.points+' pts ('+dDaily.cleared+'/'+(dDaily.total||3)+' stages'+(dDaily.completed?'':' - unfinished')+').');
     else if(dailySeed)parts.push('Today\'s Daily Protocol ('+dailySeed+') has not been played yet.');
     if(dBug)parts.push('Bug Hunter best this month: '+dBug.points+' pts.');
+    if(dWild)parts.push('Wildcard best this month: '+dWild.points+' pts.');
     if(b)parts.push('Monthly Protocol best: '+b.points+' pts.');
     if(!parts.length)parts.push('Monthly puzzles rotate for everyone; personal bests and replays are saved on this device.');
     best.textContent=parts.join(' ');
   }
 }
 // Launch a timed or constrained challenge queue (Debug Rush, Loop Lab, or Monthly Protocol).
-function startMode(kind,replay,seed){
+function startMode(kind,replay,seed,opts){
   try{sessionStorage.removeItem('tlp-resume')}catch(e){}
+  try{document.querySelectorAll('.tour,.coach').forEach(function(x){x.remove()})}catch(e){}
   if(isSeededKind(kind)&&window.TLP_SEEDED){
     const rules=SEEDED_RULES[kind]||SEEDED_RULES.seed;
     let runSeed;
     if(kind==='daily')runSeed=TLP_SEEDED.dailySeed(seed||undefined);
     else if(kind==='seed'){let last='';try{last=localStorage.getItem('tlp-seed-last')||''}catch(e){}runSeed=TLP_SEEDED.normalizeSeed(seed||'')||TLP_SEEDED.normalizeSeed(last)||TLP_SEEDED.randomSeed();try{localStorage.setItem('tlp-seed-last',runSeed)}catch(e){}}
     else runSeed=TLP_SEEDED.normalizeSeed(seed||'')||TLP_SEEDED.randomSeed();
-    const run=TLP_SEEDED.createRun(kind,runSeed,{count:rules.count});
-    modeRun={kind:kind,seedMode:true,title:SEEDED_TITLES[kind],seed:runSeed,queue:run.stages.map(function(s){return {seedMode:true,gen:s.gen,timeLimitMs:rules.timeLimitMs}}),index:0,points:0,scripts:[],stageLog:[],replay:false,saved:null,returnSpot:{c:S.ci,l:S.li},rules:{lives:rules.lives,maxLives:rules.lives,timeLimitMs:rules.timeLimitMs,hintCost:rules.hintCost,streak:0,maxStreak:0,hints:0,hintsTotal:0,misses:0,runT0:Date.now(),totalTimeMs:0,stageT0:0}};
-    showModeStage();return;
+    let queue;
+    if(kind==='random')queue=buildWildcardQueue(runSeed,rules.count);
+    else{
+      const run=TLP_SEEDED.createRun(kind==='coop'?'seed':kind,runSeed,{count:rules.count});
+      queue=run.stages.map(function(s){return {seedMode:true,gen:s.gen,timeLimitMs:rules.timeLimitMs}});
+    }
+    modeRun={kind:kind,seedMode:true,title:SEEDED_TITLES[kind],seed:runSeed,queue:queue,index:0,points:0,scripts:[],stageLog:[],replay:false,saved:null,returnSpot:{c:S.ci,l:S.li},coop:kind==='coop'?{players:['You',(opts&&opts.partner)||'A friend'],active:0,scores:[0,0],rounds:0}:null,rules:{lives:rules.lives,maxLives:rules.lives,timeLimitMs:rules.timeLimitMs,hintCost:rules.hintCost,streak:0,maxStreak:0,hints:0,hintsTotal:0,misses:0,runT0:Date.now(),totalTimeMs:0,stageT0:0}};
+    showModeStage();
+    if(kind==='random')maybeWildTutorial();
+    return;
   }
   GENLV=null;
   const saved=replay?readModeBest(kind):null;const queue=replay&&saved&&Array.isArray(saved.levels)?saved.levels:modeLevels(kind);if(!queue.length){msg('This challenge set is not available yet.','bad');return}modeRun={kind:kind,title:{debug:'Debug Rush',loop:'Loop Lab',monthly:'Monthly Protocol'}[kind]||'Challenge',queue:queue,index:0,points:0,scripts:[],replay:!!replay,saved:saved,returnSpot:{c:S.ci,l:S.li}};showModeStage();
@@ -2226,14 +2300,15 @@ function showModeStage(){
   if(modeRun.seedMode){
     stopMissionTimer();
     GENLV=item.gen;
-    const labels={daily:'Daily Protocol',seed:'Seed Run',bug:'Bug Hunter'};
-    item.gen.genLabel=(modeRun.kind==='bug'?('Bug Hunter - Stage '+(modeRun.index+1)):(labels[modeRun.kind]||'Challenge')+' - '+modeRun.seed);
+    const labels={daily:'Daily Protocol',seed:'Seed Run',bug:'Bug Hunter',random:'Wildcard',coop:'Co-op'};
+    item.gen.genLabel=modeRun.kind==='bug'?('Bug Hunter - Stage '+(modeRun.index+1)):modeRun.kind==='random'?('Wildcard - Stage '+(modeRun.index+1)):modeRun.kind==='coop'?('Co-op - Round '+(modeRun.index+1)):(labels[modeRun.kind]||'Challenge')+' - '+modeRun.seed;
     S.ci=modeRun.returnSpot.c;S.li=0;
     play(S.ci,S.li,true);
     if(modeRun.kind==='bug'&&item.gen.broken&&window.TLP_SEEDED){const mat=TLP_SEEDED.materialize(item.gen.broken,0);S.script=mat.script;S.id=Math.max(S.id,mat.maxId);render()}
-    modeRun.rules.hints=0;modeRun.stageLock=false;modeRun.stageT0=Date.now();
+    modeRun.rules.hints=0;modeRun.stageLock=false;
     renderModeBar();
-    startMissionTimer(modeRun.rules.timeLimitMs);
+    if(modeRun.coop){modeRun.stageT0=0;prepareCoopStage()}
+    else{modeRun.stageT0=Date.now();startMissionTimer(modeRun.rules.timeLimitMs)}
     return;
   }
   GENLV=null;renderModeBar();
@@ -3069,13 +3144,13 @@ async function initGameSession(){
     }else if(want&&SEC.some(s=>s.bonus&&(s.ch.includes(want)||s.boss===want))&&(window.__adminPreview||mainSecs().every(s=>done(s.boss)))){
       try{history.replaceState(null,'',location.pathname)}catch(e){}
       setTimeout(()=>{if(!$('#sc-body'))play(want,0)},80);
-    }else if((params.get('mode')==='daily'||params.get('mode')==='bug'||params.get('mode')==='seed'||params.get('seed'))&&window.TLP_SEEDED){
-      const bm=params.get('mode'),bs=TLP_SEEDED.normalizeSeed(params.get('seed')||'');
-      const bkind=bm==='daily'?'daily':(bm==='bug'?'bug':'seed');
+    }else if((params.get('coop')==='1'||params.get('mode')==='daily'||params.get('mode')==='bug'||params.get('mode')==='seed'||params.get('mode')==='random'||params.get('seed'))&&window.TLP_SEEDED){
+      const bm=params.get('mode'),bs=TLP_SEEDED.normalizeSeed(params.get('seed')||''),bcoop=params.get('coop')==='1';
+      const bkind=bcoop?'coop':bm==='daily'?'daily':(bm==='bug'?'bug':bm==='random'?'random':'seed');
       if(bkind!=='bug'||bs){
         contHandled=true;window.__skipActCine=true;
         try{history.replaceState(null,'',location.pathname)}catch(e){}
-        setTimeout(()=>{if(!$('#sc-body'))startMode(bkind,false,bkind==='daily'?undefined:(bs||undefined))},110);
+        setTimeout(()=>{if(!$('#sc-body'))startMode(bkind,false,bkind==='daily'?undefined:(bs||undefined),bcoop?{partner:params.get('p2')||'A friend'}:undefined)},110);
       }
     }else if(wantContinue&&!window.__adminPreview&&!contHandled){
       contHandled=true;

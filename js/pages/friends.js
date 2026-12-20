@@ -70,6 +70,7 @@ function card(f) {
     '<span class="fdot"><i></i>' + status + '</span>' +
     '<p class="fact">' + esc(detail) + '</p>' +
     '<div class="fcard-actions"><span class="flocal">' + (f.legacy ? 'On this device' : 'Synced friend') + '</span><span class="fcard-buttons">' +
+    '<button class="btn sm coop-invite" type="button" data-coop="' + esc(f.pid) + '" data-name="' + esc(f.name) + '" aria-label="Invite ' + esc(f.name) + ' to co-op">Invite to co-op</button>' +
     (f.learner_id && window.TLP_CHAT && TLP_CHAT.isEnabled() ? '<button class="btn ghost sm" type="button" data-message="' + esc(f.learner_id) + '" data-name="' + esc(f.name) + '" aria-label="Message ' + esc(f.name) + '">Message</button>' : '') +
     '<button class="btn ghost sm danger" type="button" data-del="' + esc(f.pid) + '" data-name="' + esc(f.name) + '" aria-label="Remove ' + esc(f.name) + ' from friends">Remove</button>' +
     '<button class="btn ghost sm" type="button" data-block="' + esc(f.pid) + '" data-name="' + esc(f.name) + '" aria-label="Block ' + esc(f.name) + ' on this device">Block</button>' +
@@ -372,9 +373,49 @@ $('#syncRetry').onclick = async () => {
   } catch (e) { toast(e && e.message ? e.message : 'Could not reconnect. Please try again.'); }
   finally { $('#syncRetry').disabled = false; $('#syncRetry').textContent = 'Retry connection'; }
 };
+// ---- Co-op invitation tutorial ----
+let coopPending = '';
+// Builds a short shareable seed for a co-op run.
+function coopSeed() {
+  const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let out = '';
+  try {
+    const buf = new Uint32Array(6);
+    crypto.getRandomValues(buf);
+    for (let i = 0; i < 6; i++) out += abc[buf[i] % abc.length];
+  } catch (e) {
+    for (let i = 0; i < 6; i++) out += abc[Math.floor(Math.random() * abc.length)];
+  }
+  return out;
+}
+function openCoopTutorial(name) {
+  coopPending = name || 'your friend';
+  const modal = $('#coopModal');
+  if (!modal) return;
+  $('#coopFriend').textContent = coopPending;
+  modal.hidden = false;
+  const start = $('#coopStart');
+  if (start) setTimeout(() => start.focus(), 40);
+}
+function closeCoopTutorial() {
+  const modal = $('#coopModal');
+  if (modal) modal.hidden = true;
+  coopPending = '';
+}
+function startCoop() {
+  const name = coopPending || 'A friend';
+  location.href = 'webgame.html?coop=1&p2=' + encodeURIComponent(name) + '&seed=' + coopSeed();
+}
+const coopModal = $('#coopModal');
+if (coopModal) coopModal.addEventListener('click', (e) => { if (e.target === coopModal) closeCoopTutorial(); });
+if ($('#coopClose')) $('#coopClose').onclick = closeCoopTutorial;
+if ($('#coopCancel')) $('#coopCancel').onclick = closeCoopTutorial;
+if ($('#coopStart')) $('#coopStart').onclick = startCoop;
+
 $('#frList').addEventListener('click', (e) => {
-  const del = e.target.closest('[data-del]'), block = e.target.closest('[data-block]'), report = e.target.closest('[data-report]'), message = e.target.closest('[data-message]');
-  if (message && window.TLP_CHAT) TLP_CHAT.openDm(message.dataset.message).catch((err) => toast(err && err.message ? err.message : 'Could not open chat.'));
+  const del = e.target.closest('[data-del]'), block = e.target.closest('[data-block]'), report = e.target.closest('[data-report]'), message = e.target.closest('[data-message]'), coop = e.target.closest('[data-coop]');
+  if (coop) openCoopTutorial(coop.dataset.name || 'your friend');
+  else if (message && window.TLP_CHAT) TLP_CHAT.openDm(message.dataset.message).catch((err) => toast(err && err.message ? err.message : 'Could not open chat.'));
   else if (del) openSafety('remove', del.dataset.del, del.dataset.name);
   else if (block) openSafety('block', block.dataset.block, block.dataset.name);
   else if (report) openSafety('report', report.dataset.report, report.dataset.name);
@@ -392,7 +433,7 @@ $('#removeNo').onclick = closeSafety;
 $('#removeConfirm').addEventListener('click', (e) => { if (e.target === $('#removeConfirm')) closeSafety(); });
 $('#removeConfirm').addEventListener('keydown', trapSafetyFocus);
 // Register global listener to keep UI state synchronized.
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#removeConfirm').hidden) { e.preventDefault(); closeSafety(); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#removeConfirm').hidden) { e.preventDefault(); closeSafety(); } else if (e.key === 'Escape' && $('#coopModal') && !$('#coopModal').hidden) { e.preventDefault(); closeCoopTutorial(); } });
 $('#removeYes').onclick = async () => {
   if (!pendingRemove) return;
   const pid = pendingRemove, action = pendingAction;
