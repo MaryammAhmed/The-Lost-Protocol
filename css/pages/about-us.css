@@ -1,0 +1,397 @@
+/* ==========================================================================
+   About us - an animated team page for the #/about route.
+   The team photo at assets/team/about-us.jpg is the backdrop; if it is not
+   there yet, the gradient fallback still looks intentional. All motion is
+   disabled under prefers-reduced-motion.
+   ========================================================================== */
+
+#aboutme {
+  position: relative;
+}
+
+.au-scene {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  min-height: clamp(560px, calc(100dvh - 130px), 940px);
+  padding: clamp(26px, 5vw, 72px) clamp(12px, 3vw, 30px);
+  background:
+    radial-gradient(ellipse at 16% 10%, color-mix(in srgb, var(--a) 24%, transparent), transparent 44%),
+    radial-gradient(ellipse at 88% 82%, color-mix(in srgb, var(--b) 20%, transparent), transparent 46%),
+    linear-gradient(160deg, #140b1a, #0a0d16 55%, #190d15);
+}
+
+/* ---- Photo backdrop ---- */
+.au-bg {
+  position: absolute;
+  z-index: -3;
+  inset: -6%;
+  background-image:
+    url('../../assets/team/about-us.jpg'),
+    linear-gradient(160deg, #1d1226, #0a0d16 60%, #1d0e17);
+  background-position: center 30%, center;
+  background-size: cover, cover;
+  background-repeat: no-repeat;
+  filter: saturate(1.05) brightness(.68);
+  animation: auDrift 30s ease-in-out infinite alternate;
+}
+
+.au-bg::after {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(8, 10, 18, .32), rgba(8, 10, 18, .68) 52%, rgba(8, 10, 18, .94)),
+    radial-gradient(ellipse at 50% 42%, transparent 18%, rgba(8, 10, 18, .6) 78%);
+  content: "";
+}
+
+/* ---- Floating colour orbs ---- */
+.au-glow {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.au-glow i {
+  position: absolute;
+  width: 34vmax;
+  height: 34vmax;
+  border-radius: 50%;
+  filter: blur(70px);
+  opacity: .32;
+  animation: auFloat 20s ease-in-out infinite alternate;
+}
+
+.au-glow i:nth-child(1) {
+  top: -14%;
+  left: -10%;
+  background: color-mix(in srgb, var(--a) 70%, transparent);
+}
+
+.au-glow i:nth-child(2) {
+  right: -12%;
+  bottom: -16%;
+  background: color-mix(in srgb, var(--b) 62%, transparent);
+  animation-delay: -6s;
+  animation-duration: 24s;
+}
+
+.au-glow i:nth-child(3) {
+  top: 30%;
+  right: 28%;
+  width: 20vmax;
+  height: 20vmax;
+  background: color-mix(in srgb, #fb7185 45%, transparent);
+  animation-delay: -12s;
+  animation-duration: 18s;
+}
+
+/* ---- Glass card ---- */
+.au-wrap {
+  position: relative;
+  z-index: 1;
+  width: min(940px, 100%);
+  margin-inline: auto;
+}
+
+.au-card {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(24px, 5vw, 54px);
+  border: 1px solid color-mix(in srgb, var(--a) 32%, rgba(255, 255, 255, .12));
+  border-radius: 26px;
+  background: linear-gradient(150deg, rgba(17, 21, 34, .84), rgba(11, 14, 24, .74));
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  backdrop-filter: blur(16px) saturate(1.2);
+  box-shadow:
+    0 44px 100px -56px #000,
+    inset 0 1px 0 rgba(255, 255, 255, .08);
+  text-align: center;
+}
+
+.au-card::after {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(circle, rgba(255, 255, 255, .55) 1px, transparent 1.6px);
+  background-size: 96px 96px;
+  opacity: .14;
+  pointer-events: none;
+  content: "";
+  -webkit-mask-image: radial-gradient(ellipse at 50% 0%, #000, transparent 72%);
+  mask-image: radial-gradient(ellipse at 50% 0%, #000, transparent 72%);
+}
+
+.au-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* ---- Kicker and title ---- */
+.au-kick {
+  display: inline-block;
+  color: var(--a);
+  font: 600 clamp(17px, 2.2vw, 23px) var(--hand);
+  letter-spacing: .02em;
+  opacity: 0;
+  transform: rotate(-1.5deg);
+  animation: auFadeUp .8s .1s cubic-bezier(.2, .8, .2, 1) forwards;
+}
+
+.au-title {
+  margin: 8px 0 20px;
+  color: var(--fg);
+  font: 800 clamp(46px, 9vw, 104px)/.95 var(--serif);
+  letter-spacing: -.03em;
+}
+
+.au-word {
+  display: inline-block;
+  opacity: 0;
+  filter: blur(9px);
+  transform: translateY(26px) rotate(3deg);
+  animation: auWord .9s cubic-bezier(.2, .8, .2, 1) forwards;
+  animation-delay: calc(var(--i) * .14s + .15s);
+}
+
+.au-word-accent {
+  background: linear-gradient(100deg, var(--a), var(--b), #fb7185, var(--a));
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation:
+    auWord .9s cubic-bezier(.2, .8, .2, 1) forwards,
+    auShine 6s linear infinite;
+  animation-delay: calc(var(--i) * .14s + .15s), 0s;
+}
+
+/* ---- Names ---- */
+.au-names {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 9px 12px;
+  margin-bottom: 18px;
+}
+
+.au-name {
+  padding: 7px 16px;
+  border: 1px solid color-mix(in srgb, var(--a) 45%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--a) 9%, transparent);
+  box-shadow: 0 10px 30px -22px var(--a);
+  color: var(--fg);
+  font: 700 clamp(13px, 1.8vw, 16px) var(--sans);
+  letter-spacing: .05em;
+  opacity: 0;
+  animation: auPop .7s cubic-bezier(.2, 1.4, .4, 1) forwards;
+  animation-delay: calc(var(--i) * .16s + .55s);
+}
+
+.au-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--a);
+  opacity: .7;
+}
+
+/* ---- Story trail ---- */
+.au-trail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+  margin: 0 auto 26px;
+  color: var(--mut);
+  font: 700 10.5px var(--sans);
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+
+.au-trail span {
+  opacity: 0;
+  animation: auFadeUp .6s forwards;
+  animation-delay: calc(var(--i) * .12s + .85s);
+}
+
+.au-trail i {
+  color: color-mix(in srgb, var(--a) 72%, transparent);
+  font-style: normal;
+  animation: auArrow 1.7s ease-in-out infinite;
+}
+
+.au-trail i:nth-of-type(2) { animation-delay: .25s; }
+.au-trail i:nth-of-type(3) { animation-delay: .5s; }
+
+/* ---- Story copy ---- */
+.au-copy {
+  max-width: 68ch;
+  margin: 0 auto;
+  text-align: left;
+}
+
+.au-copy p {
+  margin: 0 0 14px;
+  color: color-mix(in srgb, var(--fg) 88%, transparent);
+  font: 400 clamp(14px, 1.6vw, 16.5px)/1.7 var(--sans);
+  opacity: 0;
+  animation: auFadeUp .8s forwards;
+  animation-delay: calc(var(--i) * .14s + 1s);
+}
+
+.au-copy p:first-child {
+  color: var(--fg);
+  font-size: clamp(15px, 1.8vw, 18px);
+  font-weight: 500;
+}
+
+.au-copy em {
+  color: var(--a);
+  font-style: normal;
+  font-weight: 800;
+}
+
+/* ---- Footer ---- */
+.au-foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 12px 0 24px;
+  color: var(--mut);
+  font: 600 12px var(--sans);
+  letter-spacing: .02em;
+  opacity: 0;
+  animation: auFadeUp .8s 1.55s forwards;
+}
+
+.au-heart {
+  color: #fb7185;
+  animation: auHeart 1.8s ease-in-out infinite;
+}
+
+.au-card .btn {
+  display: inline-block;
+  text-decoration: none;
+  opacity: 0;
+  animation: auFadeUp .8s 1.75s forwards;
+}
+
+/* ---- Keyframes ---- */
+@keyframes auDrift {
+  from { transform: scale(1.04) translate3d(-1%, -1%, 0); }
+  to { transform: scale(1.14) translate3d(1%, 1.5%, 0); }
+}
+
+@keyframes auFloat {
+  from { transform: translate3d(-4%, -2%, 0) scale(.95); }
+  to { transform: translate3d(4%, 5%, 0) scale(1.12); }
+}
+
+@keyframes auWord {
+  to { opacity: 1; filter: blur(0); transform: none; }
+}
+
+@keyframes auShine {
+  to { background-position: -240% 0; }
+}
+
+@keyframes auPop {
+  from { opacity: 0; transform: translateY(12px) scale(.9); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes auFadeUp {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes auArrow {
+  0%, 100% { transform: translateX(0); opacity: .45; }
+  50% { transform: translateX(3px); opacity: 1; }
+}
+
+@keyframes auHeart {
+  0%, 100% { transform: scale(1); }
+  30% { transform: scale(1.28); }
+  60% { transform: scale(.95); }
+}
+
+/* ---- Responsive ---- */
+@media (max-width: 640px) {
+  .au-scene {
+    min-height: auto;
+    padding: 22px 10px 34px;
+  }
+
+  .au-bg {
+    background-position: center 22%, center;
+  }
+
+  .au-card {
+    padding: 24px 17px 26px;
+    border-radius: 20px;
+  }
+
+  .au-title {
+    margin-bottom: 16px;
+  }
+
+  .au-names {
+    gap: 7px 9px;
+  }
+
+  .au-dot {
+    display: none;
+  }
+
+  .au-name {
+    padding: 6px 12px;
+  }
+
+  .au-trail {
+    margin-bottom: 20px;
+    font-size: 9.5px;
+    letter-spacing: .06em;
+  }
+
+  .au-copy p {
+    line-height: 1.65;
+  }
+
+  .au-foot {
+    font-size: 11px;
+  }
+}
+
+/* ---- Reduced motion ---- */
+@media (prefers-reduced-motion: reduce) {
+  .au-bg,
+  .au-glow i,
+  .au-kick,
+  .au-word,
+  .au-name,
+  .au-trail span,
+  .au-trail i,
+  .au-copy p,
+  .au-foot,
+  .au-heart,
+  .au-card .btn {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
+
+  .au-word-accent {
+    background: none;
+    color: var(--a);
+  }
+}

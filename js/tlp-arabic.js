@@ -3204,7 +3204,7 @@
   "What you will learn": "ما الذي ستتعلّمه",
   "Try it without an account": "جرّبها بدون حساب",
   "Guest play saves in this browser. Sign in whenever you want your stars and scores on the leaderboards.": "يُحفظ لعب الضيف في هذا المتصفح. سجّل الدخول متى شئت لوضع نجومك ونتائجك في لوحات المتصدرين.",
-  "About me": "عني",
+  "About us": "\u0645\u0646 \u0646\u062D\u0646",
   "Feedback": "الملاحظات",
   "replay intro": "أعد المقدمة",
   "The Lost Protocol, an interactive educational game by Joumana Amir Eldeeb": "The Lost Protocol، لعبة تعليمية تفاعلية من إعداد Joumana Amir Eldeeb",
