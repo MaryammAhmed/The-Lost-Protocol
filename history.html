@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" type="image/svg+xml" href="assets/brand/icon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/brand/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="assets/brand/favicon-16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/brand/apple-touch-icon.png">
+<meta name="theme-color" content="#080d16">
+<title>History Lab - The Lost Protocol</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,800;1,9..144,800&family=DM+Sans:wght@400;500;700&family=Caveat:wght@600&display=swap" rel="stylesheet">
+<script src="js/theme.js?v=15"></script>
+<link rel="stylesheet" href="css/style.css?v=34">
+<link rel="stylesheet" href="css/pages/history.css?v=1">
+</head>
+<body class="page-history" data-activity="Exploring the history of the internet">
+<div class="hist-noise" aria-hidden="true"></div>
+<div class="wrap hist-wrap">
+  <header class="hist-top">
+    <a class="hist-brand" href="webgame.html"><b>The Lost Protocol</b><span>History Lab</span></a>
+    <div class="hist-actions">
+      <button class="hist-btn" id="soundBtn" type="button" aria-pressed="true" title="Toggle sound effects">&#9834; Sound on</button>
+      <button class="hist-btn" id="narrBtn" type="button" aria-pressed="false" title="Toggle narration">&#9654; Narrate off</button>
+      <button class="themetog" type="button" role="switch" aria-checked="true" aria-label="Switch to light theme" title="Switch to light theme"><span class="t-sun"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4"/></svg></span><span class="t-moon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg></span></button>
+      <a class="hist-btn" href="webgame.html">Back to game</a>
+    </div>
+  </header>
+
+  <main class="hist-main">
+    <section class="hist-hero">
+      <span class="hist-kicker">from vacuum tubes to AI</span>
+      <h1>How the internet learned to <em>think</em></h1>
+      <p>Scroll the timeline, open an era and meet the people who built the machines we code on. Every card carries a "meanwhile" - the music and moments happening in the same year.</p>
+      <div class="hist-hero-tags"><span>14 milestones</span><span>1936 - today</span><span>tap a card to hear it</span></div>
+    </section>
+
+    <nav class="hist-bar-wrap" aria-label="History timeline">
+      <div class="hist-bar" id="histBar">
+        <div class="hist-fill" id="histFill"></div>
+      </div>
+    </nav>
+
+    <section class="hist-list" id="histList" aria-live="polite"></section>
+
+    <section class="hist-outro">
+      <span class="hist-kicker">your turn</span>
+      <h2>The next entry is written in code you write.</h2>
+      <p>Open The Lost Protocol, solve a mission and come back to teach Unison Jr what you learned.</p>
+      <a class="btn" href="webgame.html">Play a mission</a>
+    </section>
+  </main>
+</div>
+
+<aside class="unison-jr" id="jr" aria-label="Unison Jr, your study companion">
+  <div class="jr-panel" id="jrPanel" hidden>
+    <header class="jr-head"><div><b>Unison Jr</b><span>your little student</span></div><button class="jr-x" id="jrClose" type="button" aria-label="Close Unison Jr">&times;</button></header>
+    <div class="jr-face-mini" aria-hidden="true"><span class="jr-eye l"></span><span class="jr-eye r"></span><span class="jr-mouth"></span></div>
+    <div class="jr-sub" id="jrSub" role="status" aria-live="polite">Hi! I am Unison Jr. Teach me something from the timeline and I will remember it.</div>
+    <div class="jr-memory" id="jrMemory" aria-label="What Unison Jr has learned"></div>
+    <form class="jr-form" id="jrForm" autocomplete="off">
+      <input id="jrInput" type="text" maxlength="160" placeholder="Teach me a fact..." aria-label="Teach Unison Jr a fact">
+      <button class="btn sm" type="submit">Teach</button>
+    </form>
+    <div class="jr-acts">
+      <button class="jr-act" id="jrTalk" type="button">&#127908; Talk</button>
+      <button class="jr-act" id="jrCall" type="button">&#128222; Call</button>
+    </div>
+  </div>
+  <button class="jr-orb" id="jrOrb" type="button" aria-label="Open Unison Jr" aria-expanded="false">
+    <span class="jr-antenna" aria-hidden="true"></span>
+    <span class="jr-face" aria-hidden="true"><i class="jr-eye l"></i><i class="jr-eye r"></i><i class="jr-mouth"></i></span>
+    <span class="jr-ring" aria-hidden="true"></span>
+  </button>
+</aside>
+
+<div class="jr-call" id="jrCallOverlay" aria-modal="true" role="dialog" aria-labelledby="jrCallTitle" hidden>
+  <div class="jr-call-card">
+    <div class="jr-call-avatar" aria-hidden="true"><span class="jr-antenna"></span><span class="jr-face"><i class="jr-eye l"></i><i class="jr-eye r"></i><i class="jr-mouth"></i></span><span class="jr-ring"></span></div>
+    <h2 id="jrCallTitle">Calling Unison Jr</h2>
+    <p class="jr-call-state" id="jrCallState">Ringing...</p>
+    <div class="jr-call-sub" id="jrCallSub" aria-live="polite"></div>
+    <form class="jr-call-reply" id="jrCallForm" autocomplete="off"><input id="jrCallInput" type="text" maxlength="160" placeholder="Say something..."><button class="btn sm" type="submit">Reply</button></form>
+    <button class="btn ghost" id="jrHangup" type="button">Hang up</button>
+  </div>
+</div>
+
+<script src="js/pages/history.js?v=1"></script>
+</body>
+</html>

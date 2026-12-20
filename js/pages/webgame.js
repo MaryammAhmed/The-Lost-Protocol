@@ -3504,3 +3504,138 @@ initGameSession();
  // Expose the public module interface on window.
  window.TLP_CONSOLE={open:open,close:close,run:run};
 })();
+
+/* ==== Workspace layout studio ==== */
+// Lets a learner resize, reorder and reset the three game columns. The layout
+// is stored locally and re-applied on every visit.
+const LY_KEY='tlp-layout-v1';
+const LY_DEFAULT={order:[0,1,2],cols:[.9,1.1,1.2]};
+let LY=null,LY_COLS=[],lyDrag=null;
+function lyLoad(){
+  try{
+    const raw=JSON.parse(localStorage.getItem(LY_KEY)||'null');
+    if(raw&&Array.isArray(raw.order)&&raw.order.length===3&&raw.order.every(n=>n>=0&&n<3)&&Array.isArray(raw.cols)&&raw.cols.length===3&&raw.cols.every(n=>isFinite(n)&&n>0))return{order:raw.order.slice(),cols:raw.cols.map(Number)};
+  }catch(e){}
+  return JSON.parse(JSON.stringify(LY_DEFAULT));
+}
+function lySave(){try{localStorage.setItem(LY_KEY,JSON.stringify(LY))}catch(e){}}
+function lyVisible(){const g=$('#game');return g&&!g.hidden}
+function lyApply(){
+  const game=$('#game');if(!game||!LY)return;
+  LY.order.forEach(i=>{if(LY_COLS[i])game.appendChild(LY_COLS[i])});
+  if(innerWidth>1100)game.style.gridTemplateColumns=LY.cols.map(f=>'minmax(190px,'+f+'fr)').join(' ');
+  else game.style.gridTemplateColumns='';
+  requestAnimationFrame(lyPlaceSplitters);
+}
+function lyEnsureSplitters(){
+  const game=$('#game');if(!game)return;
+  if(game.querySelectorAll('.ly-split').length===2)return;
+  for(let i=0;i<2;i++){
+    const d=document.createElement('div');
+    d.className='ly-split';d.dataset.i=i;d.setAttribute('aria-hidden','true');
+    d.innerHTML='<span></span>';
+    d.addEventListener('pointerdown',lyStartDrag);
+    game.appendChild(d);
+  }
+}
+function lyPlaceSplitters(){
+  const game=$('#game');if(!game)return;
+  const sp=[...game.querySelectorAll('.ly-split')];
+  const edit=document.body.classList.contains('ly-mode');
+  if(!edit||!lyVisible()||innerWidth<=1100){sp.forEach(x=>{x.style.display='none'});return}
+  const gr=game.getBoundingClientRect();
+  const cols=[...game.querySelectorAll(':scope > .col')];
+  sp.forEach((x,i)=>{
+    const a=cols[i],b=cols[i+1];
+    if(!a||!b){x.style.display='none';return}
+    const r1=a.getBoundingClientRect(),r2=b.getBoundingClientRect();
+    x.style.display='block';
+    x.style.left=((r1.right+r2.left)/2-gr.left-7)+'px';
+  });
+}
+function lyStartDrag(e){
+  if(innerWidth<=1100)return;
+  const game=$('#game');if(!game)return;
+  e.preventDefault();
+  const cols=[...game.querySelectorAll(':scope > .col')];
+  lyDrag={i:+e.currentTarget.dataset.i,startX:e.clientX,widths:cols.map(c=>c.getBoundingClientRect().width)};
+  try{e.currentTarget.setPointerCapture(e.pointerId)}catch(x){}
+  document.body.classList.add('ly-dragging');
+}
+document.addEventListener('pointermove',e=>{
+  if(!lyDrag)return;
+  const dx=e.clientX-lyDrag.startX;
+  const w=lyDrag.widths.slice();
+  w[lyDrag.i]=Math.max(190,w[lyDrag.i]+dx);
+  w[lyDrag.i+1]=Math.max(190,w[lyDrag.i+1]-dx);
+  const sum=w.reduce((a,b)=>a+b,0);
+  LY.cols=w.map(x=>x/sum*3.2);
+  lyApply();
+});
+document.addEventListener('pointerup',()=>{
+  if(!lyDrag)return;
+  lyDrag=null;
+  document.body.classList.remove('ly-dragging');
+  lySave();lyRenderPanel();
+});
+function lyRenderPanel(){
+  if(!LY)return;
+  const names=['Lesson','Stage','Workspace'];
+  const box=$('#lyCols');
+  if(box){
+    box.innerHTML=LY.order.map((orig,pos)=>'<div class="ly-col"><b>'+(pos+1)+'. '+names[orig]+'</b><span class="ly-move"><button type="button" data-pos="'+pos+'" data-move="-1" aria-label="Move this section left"'+(pos===0?' disabled':'')+'>&#8592;</button><button type="button" data-pos="'+pos+'" data-move="1" aria-label="Move this section right"'+(pos===2?' disabled':'')+'>&#8594;</button></span></div>').join('');
+    box.querySelectorAll('[data-move]').forEach(b=>b.onclick=()=>{
+      const p=+b.dataset.pos,q=p+(+b.dataset.move);
+      if(q<0||q>2)return;
+      const tmp=LY.order[p];LY.order[p]=LY.order[q];LY.order[q]=tmp;
+      lyApply();lySave();lyRenderPanel();snd('tick');
+    });
+  }
+  const wbox=$('#lyWidths');
+  if(wbox){
+    wbox.innerHTML='<span class="lab">Column width'+(innerWidth<=1100?' (wide screens only)':'')+'</span>'+LY.cols.map((f,i)=>'<label><span>Column '+(i+1)+'</span><input type="range" min="30" max="220" value="'+Math.round(f*100)+'" data-w="'+i+'"><output>'+Math.round(f/3.2*100)+'%</output></label>').join('');
+    wbox.querySelectorAll('[data-w]').forEach(inp=>inp.oninput=()=>{
+      LY.cols[+inp.dataset.w]=+inp.value/100;
+      const out=inp.parentElement.querySelector('output');
+      const sum=LY.cols.reduce((a,b)=>a+b,0);
+      if(out)out.textContent=Math.round(LY.cols[+inp.dataset.w]/sum*100)+'%';
+      lyApply();lySave();
+    });
+  }
+}
+function lyOpenPanel(){
+  if(!LY)return;
+  document.body.classList.add('ly-mode');
+  lyEnsureSplitters();
+  const modal=$('#layoutModal');
+  if(modal)modal.hidden=false;
+  let seen=false;try{seen=!!localStorage.getItem('tlp-layout-tut')}catch(e){}
+  const tut=$('#lyTut');if(tut)tut.hidden=seen;
+  lyRenderPanel();
+  requestAnimationFrame(()=>{lyApply();lyPlaceSplitters()});
+  snd('tick');
+}
+function lyClosePanel(){
+  document.body.classList.remove('ly-mode');
+  const modal=$('#layoutModal');if(modal)modal.hidden=true;
+  const game=$('#game');
+  if(game)game.querySelectorAll('.ly-split').forEach(x=>{x.style.display='none'});
+}
+function lyReset(){
+  LY=JSON.parse(JSON.stringify(LY_DEFAULT));
+  lyApply();lySave();lyRenderPanel();
+}
+function lyInit(){
+  LY_COLS=[...document.querySelectorAll('#game > .col')];
+  if(LY_COLS.length!==3)return;
+  LY=lyLoad();
+  lyApply();
+  const lb=$('#layoutBtn');if(lb)lb.onclick=lyOpenPanel;
+  const lc=$('#lyClose');if(lc)lc.onclick=lyClosePanel;
+  const ld=$('#lyDone');if(ld)ld.onclick=lyClosePanel;
+  const lr=$('#lyReset');if(lr)lr.onclick=lyReset;
+  const tg=$('#lyTutGo');
+  if(tg)tg.onclick=()=>{const tut=$('#lyTut');if(tut)tut.hidden=true;try{localStorage.setItem('tlp-layout-tut','1')}catch(e){};lyRenderPanel()};
+  window.addEventListener('resize',()=>{lyApply();lyPlaceSplitters()});
+}
+lyInit();
