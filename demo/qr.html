@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scan to play - The Lost Protocol</title>
+<style>
+  :root { --bg: #0a0e16; --fg: #eef3fb; --mut: #9aa8bf; --a: #5abced; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  * { box-sizing: border-box; }
+  body { display: grid; min-height: 100vh; margin: 0; padding: 24px; place-items: center; background: radial-gradient(circle at 50% 0%, rgba(90,188,237,.16), transparent 30rem), var(--bg); color: var(--fg); text-align: center; }
+  main { padding: 30px clamp(20px, 5vw, 44px); border: 1px solid #26334a; border-radius: 26px; background: #111826; box-shadow: 0 40px 100px -60px #000; }
+  h1 { margin: 0 0 4px; font: 800 clamp(26px, 5vw, 38px)/1.1 Georgia, serif; }
+  p { margin: 0 0 18px; color: var(--mut); font-size: 14px; }
+  #qr { display: inline-grid; padding: 14px; border-radius: 18px; background: #fff; }
+  #qr svg { display: block; width: min(300px, 70vw); height: auto; }
+  code { display: inline-block; margin-top: 16px; padding: 7px 12px; border: 1px solid #26334a; border-radius: 999px; color: var(--a); font: 600 11px ui-monospace, Consolas, monospace; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Scan to play</h1>
+  <p>The Lost Protocol - no install, guest friendly.</p>
+  <div id="qr" aria-label="QR code linking to the game"></div>
+  <br>
+  <code>the-lost-protocol-v2.vercel.app/webgame.html</code>
+</main>
+<script src="../js/vendor/qrcode.js"></script>
+<script>
+  var url = 'https://the-lost-protocol-v2.vercel.app/webgame.html';
+  try {
+    var qr = qrcode(5, 'M');
+    qr.addData(url);
+    qr.make();
+    document.getElementById('qr').innerHTML = qr.createSvgTag(8, 0);
+  } catch (e) {
+    document.getElementById('qr').textContent = url;
+  }
+</script>
+</body>
+</html>

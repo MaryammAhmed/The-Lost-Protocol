@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pilot quiz - The Lost Protocol</title>
+<style>
+  :root { --bg: #0a0e16; --pan: #111826; --line: #26334a; --fg: #eef3fb; --mut: #9aa8bf; --a: #5abced; --ok: #4ade80; --bad: #fb7185; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; padding: 24px 14px 60px; background: radial-gradient(circle at 15% 0%, rgba(90,188,237,.14), transparent 32rem), var(--bg); color: var(--fg); }
+  main { width: min(680px, 100%); margin: 0 auto; }
+  h1 { margin: 0 0 4px; font: 800 30px/1.1 Georgia, serif; }
+  .lead { margin: 0 0 20px; color: var(--mut); font-size: 14px; }
+  .pan { padding: 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--pan); box-shadow: 0 30px 80px -50px #000; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 16px; }
+  label { display: grid; gap: 5px; color: var(--mut); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+  input[type="text"] { min-height: 42px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: #0b111c; color: var(--fg); font-size: 14px; }
+  .seg { display: inline-flex; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: #0b111c; }
+  .seg button { min-height: 34px; padding: 0 16px; border: 0; border-radius: 999px; background: transparent; color: var(--mut); font-weight: 800; font-size: 12px; cursor: pointer; }
+  .seg button.on { background: var(--a); color: #06131d; }
+  .q { padding: 14px 0 4px; border-top: 1px solid var(--line); }
+  .q:first-of-type { border-top: 0; }
+  .q h2 { margin: 0 0 10px; font-size: 15px; line-height: 1.4; }
+  .opts { display: grid; gap: 7px; }
+  .opt { display: flex; gap: 9px; align-items: flex-start; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; background: #0b111c; font-size: 13px; line-height: 1.4; cursor: pointer; transition: border-color .15s, background .15s; }
+  .opt:hover { border-color: var(--a); }
+  .opt input { margin-top: 2px; accent-color: var(--a); }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 18px; }
+  button.primary { min-height: 44px; padding: 0 22px; border: 0; border-radius: 12px; background: linear-gradient(135deg, var(--a), #a78bfa); color: #06131d; font-weight: 800; font-size: 13px; cursor: pointer; }
+  .out { margin-top: 16px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: #0b111c; }
+  .out[hidden] { display: none; }
+  .score { font: 800 26px Georgia, serif; }
+  .score.good { color: var(--ok); }
+  .score.mid { color: #fbbf24; }
+  .score.low { color: var(--bad); }
+  textarea { width: 100%; min-height: 60px; margin-top: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: #070b12; color: var(--fg); font: 12px ui-monospace, Consolas, monospace; resize: vertical; }
+  .note { color: var(--mut); font-size: 11px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Pilot quiz</h1>
+  <p class="lead">Five quick questions before and after playing The Lost Protocol. No account, no data leaves this device.</p>
+  <div class="pan">
+    <div class="row">
+      <label>Participant code
+        <input id="who" type="text" maxlength="12" placeholder="P1" autocomplete="off">
+      </label>
+      <div class="seg" role="group" aria-label="Quiz timing">
+        <button type="button" id="preBtn" class="on">Before</button>
+        <button type="button" id="postBtn">After</button>
+      </div>
+    </div>
+    <form id="quiz">
+      <div id="questions"></div>
+      <div class="actions">
+        <button type="submit" class="primary" id="finish">Finish</button>
+        <span class="note" id="status"></span>
+      </div>
+    </form>
+    <div class="out" id="out" hidden>
+      <div class="score" id="score"></div>
+      <p class="note" id="msg"></p>
+      <label>CSV line (paste it into pilot/results.csv)
+        <textarea id="csv" readonly></textarea>
+      </label>
+    </div>
+  </div>
+</main>
+<script>
+(function () {
+  var QUESTIONS = [
+    { q: 'What does a variable do in a program?', opts: ['Stores a value under a name', 'Repeats a block forever', 'Draws the robot on screen', 'Deletes your code'], ans: 0 },
+    { q: 'A loop repeats 3 times, and inside it another loop repeats 2 times. How many times does the inner block run in total?', opts: ['2', '3', '6', '9'], ans: 2 },
+    { q: 'What does an if block decide?', opts: ['How fast the code runs', 'Whether its blocks run, based on a condition', 'Which colour the robot is', 'How many variables exist'], ans: 1 },
+    { q: 'What is the number 13 written in binary?', opts: ['1011', '1101', '1110', '1001'], ans: 1 },
+    { q: 'Why do programmers use a loop?', opts: ['To avoid writing the same block many times', 'To make the program slower', 'To hide errors from the computer', 'To change the language of the code'], ans: 0 }
+  ];
+  var mode = 'pre';
+  var $ = function (s) { return document.querySelector(s); };
+  $('#questions').innerHTML = QUESTIONS.map(function (item, qi) {
+    return '<section class="q"><h2>' + (qi + 1) + '. ' + item.q + '</h2><div class="opts">' +
+      item.opts.map(function (o, oi) {
+        return '<label class="opt"><input type="radio" name="q' + qi + '" value="' + oi + '"><span>' + o + '</span></label>';
+      }).join('') + '</div></section>';
+  }).join('');
+  function setMode(next) {
+    mode = next;
+    $('#preBtn').classList.toggle('on', mode === 'pre');
+    $('#postBtn').classList.toggle('on', mode === 'post');
+  }
+  $('#preBtn').onclick = function () { setMode('pre'); };
+  $('#postBtn').onclick = function () { setMode('post'); };
+  $('#quiz').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var who = ($('#who').value || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '') || 'P1';
+    var answers = [];
+    for (var i = 0; i < QUESTIONS.length; i++) {
+      var picked = document.querySelector('input[name="q' + i + '"]:checked');
+      if (!picked) { $('#status').textContent = 'Please answer question ' + (i + 1) + '.'; return; }
+      answers.push(Number(picked.value));
+    }
+    var score = answers.filter(function (a, i) { return a === QUESTIONS[i].ans; }).length;
+    $('#status').textContent = '';
+    var out = $('#out');
+    out.hidden = false;
+    var el = $('#score');
+    el.textContent = score + ' / ' + QUESTIONS.length;
+    el.className = 'score ' + (score >= 4 ? 'good' : score >= 2 ? 'mid' : 'low');
+    $('#msg').textContent = mode === 'pre' ? 'Before-game score recorded.' : 'After-game score recorded.';
+    $('#csv').value = who + ',' + (mode === 'pre' ? score : '') + ',' + (mode === 'post' ? score : '') + ',';
+    $('#csv').select();
+  });
+})();
+</script>
+</body>
+</html>
