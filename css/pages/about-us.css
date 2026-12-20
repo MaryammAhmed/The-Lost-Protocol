@@ -193,6 +193,25 @@
   animation-delay: calc(var(--i) * .16s + .55s);
 }
 
+.au-team {
+  margin: 12px 0 0;
+  color: var(--mut);
+  font: 700 10px var(--sans);
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  opacity: 0;
+  animation: auFadeUp .7s .95s forwards;
+}
+
+.au-team b {
+  background: linear-gradient(100deg, var(--a), var(--b));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-weight: 900;
+  letter-spacing: .08em;
+}
+
 /* ---- Story trail ---- */
 .au-trail {
   display: flex;
@@ -430,6 +449,7 @@
   .au-glow i,
   .au-photo,
   .au-kick,
+  .au-team,
   .au-word,
   .au-name,
   .au-trail span,

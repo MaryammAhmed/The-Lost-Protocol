@@ -447,11 +447,12 @@ el.innerHTML=`<div class="au-scene">
             <span class="au-name" style="--i:1">Raghad</span>
             <span class="au-name" style="--i:2">Maryam</span>
           </div>
+          <p class="au-team">Team <b>The Lost Protocol</b></p>
         </div>
       </div>
       <div class="au-trail" aria-hidden="true"><span style="--i:0">first day</span><i>&#8594;</i><span style="--i:1">Python lectures</span><i>&#8594;</i><span style="--i:2">late nights</span><i>&#8594;</i><span style="--i:3">this game</span></div>
       <div class="au-copy">${US.lines.map((t,i)=>`<p style="--i:${i}">${t}</p>`).join('')}</div>
-      <div class="au-foot"><span class="au-heart" aria-hidden="true">&#9829;</span> Three friends, one protocol, and a lot of Python.</div>
+      <div class="au-foot"><span class="au-heart" aria-hidden="true">&#9829;</span> Team The Lost Protocol &middot; three friends, one protocol, and a lot of Python.</div>
       <a class="btn" href="#/">&larr; Back to the game</a>
     </article>
   </div>
