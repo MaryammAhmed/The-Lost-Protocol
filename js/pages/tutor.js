@@ -1240,7 +1240,8 @@
         '<button type="button" class="ta-btn" data-mode="analogy">Analogy</button>' +
         '<button type="button" class="ta-btn" data-mode="quiz">Quiz Me</button>' +
         '<button type="button" class="ta-btn" data-mode="deep">Go Deeper</button>' +
-        '</div>';
+        '</div>' +
+        '<div class="thint" data-level="0"><span class="thint-label">Hint ladder</span><span class="thint-dots" aria-hidden="true"><i></i><i></i><i></i></span><button type="button" class="thint-btn">Stuck? Get a hint</button></div>';
     }
 
     var suggHtml = '';
@@ -1261,6 +1262,7 @@
     wireQuizHandlers(body);
     wireActionButtons(body);
     wireSuggestions(body);
+    wireHintLadder(body);
     return row;
   }
 
@@ -1600,6 +1602,31 @@
           askTutor(labels[mode] || 'Explain the previous concept again', { preserveTopic: true });
         };
       });
+    });
+  }
+
+  // Wires the three-step hint ladder: a nudge, then a clue, then a partial
+  // worked answer, each one a separate, increasingly specific AI request.
+  function wireHintLadder(container) {
+    container.querySelectorAll('.thint').forEach(function (box) {
+      var level = 0;
+      var btn = box.querySelector('.thint-btn');
+      var dots = box.querySelectorAll('.thint-dots i');
+      if (!btn) return;
+      btn.onclick = function () {
+        if (level >= 3) return;
+        level++;
+        box.dataset.level = String(level);
+        dots.forEach(function (dot, i) { dot.classList.toggle('on', i < level); });
+        var prompts = {
+          1: 'Give me a small nudge about the previous answer. One sentence, a question or a direction. No code, and do not reveal the answer.',
+          2: 'Give me a stronger clue about the previous answer. Two short sentences, still do not give the full answer.',
+          3: 'Walk me halfway through the previous answer with a worked start, then let me finish it myself.'
+        };
+        btn.textContent = level >= 3 ? 'Ladder complete' : 'Need another hint?';
+        if (level >= 3) btn.disabled = true;
+        askTutor(prompts[level], { preserveTopic: true, displayText: 'Hint ' + level + ' of 3: ' + (level === 1 ? 'a nudge' : level === 2 ? 'a stronger clue' : 'half the answer') + '.' });
+      };
     });
   }
 

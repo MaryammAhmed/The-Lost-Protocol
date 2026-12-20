@@ -619,3 +619,67 @@
   #voiceBtn.listening { animation: none; }
   .mm-bar b, .mm-cell { transition: none; }
 }
+
+/* ==========================================================================
+   Weekly Sprint, code modifiers and fog
+   ========================================================================== */
+.mode-weekly { --mode-color: #a3e635; }
+.mb-badge.mb-weekly { background: #a3e635; color: #152006; }
+
+.mb-mod {
+  padding: 3px 8px;
+  border: 1px solid color-mix(in srgb, #c084fc 50%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, #c084fc 12%, transparent);
+  color: #d8b4fe;
+  font: 800 10px var(--sans);
+  letter-spacing: .04em;
+  white-space: nowrap;
+}
+
+/* Fog of War dims every cell the robot has not reached yet. */
+.track i { transition: opacity .35s, filter .35s; }
+.track.fogmod i:not(.vis) { opacity: .14; filter: grayscale(1); }
+.track.fogmod .chip { opacity: .22; transition: opacity .35s; }
+
+/* Weekly local board inside the result modal. */
+.weekly-board {
+  display: grid;
+  gap: 5px;
+  max-width: 520px;
+  margin: 0 auto 14px;
+  text-align: left;
+}
+
+.weekly-board > b {
+  margin-bottom: 2px;
+  color: var(--a);
+  font: 800 11px var(--sans);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.wb-row {
+  display: grid;
+  grid-template-columns: 34px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+  font: 700 12px var(--sans);
+}
+
+.wb-row.me {
+  border-color: color-mix(in srgb, #fbbf24 55%, var(--line));
+  background: color-mix(in srgb, #fbbf24 8%, transparent);
+}
+
+.wb-row span { color: var(--mut); }
+.wb-row b { color: var(--fg); }
+.wb-row small { color: var(--mut); font-size: 10px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .track i, .track.fogmod .chip { transition: none; }
+}
