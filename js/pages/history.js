@@ -126,11 +126,11 @@
   /* ---- Era music (original chord loops, no recordings) ---- */
   var music = { ctx: null, timer: null, era: null, step: 0 };
   var ERA_PATTERNS = {
-    origin: { bpm: 150, scale: [261.63, 329.63, 392, 440, 523.25], bass: 130.81, wave: 'triangle' },
-    classic: { bpm: 132, scale: [196, 246.94, 293.66, 392, 493.88], bass: 98, wave: 'sawtooth' },
-    web: { bpm: 140, scale: [220, 261.63, 329.63, 392, 440], bass: 110, wave: 'square' },
-    mobile: { bpm: 124, scale: [261.63, 329.63, 392, 523.25, 659.25], bass: 130.81, wave: 'sine' },
-    ai: { bpm: 112, scale: [220, 277.18, 329.63, 440, 554.37], bass: 110, wave: 'sawtooth' }
+    origin: { bpm: 150, scale: [261.63, 329.63, 392, 440, 523.25], bass: [130.81, 130.81, 174.61, 196], lead: [0, 2, 4, 2, 1, 3, 4, 2], leadWave: 'triangle', kick: [0, 4], snare: [], hat: [2, 6] },
+    classic: { bpm: 140, scale: [196, 246.94, 293.66, 392, 493.88], bass: [98, 98, 110, 98], lead: [0, 0, 2, 2, 3, 3, 2, 2], leadWave: 'sawtooth', kick: [0, 3], snare: [4, 7], hat: [1, 3, 5, 7], power: true },
+    web: { bpm: 132, scale: [220, 261.63, 329.63, 392, 440], bass: [110, 110, 110, 146.83], lead: [0, 0, 1, 1, 2, 2, 1, 1], leadWave: 'square', kick: [0, 2, 4, 6], snare: [4, 7], hat: [1, 3, 5, 7], power: true, fastHat: true },
+    mobile: { bpm: 126, scale: [261.63, 329.63, 392, 523.25, 659.25], bass: [130.81, 130.81, 164.81, 196], lead: [0, 1, 2, 1, 3, 2, 4, 2], leadWave: 'sine', kick: [0, 2, 4, 6], snare: [2, 6], hat: [1, 3, 5, 7], clap: [2, 6] },
+    ai: { bpm: 112, scale: [220, 277.18, 329.63, 440, 554.37], bass: [110, 110, 110, 164.81], lead: [0, 1, 2, 3, 4, 3, 2, 1], leadWave: 'sawtooth', kick: [0, 4], snare: [2, 6], hat: [0, 1, 2, 3, 4, 5, 6, 7] }
   };
   function stopEraMusic() {
     if (music.timer) { clearInterval(music.timer); music.timer = null; }
@@ -167,14 +167,34 @@
         src.buffer = buf; f.type = 'highpass'; f.frequency.value = 6500; g.gain.value = vol || .03;
         src.connect(f); f.connect(g); g.connect(ac.destination); src.start();
       };
+      var thump = function () {
+        var t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(140, t);
+        o.frequency.exponentialRampToValueAtTime(46, t + .16);
+        g.gain.setValueAtTime(.09, t);
+        g.gain.exponentialRampToValueAtTime(.0001, t + .2);
+        o.connect(g); g.connect(ac.destination);
+        o.start(t); o.stop(t + .22);
+      };
+      var snare = function () {
+        var len = Math.floor(ac.sampleRate * .12);
+        var buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+        for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+        var src = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter();
+        src.buffer = buf; f.type = 'bandpass'; f.frequency.value = 1800; g.gain.value = .04;
+        src.connect(f); f.connect(g); g.connect(ac.destination); src.start();
+      };
       music.timer = setInterval(function () {
         if (!music.ctx) return;
-        var st = music.step++;
-        var idx = [0, 2, 1, 3, 2, 4, 1, 3][st % 8];
-        note(pat.scale[idx], beat * .9, pat.wave, .045);
-        if (st % 2 === 0) note(pat.bass, beat * 1.5, 'triangle', .05);
-        if (st % 4 === 0) hat(.05);
-        else if (st % 4 === 2) hat(.025);
+        var s = music.step++ % 8;
+        var i = pat.lead[s];
+        note(pat.scale[i], beat * .85, pat.leadWave, .05);
+        if (pat.power) note(pat.scale[i] * 1.5, beat * .8, 'sawtooth', .02);
+        if (s % 2 === 0) note(pat.bass[(music.step >> 1) % pat.bass.length], beat * 1.5, 'triangle', .05);
+        if (pat.kick.indexOf(s) >= 0) thump();
+        if (pat.snare && pat.snare.indexOf(s) >= 0) snare();
+        if (pat.hat.indexOf(s) >= 0) hat(pat.fastHat ? .02 : .032);
       }, beat * 1000);
       if (btn) { btn.classList.add('on'); btn.innerHTML = '&#9632; Stop the era'; }
       var eq = document.createElement('span');

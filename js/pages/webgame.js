@@ -2537,7 +2537,42 @@ function ttRender(){
   const sm=$('#seedModal');if(sm)sm.addEventListener('click',function(e){if(e.target===sm)closeSeedModal()});
 })();
 // Handle render mode hall logic.
+/* ==== Arcade machine art ==== */
+// Each machine gets its own little robot and prop, drawn as SVG so it can
+// animate without image assets.
+const MODE_ROBOT_ACC={
+  debug:'<g><path d="M92 20l12 12-5 5-12-12z" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="87" cy="15" r="6" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M16 22h18M10 32h18M18 42h14" stroke="#fb7185" stroke-width="2.6" stroke-linecap="round"/></g>',
+  loop:'<g><path d="M16 52a44 44 0 1 1 13 31" fill="none" stroke="currentColor" stroke-width="2.4" stroke-dasharray="7 6"/><path d="M24 80l5 9 9-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></g>',
+  monthly:'<g><rect x="12" y="20" width="30" height="28" rx="4" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 28h30M20 16v8M34 16v8" stroke="currentColor" stroke-width="2.2"/><g fill="currentColor" opacity=".7"><circle cx="20" cy="36" r="1.8"/><circle cx="27" cy="36" r="1.8"/><circle cx="34" cy="36" r="1.8"/><circle cx="20" cy="42" r="1.8"/><circle cx="27" cy="42" r="1.8"/></g></g>',
+  daily:'<g><circle cx="94" cy="24" r="11" fill="none" stroke="currentColor" stroke-width="2.2"/><g stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M94 4v6M94 38v6M74 24h6M108 24h6M80 10l4 4M104 34l4 4M108 10l-4 4M84 34l-4 4"/></g></g>',
+  seed:'<g><path d="M14 78c0-16 10-26 24-26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M38 52c-2-10 4-18 14-20 2 10-4 18-14 20z" fill="currentColor" opacity=".35" stroke="currentColor" stroke-width="2"/><path d="M24 70c-8-2-12-8-10-16 8 0 12 6 10 16z" fill="currentColor" opacity=".25" stroke="currentColor" stroke-width="2"/></g>',
+  bug:'<g><circle cx="92" cy="26" r="12" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M101 35l10 10" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><g transform="translate(14 52)" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="0" cy="0" rx="8" ry="6"/><path d="M-8 -4l-6-4M-8 4l-6 4M8 -4l6-4M8 4l6 4M0 -6v-5"/></g></g>',
+  random:'<g><rect x="84" y="14" width="26" height="26" rx="6" fill="none" stroke="currentColor" stroke-width="2.4"/><g fill="currentColor"><circle cx="91" cy="21" r="2"/><circle cx="103" cy="21" r="2"/><circle cx="97" cy="27" r="2"/><circle cx="91" cy="33" r="2"/><circle cx="103" cy="33" r="2"/></g><g fill="currentColor" opacity=".7"><path d="M16 30l5-8 5 8-5 8z"/><path d="M30 30l5-8 5 8-5 8z"/></g></g>',
+  weekly:'<g><path d="M14 18v46" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M14 18h26v18H14z" fill="currentColor" opacity=".3" stroke="currentColor" stroke-width="2"/><g fill="currentColor"><rect x="18" y="22" width="6" height="6"/><rect x="30" y="22" width="6" height="6"/><rect x="24" y="28" width="6" height="6"/></g></g>',
+  duel:'<g><g stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M78 14l20 20M98 14L78 34"/><path d="M74 30l8 8M102 30l-8 8"/></g><path d="M86 40l8-8" stroke="#fb7185" stroke-width="3" stroke-linecap="round"/></g>'
+};
+function modeRobotSvg(kind){
+  return '<svg viewBox="0 0 120 96" class="ms-svg" aria-hidden="true">'+
+    '<g class="ms-acc">'+(MODE_ROBOT_ACC[kind]||'')+'</g>'+
+    '<g class="ms-bot">'+
+      '<rect x="38" y="34" width="44" height="38" rx="12" fill="currentColor" opacity=".16" stroke="currentColor" stroke-width="2.4"/>'+
+      '<circle class="ms-eye" cx="52" cy="50" r="4.4" fill="currentColor"/>'+
+      '<circle class="ms-eye" cx="68" cy="50" r="4.4" fill="currentColor"/>'+
+      '<path d="M52 61h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'+
+      '<line x1="60" y1="34" x2="60" y2="25" stroke="currentColor" stroke-width="2.4"/>'+
+      '<circle class="ms-antenna" cx="60" cy="22" r="4" fill="#fb7185"/>'+
+    '</g></svg>';
+}
+// Adds the robot scene to each machine card once.
+function initModeScenes(){
+  [['modeDebug','debug'],['modeLoop','loop'],['modeMonthly','monthly'],['modeDaily','daily'],['modeSeed','seed'],['modeBug','bug'],['modeRandom','random'],['modeWeekly','weekly'],['modeDuel','duel']].forEach(function(pair){
+    const btn=document.getElementById(pair[0]);
+    if(!btn||btn.querySelector('.mode-scene'))return;
+    btn.insertAdjacentHTML('afterbegin','<span class="mode-scene" aria-hidden="true">'+modeRobotSvg(pair[1])+'</span>');
+  });
+}
 function renderModeHall(){
+  initModeScenes();
   const defs=[['debug','modeDebug','modeDebugCommands'],['loop','modeLoop','modeLoopCommands'],['monthly','modeMonthly','modeMonthlyCommands']];
   defs.forEach(([kind,buttonId,commandsId])=>{const button=document.getElementById(buttonId),commands=document.getElementById(commandsId);if(!button)return;button.onclick=()=>startMode(kind,false);const levels=modeLevels(kind),set=[...new Set(levels.flatMap(x=>x.allow))].sort();if(commands)commands.innerHTML=set.slice(0,6).map(x=>'<i>'+((NAMES&&NAMES[x])||x)+'</i>').join('')});
   let dailySeed='',dailyLevels=null;
