@@ -2696,7 +2696,7 @@ function showModeStage(){
 // Handle complete mode stage logic.
 function completeModeStage(st,n){if(!modeRun)return;if(modeRun.seedMode){completeSeededStage(st,n);return}const current=modeRun;current.scripts.push(JSON.parse(JSON.stringify(S.script)));current.points+=Math.max(50,500-n*25+st*50);if(++current.index<current.queue.length){showModeStage();return}if(current.replay){S.ci=current.returnSpot.c;S.li=current.returnSpot.l;modeRun=null;menu();toast('Best-run replay complete. No campaign score changed.');return}const old=readModeBest(current.kind),record={points:current.points,month:modeMonth(),path:PATH,diff:DIFF,levels:current.queue,scripts:current.scripts},newBest=!old||record.points>old.points;if(newBest){try{localStorage.setItem(modeRecordKey(current.kind),JSON.stringify(record))}catch(e){}}const best=readModeBest(current.kind);S.ci=current.returnSpot.c;S.li=current.returnSpot.l;modeRun=null;const replayButton=best&&best.scripts?'<button type="button" id="modeReplayBest">Replay best run</button>':'';$('#pan').innerHTML='<span class="hand">'+current.title+' - '+current.queue.length+' puzzles</span><h2>'+(newBest?'New personal best':'Challenge complete')+'</h2><div class="payoff"><span><small>This run</small><b>'+record.points+' points</b></span><span><small>Personal best</small><b>'+(best?best.points:record.points)+' points</b></span><span><small>Season</small><b>'+modeMonth()+'</b></span></div><p>Every puzzle is solved. Campaign stars, scores, and chapter unlocks were left unchanged.</p><div class="mode-result"><button class="primary" id="modeAgain">Play this mode again</button>'+replayButton+'<button id="modeMap">Chapter map</button></div>';$('#pan').classList.add('big');$('#res').hidden=false;document.getElementById('modeAgain').onclick=()=>{document.getElementById('res').hidden=true;startMode(current.kind,false)};document.getElementById('modeMap').onclick=()=>{document.getElementById('res').hidden=true;menu()};const replay=document.getElementById('modeReplayBest');if(replay)replay.onclick=()=>{document.getElementById('res').hidden=true;startMode(current.kind,true)};renderModeHall()}
 // Renders the main chapter map, mode hall, and learner dashboard.
-function menu(){if(modeRun){S.ci=modeRun.returnSpot.c;S.li=modeRun.returnSpot.l}modeRun=null;GENLV=null;stopGhost();try{track.classList.remove('fogmod')}catch(e){}renderModeBar();try{sessionStorage.removeItem('tlp-resume')}catch(e){}try{localStorage.removeItem('tlp-bossend'+S.ci)}catch(e){}stopBossClock();stopNarration();stopMissionTimer();document.querySelectorAll('.coach').forEach(x=>x.remove());try{window.TLP_MUSIC&&TLP_MUSIC.setTheme(PATH)}catch(e){};const hudEl=$('#hud');if(hudEl)hudEl.hidden=false;$('#menu').hidden=false;setHubTab(hubTab||'arcade',true);$('#game').hidden=true;window.scrollTo({top:0,left:0,behavior:'instant'});hudFit();$('#exit').hidden=true;$('#name').value=S.name;delete document.body.dataset.sec;hud();renderPick();renderModeHall();renderMasteryMap();renderSkillTree();renderContinue();renderTally();renderStreak();renderDaily();renderStatusStrip();mountAvatarLife();if(window.TLP_PRESENCE)TLP_PRESENCE.setActivity('On the chapter map · '+(PATHS_CFG[PATH]?PATHS_CFG[PATH].n:''));
+function menu(){if(modeRun){S.ci=modeRun.returnSpot.c;S.li=modeRun.returnSpot.l}modeRun=null;GENLV=null;stopGhost();try{track.classList.remove('fogmod')}catch(e){}const _cp=$('#coopPass');if(_cp)_cp.hidden=true;const _lm=$('#layoutModal');if(_lm)_lm.hidden=true;document.body.classList.remove('ly-mode');renderModeBar();try{sessionStorage.removeItem('tlp-resume')}catch(e){}try{localStorage.removeItem('tlp-bossend'+S.ci)}catch(e){}stopBossClock();stopNarration();stopMissionTimer();document.querySelectorAll('.coach').forEach(x=>x.remove());try{window.TLP_MUSIC&&TLP_MUSIC.setTheme(PATH)}catch(e){};const hudEl=$('#hud');if(hudEl)hudEl.hidden=false;$('#menu').hidden=false;setHubTab(hubTab||'home',true);$('#game').hidden=true;window.scrollTo({top:0,left:0,behavior:'instant'});hudFit();$('#exit').hidden=true;$('#name').value=S.name;delete document.body.dataset.sec;hud();renderPick();renderModeHall();renderMasteryMap();renderSkillTree();renderProfileCard();renderContinue();renderTally();renderStreak();renderDaily();renderStatusStrip();mountAvatarLife();if(window.TLP_PRESENCE)TLP_PRESENCE.setActivity('On the chapter map · '+(PATHS_CFG[PATH]?PATHS_CFG[PATH].n:''));
 
 
   const MS=mainSecs(),kd=MS.filter(s=>done(s.boss)).length;
@@ -3920,34 +3920,69 @@ function lyInit(){
 }
 lyInit();
 
-/* ==== Arcade / Campaign hub ==== */
-// The menu opens on the arcade and keeps the campaign one tab away.
-var hubTab='arcade';
+/* ==== Five-destination hub ==== */
+// HOME, CAMPAIGN, ARCADE, MULTIPLAYER and PROFILE share one tab strip.
+var hubTab='home';
+var HUB_TABS=[
+  {id:'home',tab:'tabHome',view:'homeView'},
+  {id:'campaign',tab:'tabCampaign',view:'campaignView'},
+  {id:'arcade',tab:'tabArcade',view:'arcadeView'},
+  {id:'multi',tab:'tabMulti',view:'multiView'},
+  {id:'profile',tab:'tabProfile',view:'profileView'}
+];
 function setHubTab(name,quiet){
-  const arc=$('#arcadeView'),camp=$('#campaignView'),ta=$('#tabArcade'),tc=$('#tabCampaign');
-  if(!arc||!camp||!ta||!tc)return;
-  hubTab=name==='campaign'?'campaign':'arcade';
-  const cam=hubTab==='campaign';
-  arc.hidden=cam;camp.hidden=!cam;
-  ta.classList.toggle('on',!cam);tc.classList.toggle('on',cam);
-  ta.setAttribute('aria-selected',String(!cam));tc.setAttribute('aria-selected',String(cam));
+  if(!HUB_TABS.some(x=>x.id===name))name='home';
+  hubTab=name;
+  HUB_TABS.forEach(function(x){
+    const t=document.getElementById(x.tab),v=document.getElementById(x.view),on=x.id===name;
+    if(t){t.classList.toggle('on',on);t.setAttribute('aria-selected',String(on))}
+    if(v)v.hidden=!on;
+  });
   const glow=$('.hub-tab-glow');
-  if(glow){const t=cam?tc:ta;glow.style.left=t.offsetLeft+'px';glow.style.width=t.offsetWidth+'px'}
+  const active=document.getElementById(HUB_TABS.find(x=>x.id===name).tab);
+  if(glow&&active){glow.style.left=active.offsetLeft+'px';glow.style.width=active.offsetWidth+'px'}
   if(!quiet){try{snd('tick')}catch(e){}}
 }
+// Fills the operative card with real local progression data.
+function renderProfileCard(){
+  const card=$('#profileCard');if(!card)return;
+  const av=$('#profileAvatar');
+  if(av&&window.TLP_AVATAR&&TLP_AVATAR.svg){try{av.innerHTML=TLP_AVATAR.svg(TLP_AVATAR.get(),84)}catch(e){}}
+  const nm=$('#profileName');if(nm)nm.textContent=S.name||'Player';
+  const lvl=gamerLevel(GAMER.xp),rank=gamerRank(GAMER.xp),next=gamerNext(GAMER.xp);
+  const tier=lvl>=6?'Diamond':lvl>=5?'Platinum':lvl>=4?'Gold':lvl>=3?'Silver':'Bronze';
+  const chips=$('#profileChips');
+  if(chips)chips.innerHTML='<span class="pf-chip">Lv '+lvl+'</span><span class="pf-chip pf-'+tier.toLowerCase()+'">'+tier+' league</span><span class="pf-chip">'+rank.name+'</span><span class="pf-chip">&#128293; Combo x'+(GAMER.combo||0)+'</span>';
+  const stats=$('#profileStats');
+  if(stats){
+    const stars=Object.values(S.prog).reduce((a,b)=>a+(+b||0),0),cleared=Object.keys(S.prog).length;
+    let sparks=0;try{if(window.TLP_ECONOMY&&TLP_ECONOMY.state)sparks=TLP_ECONOMY.state().sparks||0}catch(e){}
+    stats.innerHTML='<span><small>XP</small><b>'+GAMER.xp+'</b></span><span><small>Next rank</small><b>'+(next?next.xp+' XP':'Max')+'</b></span><span><small>Best combo</small><b>x'+(GAMER.bestCombo||0)+'</b></span><span><small>Stars</small><b>'+stars+'</b></span><span><small>Missions cleared</small><b>'+cleared+'</b></span><span><small>Sparks</small><b>'+sparks+'</b></span>';
+  }
+}
 function initHub(){
-  const ta=$('#tabArcade'),tc=$('#tabCampaign');
-  if(ta)ta.onclick=()=>setHubTab('arcade');
-  if(tc)tc.onclick=()=>setHubTab('campaign');
+  HUB_TABS.forEach(function(x){const t=document.getElementById(x.tab);if(t)t.onclick=()=>setHubTab(x.id)});
   const qp=$('#quickPlay');if(qp)qp.onclick=()=>startMode('random',false);
   const qd=$('#quickDaily');if(qd)qd.onclick=()=>startMode('daily',false);
+  const ef=$('#enterFacility');
+  if(ef)ef.onclick=()=>{
+    setHubTab('campaign');
+    setTimeout(function(){
+      const btn=$('#contBtn');
+      if(btn&&$('#cont')&&!$('#cont').hidden)btn.click();
+      else{const c=$('#chs');if(c)c.scrollIntoView({block:'start',behavior:'smooth'})}
+    },140);
+  };
+  const mc=$('#multiCoop');if(mc)mc.onclick=()=>startMode('coop',false,null,{partner:'Player 2'});
+  const md=$('#multiDuel');if(md)md.onclick=()=>startMode('duel',false);
   document.addEventListener('keydown',e=>{
     if(!document.activeElement||!document.activeElement.classList.contains('hub-tab'))return;
     if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
       e.preventDefault();
-      setHubTab(hubTab==='arcade'?'campaign':'arcade');
-      const next=hubTab==='arcade'?$('#tabArcade'):$('#tabCampaign');
-      if(next)next.focus();
+      const at=HUB_TABS.findIndex(x=>x.id===hubTab);
+      const nextIdx=(at+(e.key==='ArrowRight'?1:HUB_TABS.length-1))%HUB_TABS.length;
+      setHubTab(HUB_TABS[nextIdx].id);
+      const next=document.getElementById(HUB_TABS[nextIdx].tab);if(next)next.focus();
     }
   });
 }

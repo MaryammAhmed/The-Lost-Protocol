@@ -25,7 +25,7 @@
   <link rel="stylesheet" href="css/pages/webgame.css?v=30">
   <link rel="stylesheet" href="css/pages/explainers.css?v=14">
   <link rel="stylesheet" href="css/premium.css?v=12">
-  <link rel="stylesheet" href="css/pages/protocol-plus.css?v=16">
+  <link rel="stylesheet" href="css/pages/protocol-plus.css?v=17">
 </head>
 <body data-music="g710" data-activity="Playing the game">
 <div id="dim"></div><div id="achs"></div>
@@ -77,14 +77,59 @@
   <div id="menu">
     <div class="hub-tabs" role="tablist" aria-label="Game areas">
       <span class="hub-tab-glow" aria-hidden="true"></span>
-      <button class="hub-tab on" id="tabArcade" type="button" role="tab" aria-selected="true" aria-controls="arcadeView">Arcade</button>
+      <button class="hub-tab on" id="tabHome" type="button" role="tab" aria-selected="true" aria-controls="homeView">Home</button>
       <button class="hub-tab" id="tabCampaign" type="button" role="tab" aria-selected="false" aria-controls="campaignView">Campaign</button>
+      <button class="hub-tab" id="tabArcade" type="button" role="tab" aria-selected="false" aria-controls="arcadeView">Arcade</button>
+      <button class="hub-tab" id="tabMulti" type="button" role="tab" aria-selected="false" aria-controls="multiView">Multiplayer</button>
+      <button class="hub-tab" id="tabProfile" type="button" role="tab" aria-selected="false" aria-controls="profileView">Profile</button>
     </div>
-    <div id="arcadeView" class="menu-view" role="tabpanel" aria-labelledby="tabArcade">
-    <div class="hero"><span class="hand">web edition</span><h1>Restore the protocol.</h1>
-      <p>Drag blocks together to give your robot instructions. Each chapter teaches one idea, and each mission is a small puzzle only your logic can solve.</p></div>
+    <div id="homeView" class="menu-view" role="tabpanel" aria-labelledby="tabHome">
+    <div class="hero hero-cinematic">
+      <div class="hero-stage" aria-hidden="true">
+        <div class="hero-grid"></div>
+        <div class="hero-bot">
+          <svg viewBox="0 0 220 250" class="hb-svg">
+            <ellipse class="hb-shadow" cx="110" cy="232" rx="62" ry="10"/>
+            <line class="hb-stalk" x1="110" y1="40" x2="110" y2="18"/>
+            <circle class="hb-lamp" cx="110" cy="13" r="7"/>
+            <rect class="hb-head" x="52" y="40" width="116" height="84" rx="28"/>
+            <ellipse class="hb-eye" cx="86" cy="80" rx="11" ry="14"/>
+            <ellipse class="hb-eye" cx="134" cy="80" rx="11" ry="14"/>
+            <circle class="hb-pupil" cx="86" cy="83" r="5"/>
+            <circle class="hb-pupil" cx="134" cy="83" r="5"/>
+            <path class="hb-mouth" d="M92 102c11 8 25 8 36 0"/>
+            <rect class="hb-body" x="66" y="132" width="88" height="72" rx="22"/>
+            <circle class="hb-core" cx="110" cy="164" r="13"/>
+            <rect class="hb-arm l" x="42" y="140" width="18" height="42" rx="9"/>
+            <rect class="hb-arm r" x="160" y="140" width="18" height="42" rx="9"/>
+          </svg>
+        </div>
+        <span class="hero-spark s1"></span><span class="hero-spark s2"></span><span class="hero-spark s3"></span>
+        <span class="hero-scan"></span>
+      </div>
+      <div class="hero-copy">
+        <span class="hand">RoboUnison facility &middot; web edition</span>
+        <h1>The Lost <em>Protocol</em></h1>
+        <p class="hero-alert"><i aria-hidden="true"></i>The protocol is collapsing.</p>
+        <p>Every mission restores a fragment of the facility. Program R-067, outsmart the guardians and bring the light back.</p>
+        <button class="btn big enter-facility" id="enterFacility" type="button"><span>Enter the facility</span><i aria-hidden="true">&#9654;</i></button>
+      </div>
+    </div>
       <div class="arcade-cta"><button class="btn big" id="quickPlay" type="button">Quick play</button><button class="btn ghost" id="quickDaily" type="button">Daily Protocol</button></div>
     <div class="how"><span>1. Read the short lesson</span><span>2. Drag blocks into your script</span><span>3. Press Run and watch the robot</span></div>
+    <div class="dashrow"><div id="streak"></div><div id="daily"></div></div>
+    <div id="statusStrip" class="statusstrip" hidden></div>
+    <div id="wotd"></div>
+    </div>
+    <div id="campaignView" class="menu-view" role="tabpanel" aria-labelledby="tabCampaign" hidden>
+    <div class="cont" id="cont" hidden>
+      <button class="btn" id="contBtn" type="button">Continue</button>
+      <span id="contName"></span>
+    </div>
+      <div id="pick"></div>
+<div class="chs" id="chs"></div>
+    </div>
+    <div id="arcadeView" class="menu-view" role="tabpanel" aria-labelledby="tabArcade" hidden>
     <section class="mode-hall" aria-labelledby="modeHallTitle">
       <div class="mode-hall-head"><div><span class="hand">Fresh ways to play</span><h2 id="modeHallTitle">Challenge modes</h2><p>Short programming challenges. Your campaign record stays separate.</p></div><span class="mode-reset" id="modeResetLabel"></span></div>
       <div class="arcade-marquee" aria-hidden="true"><span class="am-lights"></span><b>Robo Arcade</b><small>9 machines &middot; endless rematches</small></div>
@@ -101,22 +146,33 @@
       </div>
       <div class="mode-best" id="modeBestLine" aria-live="polite"></div>
     </section>
-    <div class="dashrow"><div id="streak"></div><div id="daily"></div></div>
-    <div id="statusStrip" class="statusstrip" hidden></div>
+    </div>
+    <div id="multiView" class="menu-view" role="tabpanel" aria-labelledby="tabMulti" hidden>
+    <section class="multi-hub" aria-labelledby="multiTitle">
+      <div class="multi-head"><span class="hand">shared protocol</span><h2 id="multiTitle">Multiplayer</h2><p>Play together on one device, then jump into the social hub.</p></div>
+      <div class="multi-grid">
+        <button class="multi-card" id="multiCoop" type="button"><span class="mc-ico" aria-hidden="true">&#129309;</span><b>Co-op Protocol</b><small>Pass and play, three rounds, shared hearts.</small><span class="mc-go">Start co-op &#8594;</span></button>
+        <button class="multi-card" id="multiDuel" type="button"><span class="mc-ico" aria-hidden="true">&#9876;</span><b>Duel Protocol</b><small>Same puzzle, two players, highest score wins.</small><span class="mc-go">Challenge a friend &#8594;</span></button>
+        <a class="multi-card" href="friends.html"><span class="mc-ico" aria-hidden="true">&#128101;</span><b>Friends</b><small>Requests, presence, chat and co-op invites.</small><span class="mc-go">Open friends &#8594;</span></a>
+        <a class="multi-card" href="leaderboard.html"><span class="mc-ico" aria-hidden="true">&#127942;</span><b>Leaderboards</b><small>Individual and co-op rankings.</small><span class="mc-go">View boards &#8594;</span></a>
+      </div>
+    </section>
+    </div>
+    <div id="profileView" class="menu-view" role="tabpanel" aria-labelledby="tabProfile" hidden>
+    <section class="profile-card" id="profileCard" aria-labelledby="profileName">
+      <div class="pf-avatar" id="profileAvatar" aria-hidden="true"></div>
+      <div class="pf-id">
+        <span class="pf-kicker">Operative card</span>
+        <h2 id="profileName">Player</h2>
+        <div class="pf-chips" id="profileChips"></div>
+      </div>
+      <div class="pf-stats" id="profileStats"></div>
+    </section>
     <div id="masteryMap" class="mastery-map" aria-live="polite"></div>
     <section class="skill-tree" id="skillTree" aria-live="polite"></section>
-    <div id="life"></div>
-    <div id="wotd"></div>
     <div class="who"><span class="hand">Your name:</span><input id="name" maxlength="14" value="Player" aria-label="Your name"></div>
+    <div id="life"></div>
       <div id="tally"></div>
-    </div>
-    <div id="campaignView" class="menu-view" role="tabpanel" aria-labelledby="tabCampaign" hidden>
-    <div class="cont" id="cont" hidden>
-      <button class="btn" id="contBtn" type="button">Continue</button>
-      <span id="contName"></span>
-    </div>
-      <div id="pick"></div>
-<div class="chs" id="chs"></div>
     </div>
   </div>
 
@@ -202,6 +258,6 @@
 <script src="js/tlp-lifeline.js?v=13"></script>
 <script src="js/tlp-extras.js?v=13"></script>
 <script src="js/tlp-seeded.js?v=1"></script>
-<script src="js/pages/webgame.js?v=55"></script>
+<script src="js/pages/webgame.js?v=57"></script>
 </body>
 </html>
