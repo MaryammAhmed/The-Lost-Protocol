@@ -418,12 +418,12 @@ $('#addF').addEventListener('submit', async (e) => {
   try {
     const birth = managedBirthPath();
     if (!birth) { $('#aMsg').textContent = $('#aPath').textContent; return; }
-    const pw = $('#aPw').value;
+    const pw = $('#aPw').value; if (pw.length < 10) return ($('#aMsg').textContent = 'Use at least 10 characters for the password.');
     const r = await A().createLearnerViaFunction({ name: $('#aName').value, gradeRange: birth.path, startDiff: $('#aDiff').value, password: pw });
     $('#cPid').textContent = r.playerId; $('#cPw').textContent = pw; $('#addF').hidden = true; $('#aDone').hidden = false;
   } catch (err) {
     const m = String(err.message || '');
-    $('#aMsg').textContent = /weak_password/.test(m) ? 'The password must be 6 to 72 characters.' : /limit_reached/.test(m) ? 'You have reached the maximum number of learners.' :
+    $('#aMsg').textContent = /weak_password/.test(m) ? 'The password must be 10 to 72 characters.' : /limit_reached/.test(m) ? 'You have reached the maximum number of learners.' :
       /not_educator/.test(m) ? 'Only Parent and Educator accounts can add learners.' : /FunctionsHttpError|Failed to send|Requested function/i.test(m) ? 'The learner service is not available yet. The site owner must deploy it.' : 'Could not create the learner: ' + m;
   } finally { btn.disabled = false; }
 });
@@ -432,7 +432,7 @@ $('#cCopy').onclick = () => { try { navigator.clipboard.writeText('Player ID: ' 
 // Resets a learner's password. The new password is shown once in the modal so
 // the parent can hand it over; it is not stored anywhere on this page.
 $('#pwGo').onclick = async () => {
-  const pw = $('#pwNew').value; if (pw.length < 6) return ($('#pwMsg').textContent = 'The password must be at least 6 characters.');
+  const pw = $('#pwNew').value; if (pw.length < 10) return ($('#pwMsg').textContent = 'The password must be at least 10 characters.');
   $('#pwGo').disabled = true; $('#pwMsg').textContent = 'Saving...';
   try { await A().resetLearnerPassword(selected.id, pw); $('#pwMsg').textContent = 'Saved. The new password is: ' + pw; }
   catch (err) { $('#pwMsg').textContent = 'Could not save: ' + err.message; } finally { $('#pwGo').disabled = false; }

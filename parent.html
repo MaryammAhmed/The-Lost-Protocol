@@ -174,8 +174,8 @@
     <div class="fld"><label for="aDiff">Starting difficulty</label><select id="aDiff">
       <option value="beg">Beginner</option><option value="int" selected>Intermediate</option><option value="pro">Professional</option></select></div>
     <p class="meta" id="aDiffHelp"></p>
-    <div class="fld"><label for="aPw">Password for the learner (at least 6 characters)</label>
-      <input id="aPw" type="text" minlength="6" maxlength="72" required autocomplete="off"></div>
+    <div class="fld"><label for="aPw">Password for the learner (at least 10 characters)</label>
+      <input id="aPw" type="text" minlength="10" maxlength="72" required autocomplete="off"></div>
     <div class="row2"><button type="button" class="tlpm-btn" id="aGen">Suggest a password</button></div>
     <p class="msg2" id="aMsg" role="status" aria-live="polite"></p>
     <div class="tlpm-row"><button type="button" class="tlpm-btn" id="aCancel">Cancel</button><button type="submit" class="tlpm-btn pri" id="aGo">Create learner</button></div>
@@ -191,7 +191,7 @@
 <div class="tlpm" id="pwM" hidden><div class="tlpm-pan" role="dialog" aria-modal="true" aria-labelledby="pwT">
   <button class="tlpm-x" type="button" id="pwX" aria-label="Close">&#10005;</button>
   <h2 id="pwT">Reset password</h2><p class="s" id="pwWho"></p>
-  <div class="fld"><label for="pwNew">New password (at least 6 characters)</label><input id="pwNew" type="text" minlength="6" maxlength="72" autocomplete="off"></div>
+  <div class="fld"><label for="pwNew">New password (at least 10 characters)</label><input id="pwNew" type="text" minlength="10" maxlength="72" autocomplete="off"></div>
   <p class="msg2" id="pwMsg" role="status" aria-live="polite"></p>
   <div class="tlpm-row"><button type="button" class="tlpm-btn" id="pwCancel">Cancel</button><button type="button" class="tlpm-btn pri" id="pwGo">Save new password</button></div>
 </div></div>
@@ -226,7 +226,7 @@
 <script src="js/vendor/qrcode.js?v=13"></script>
 <script src="js/streak.js?v=14"></script>
 <script src="js/music.js?v=13"></script>
-<script src="js/pages/parent.js?v=15"></script>
+<script src="js/pages/parent.js?v=16"></script>
 <script src="js/tlp-look.js?v=13"></script>
 </body>
 </html>

@@ -49,7 +49,7 @@ Deno.serve(async (req) => {
   if (body.action === "createLearner") {
     const name = clean(body.name, 32), grade = String(body.gradeRange), diff = String(body.startDiff), pw = String(body.password ?? "");
     if (name.length < 2 || !PATHS.includes(grade) || !DIFFS.includes(diff)) return json({ error: "bad_request" }, 400);
-    if (pw.length < 6 || pw.length > 72) return json({ error: "weak_password" }, 400);
+    if (pw.length < 10 || pw.length > 72) return json({ error: "weak_password" }, 400);
     const { count } = await admin.from("learners").select("id", { count: "exact", head: true }).eq("parent_user_id", u.user.id).eq("created_by_educator", true);
     if ((count ?? 0) >= MAX_LEARNERS) return json({ error: "limit_reached" }, 409);
 
@@ -78,7 +78,7 @@ Deno.serve(async (req) => {
 
   if (body.action === "resetPassword") {
     const pw = String(body.password ?? "");
-    if (pw.length < 6 || pw.length > 72) return json({ error: "weak_password" }, 400);
+    if (pw.length < 10 || pw.length > 72) return json({ error: "weak_password" }, 400);
     const { data: l } = await admin.from("learners").select("user_id, parent_user_id, created_by_educator").eq("id", String(body.learnerId)).single();
     if (!l || l.parent_user_id !== u.user.id || !l.created_by_educator) return json({ error: "not_found" }, 404);
     const { error } = await admin.auth.admin.updateUserById(l.user_id, { password: pw });
