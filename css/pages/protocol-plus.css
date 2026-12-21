@@ -1651,3 +1651,201 @@ body.ly-dragging * {
 @media (prefers-reduced-motion: reduce) {
   .sk-node, .sk-track span, .why-card { transition: none; animation: none; }
 }
+
+/* ==========================================================================
+   Full-screen play layout, direct panel dragging and cozy motion
+   ========================================================================== */
+
+/* ---- Fit the whole workspace on screen while playing ---- */
+@media (min-width: 901px) {
+  body:has(#game:not([hidden])) {
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  body:has(#game:not([hidden])) .wrap {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  body:has(#game:not([hidden])) #game {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    grid-template-rows: minmax(0, 1fr) auto;
+    align-content: stretch;
+  }
+
+  body:has(#game:not([hidden])) #game > .col {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  body:has(#game:not([hidden])) #game > .col > .card {
+    min-height: 0;
+  }
+
+  body:has(#game:not([hidden])) #learn,
+  body:has(#game:not([hidden])) .game-stage,
+  body:has(#game:not([hidden])) .work {
+    overflow: auto;
+  }
+
+  body:has(#game:not([hidden])) .touchnote {
+    display: none;
+  }
+
+  body:has(#game:not([hidden])) .command-deck {
+    animation: deckIn .5s cubic-bezier(.2, .9, .3, 1.1) both;
+  }
+
+  @keyframes deckIn {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: none; }
+  }
+}
+
+/* ---- Floating layout studio so panels stay draggable ---- */
+#layoutModal.ly-floating {
+  padding: 96px 16px 16px;
+  place-items: start end;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  pointer-events: none;
+}
+
+#layoutModal.ly-floating .ly-pan {
+  width: min(410px, 100%);
+  max-height: calc(100dvh - 120px);
+  overflow: auto;
+  pointer-events: auto;
+  animation: lySlide .35s cubic-bezier(.2, .9, .3, 1.1) both;
+}
+
+@keyframes lySlide {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (max-width: 900px) {
+  #layoutModal.ly-floating {
+    padding: 16px;
+    place-items: end center;
+  }
+
+  #layoutModal.ly-floating .ly-pan {
+    width: min(560px, 100%);
+    max-height: 72dvh;
+  }
+}
+
+/* ---- Direct drag and drop ---- */
+body.ly-mode #game > .col > .card {
+  cursor: grab;
+  outline: 1px dashed color-mix(in srgb, var(--a) 45%, transparent);
+  outline-offset: 3px;
+  transition: transform .18s, opacity .18s, outline-color .18s;
+}
+
+body.ly-mode #game > .col > .card:hover {
+  transform: translateY(-2px) rotate(-.35deg);
+  outline-color: var(--a);
+}
+
+body.ly-mode #game > .col > .card.ly-dragging {
+  cursor: grabbing;
+  opacity: .5;
+  transform: scale(.98) rotate(-1deg);
+}
+
+#game > .col.ly-drop {
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--a) 7%, transparent);
+  outline: 2px dashed var(--a);
+  outline-offset: 4px;
+}
+
+#game > .col > .card.ly-dropped {
+  animation: lyDrop .5s cubic-bezier(.2, 1.5, .4, 1);
+}
+
+@keyframes lyDrop {
+  0% { transform: scale(.96); }
+  55% { transform: scale(1.02); }
+  100% { transform: none; }
+}
+
+/* ---- Cozy motion ---- */
+#game.level-enter .card {
+  animation: panelIn .55s cubic-bezier(.2, .9, .3, 1) both;
+}
+
+#game.level-enter .col:nth-child(2) .card { animation-delay: .06s; }
+#game.level-enter .col:nth-child(3) .card { animation-delay: .12s; }
+
+@keyframes panelIn {
+  0% { opacity: 0; transform: translateY(14px) scale(.98); }
+  70% { opacity: 1; transform: translateY(-2px) scale(1.005); }
+  100% { transform: none; }
+}
+
+.bar-top .btn:active {
+  transform: translateY(2px) scale(.97) !important;
+  box-shadow: none !important;
+}
+
+.bot:not(.walk) {
+  animation: botIdle 3.2s ease-in-out infinite;
+}
+
+@keyframes botIdle {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+
+.track i.vis {
+  animation: cellPop .4s cubic-bezier(.2, 1.4, .4, 1);
+}
+
+@keyframes cellPop {
+  from { transform: scale(.85); }
+  to { transform: scale(1); }
+}
+
+#mem .box {
+  animation: boxPop .35s cubic-bezier(.2, 1.4, .4, 1);
+}
+
+@keyframes boxPop {
+  from { transform: scale(.9); opacity: .5; }
+  to { transform: none; opacity: 1; }
+}
+
+/* Soft drifting motes behind the workspace. */
+#game:not([hidden]) {
+  background-image:
+    radial-gradient(circle, color-mix(in srgb, #fbbf24 55%, transparent) 1.4px, transparent 2px),
+    radial-gradient(circle, color-mix(in srgb, #5eead4 45%, transparent) 1.4px, transparent 2px);
+  background-size: 260px 220px, 190px 170px;
+  animation: fireflies 22s linear infinite;
+}
+
+@keyframes fireflies {
+  to { background-position: 260px -220px, -190px -170px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bot:not(.walk),
+  .track i.vis,
+  #mem .box,
+  #game.level-enter .card,
+  #game:not([hidden]),
+  body:has(#game:not([hidden])) .command-deck,
+  #layoutModal.ly-floating .ly-pan,
+  #game > .col > .card.ly-dropped {
+    animation: none !important;
+  }
+}

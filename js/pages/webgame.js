@@ -2604,7 +2604,7 @@ function renderSkillTree(){
 // Launch a timed or constrained challenge queue (Debug Rush, Loop Lab, or Monthly Protocol).
 function startMode(kind,replay,seed,opts){
   try{sessionStorage.removeItem('tlp-resume')}catch(e){}
-  try{document.querySelectorAll('.tour,.coach').forEach(function(x){x.remove()})}catch(e){}
+  try{dismissTour()}catch(e){}
   if(isSeededKind(kind)&&window.TLP_SEEDED){
     const rules=SEEDED_RULES[kind]||SEEDED_RULES.seed;
     let runSeed;
@@ -3341,6 +3341,7 @@ function runTour(force){
  document.body.appendChild(ov);
  const hole=ov.querySelector('.tour-hole'),card=ov.querySelector('.tour-card');
  const measure=()=>{
+  if(!ov.isConnected)return;
   const st=steps[i],el=$(st.sel);if(!el)return;
   const r=el.getBoundingClientRect();
   hole.style.left=(r.left-8)+'px';hole.style.top=(r.top-8)+'px';
@@ -3358,6 +3359,7 @@ function runTour(force){
   card.style.top=top+'px';
  };
  const show=()=>{
+  if(!ov.isConnected)return;
   const el=$(steps[i].sel);if(!el)return;
   if(el.getBoundingClientRect().top<10||el.getBoundingClientRect().bottom>innerHeight-10)el.scrollIntoView({block:'center'});
   card.style.visibility='hidden';measure();card.style.visibility='';
@@ -3628,7 +3630,7 @@ const LY_KEY='tlp-layout-v1';
 const LY_PANELS=['learn','stage','memory','workspace'];
 const LY_PANEL_NAMES={learn:'Lesson',stage:'Stage',memory:'Memory boxes',workspace:'Blocks & script'};
 const LY_DEFAULT={order:[0,1,2],cols:[.95,1.35,1.15],panels:{learn:{col:0,pos:0,h:'m',hidden:false},stage:{col:1,pos:0,h:'m',hidden:false},memory:{col:1,pos:1,h:'s',hidden:false},workspace:{col:2,pos:0,h:'m',hidden:false}}};
-let LY=null,LY_COLS=[],LY_CARDS={},lyDrag=null;
+let LY=null,LY_COLS=[],LY_CARDS={},lyDrag=null,lyDragged=null;
 function lyLoad(){
   const out=JSON.parse(JSON.stringify(LY_DEFAULT));
   try{
@@ -3781,10 +3783,17 @@ function lyRenderPanel(){
     });
   }
 }
+// Closes the first-time tour cleanly (its own Skip handler removes listeners).
+function dismissTour(){
+  const skip=document.querySelector('#tourSkip');
+  if(skip){skip.click();return}
+  document.querySelectorAll('.tour,.coach').forEach(x=>x.remove());
+}
 function lyOpenPanel(){
   if(!LY)return;
-  try{document.querySelectorAll('.tour,.coach').forEach(x=>x.remove())}catch(e){}
+  try{dismissTour()}catch(e){}
   document.body.classList.add('ly-mode');
+  lySetDraggable(true);
   lyEnsureSplitters();
   const modal=$('#layoutModal');
   if(modal)modal.hidden=false;
@@ -3796,6 +3805,7 @@ function lyOpenPanel(){
 }
 function lyClosePanel(){
   document.body.classList.remove('ly-mode');
+  lySetDraggable(false);
   const modal=$('#layoutModal');if(modal)modal.hidden=true;
   const game=$('#game');
   if(game)game.querySelectorAll('.ly-split').forEach(x=>{x.style.display='none'});
@@ -3803,6 +3813,55 @@ function lyClosePanel(){
 function lyReset(){
   LY=JSON.parse(JSON.stringify(LY_DEFAULT));
   lyApply();lySave();lyRenderPanel();
+}
+// Enables direct drag-and-drop of workspace panels while the layout studio is open.
+function lySetDraggable(on){
+  LY_PANELS.forEach(function(pid){
+    const card=LY_CARDS[pid];if(!card)return;
+    if(on)card.setAttribute('draggable','true');
+    else{card.removeAttribute('draggable');card.classList.remove('ly-dragging')}
+  });
+  if(!on)lyClearDrop();
+}
+function lyClearDrop(){
+  const game=$('#game');if(!game)return;
+  game.querySelectorAll('.ly-drop').forEach(x=>x.classList.remove('ly-drop'));
+}
+function lyWireDrag(){
+  LY_PANELS.forEach(function(pid){
+    const card=LY_CARDS[pid];if(!card)return;
+    card.addEventListener('dragstart',function(e){
+      if(!document.body.classList.contains('ly-mode')){e.preventDefault();return}
+      lyDragged=pid;
+      card.classList.add('ly-dragging');
+      try{e.dataTransfer.setData('text/plain',pid);e.dataTransfer.effectAllowed='move'}catch(x){}
+    });
+    card.addEventListener('dragend',function(){lyDragged=null;card.classList.remove('ly-dragging');lyClearDrop()});
+  });
+  const game=$('#game');if(!game)return;
+  game.querySelectorAll(':scope > .col').forEach(function(col,ci){
+    col.addEventListener('dragover',function(e){
+      if(!lyDragged)return;
+      e.preventDefault();
+      col.classList.add('ly-drop');
+    });
+    col.addEventListener('dragleave',function(e){
+      if(!col.contains(e.relatedTarget))col.classList.remove('ly-drop');
+    });
+    col.addEventListener('drop',function(e){
+      if(!lyDragged)return;
+      e.preventDefault();
+      const pid=lyDragged,cfg=LY.panels[pid];
+      if(!cfg)return;
+      cfg.col=ci;
+      const cards=[...col.children].filter(x=>x.classList.contains('card')&&x.id!=='boss'&&x!==LY_CARDS[pid]);
+      cfg.pos=cards.length;
+      lyApply();lySave();lyRenderPanel();
+      const card=LY_CARDS[pid];
+      if(card){card.classList.remove('ly-dropped');void card.offsetWidth;card.classList.add('ly-dropped')}
+      lyClearDrop();
+    });
+  });
 }
 function lyInit(){
   LY_COLS=[...document.querySelectorAll('#game > .col')];
@@ -3814,6 +3873,7 @@ function lyInit(){
     workspace:$('#area')&&$('#area').closest('.card')
   };
   LY=lyLoad();
+  lyWireDrag();
   lyApply();
   const lb=$('#layoutBtn');if(lb)lb.onclick=lyOpenPanel;
   const lc=$('#lyClose');if(lc)lc.onclick=lyClosePanel;
