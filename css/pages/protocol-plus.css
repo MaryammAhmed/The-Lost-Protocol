@@ -2585,3 +2585,163 @@ body.ly-mode #game > .col > .card.ly-dragging {
   border-color: var(--a);
   background: color-mix(in srgb, var(--a) 16%, transparent);
 }
+
+/* ==========================================================================
+   Standalone mini-games
+   ========================================================================== */
+.mini-hall {
+  width: min(100%, 1040px);
+  margin: 16px auto 6px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--a) 3%, transparent), transparent 70%);
+}
+
+.mini-head { margin-bottom: 12px; text-align: center; }
+.mini-head h2 { margin: 2px 0; font: 800 clamp(22px, 3vw, 28px) var(--serif); }
+.mini-head p { margin: 0; color: var(--mut); font-size: 12px; }
+
+.mini-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+
+.mini-card {
+  position: relative;
+  display: grid;
+  gap: 3px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--fg) 4%, transparent), transparent);
+  color: var(--fg);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform .2s, border-color .2s, box-shadow .2s;
+}
+
+.mini-card:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--a) 55%, var(--line)); box-shadow: 0 22px 44px -34px var(--a); }
+
+.mini-ico {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 3px;
+  place-items: center;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--a) 12%, transparent);
+  font-size: 19px;
+}
+
+.mini-reaction .mini-ico { background: color-mix(in srgb, #fbbf24 14%, transparent); }
+.mini-sequence .mini-ico { background: color-mix(in srgb, #c084fc 14%, transparent); }
+.mini-card b { font: 800 15px var(--sans); }
+.mini-card small { color: var(--mut); font-size: 11px; line-height: 1.45; }
+.mini-best { margin-top: 5px; color: var(--a); font: 800 9.5px var(--sans); letter-spacing: .06em; text-transform: uppercase; }
+
+/* ---- Mini-game modal ---- */
+.mini-pan { width: min(560px, 100%); padding: 22px; text-align: left; }
+.mini-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.mini-top h2 { margin: 2px 0 0; font-size: clamp(22px, 3.4vw, 30px); text-align: left; }
+
+.mini-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-bottom: 12px; }
+
+.mini-stats span {
+  display: grid;
+  gap: 1px;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+}
+
+.mini-stats small { color: var(--mut); font: 700 8px var(--sans); letter-spacing: .1em; text-transform: uppercase; }
+.mini-stats b { color: var(--fg); font: 800 14px var(--serif); }
+
+.mini-stage {
+  display: grid;
+  min-height: 260px;
+  place-items: center;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background:
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--a) 7%, transparent), transparent 70%),
+    color-mix(in srgb, var(--bg) 70%, #000);
+}
+
+.mini-help { margin: 10px 0 0; color: var(--mut); font-size: 11.5px; line-height: 1.5; }
+.mini-actions { display: flex; gap: 8px; margin-top: 12px; }
+
+/* ---- Memory Grid ---- */
+.mg-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; width: min(320px, 100%); }
+
+.mg-card {
+  display: grid;
+  aspect-ratio: 1;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--a) 8%, transparent);
+  color: transparent;
+  font-size: 24px;
+  cursor: pointer;
+  transition: transform .18s, background .18s, border-color .18s;
+}
+
+.mg-card span { opacity: 0; transform: scale(.5); transition: transform .2s, opacity .2s; }
+.mg-card:hover { border-color: var(--a); }
+.mg-card.up { border-color: var(--a); background: color-mix(in srgb, var(--a) 22%, transparent); color: var(--fg); transform: translateY(-2px); }
+.mg-card.up span { opacity: 1; transform: scale(1); }
+.mg-card.done { border-color: #4ade80; background: color-mix(in srgb, #4ade80 16%, transparent); color: var(--fg); cursor: default; }
+.mg-card.done span { opacity: 1; transform: scale(1); }
+
+/* ---- Reflex Circuit ---- */
+.react-pad {
+  display: grid;
+  width: min(300px, 100%);
+  min-height: 180px;
+  place-content: center;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+  color: var(--fg);
+  cursor: pointer;
+  transition: background .15s, border-color .15s, transform .15s;
+}
+
+.react-pad b { font: 800 30px var(--serif); }
+.react-pad small { color: var(--mut); font: 700 10px var(--sans); letter-spacing: .1em; text-transform: uppercase; }
+.react-pad.wait { border-color: color-mix(in srgb, #fbbf24 45%, var(--line)); background: color-mix(in srgb, #fbbf24 10%, transparent); }
+.react-pad.go { border-color: #4ade80; background: color-mix(in srgb, #4ade80 22%, transparent); transform: scale(1.02); }
+.react-pad.go b { color: #4ade80; }
+.react-pad.hit { border-color: var(--a); background: color-mix(in srgb, var(--a) 20%, transparent); }
+.react-pad.bad { border-color: #fb7185; background: color-mix(in srgb, #fb7185 18%, transparent); animation: comboBreak .4s; }
+
+/* ---- Signal Echo ---- */
+.simon-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; width: min(280px, 100%); }
+
+.simon-pad {
+  aspect-ratio: 1;
+  border: 1px solid color-mix(in srgb, var(--pc) 55%, var(--line));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--pc) 16%, transparent);
+  cursor: pointer;
+  transition: transform .12s, background .12s, box-shadow .12s;
+}
+
+.simon-pad:hover { background: color-mix(in srgb, var(--pc) 26%, transparent); }
+.simon-pad.lit { background: var(--pc); box-shadow: 0 0 30px -4px var(--pc); transform: scale(1.04); }
+.simon-turn { margin: 10px 0 0; color: var(--mut); font: 700 11px var(--sans); text-align: center; }
+.mini-stage.shake { animation: comboBreak .4s; }
+
+@media (max-width: 700px) {
+  .mini-grid { grid-template-columns: 1fr; }
+  .mini-stats { grid-template-columns: 1fr 1fr; }
+  .mini-stage { min-height: 220px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mini-card, .mg-card, .mg-card span, .react-pad, .simon-pad { transition: none !important; }
+  .react-pad.bad, .mini-stage.shake { animation: none !important; }
+}

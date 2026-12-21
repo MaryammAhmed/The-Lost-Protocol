@@ -1969,6 +1969,19 @@ function snd(k){if(mute)return;try{AC=AC||new(window.AudioContext||window.webkit
 // like a small tune and a bug is audible as a wrong note.
 const CODE_SCALE=[261.63,293.66,329.63,392,440,523.25,587.33,659.25];
 const CODE_NOTE={move:0,set:2,change:3,say:4,rep:5,if:1,while:1,def:6,call:6,pick:7,ask:7,bit:5,base:7,join:4,cast:3,calc:2,note:7};
+function sndPad(i){
+  if(mute)return;
+  try{
+    AC=AC||new(window.AudioContext||window.webkitAudioContext)();
+    const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();
+    o.type='sine';
+    o.frequency.value=[261.63,329.63,392,523.25][i]||440;
+    g.gain.setValueAtTime(.0001,t);
+    g.gain.exponentialRampToValueAtTime(.06,t+.01);
+    g.gain.exponentialRampToValueAtTime(.0001,t+.28);
+    o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+.3);
+  }catch(e){}
+}
 function sndCode(type){
   if(mute||still||CODE_NOTE[type]==null)return;
   try{
@@ -4078,3 +4091,190 @@ function initHub(){
   });
 }
 initHub();
+
+/* ==== Standalone mini-games ==== */
+// Three short games that do not use the programming engine. Best scores are
+// stored per device; each game is fully playable and restartable.
+const MINI_KEY='tlp-mini-best';
+const MINI_META={
+  memory:{title:'Memory Grid',help:'Flip two cards at a time. Matching pairs stay face up. Fewer flips is better.',bestLabel:v=>v?v+' moves':'-',better:(a,b)=>a<b},
+  reaction:{title:'Reflex Circuit',help:'Five rounds. Tap the pad the instant it turns green - not before.',bestLabel:v=>v?v+' ms':'-',better:(a,b)=>a<b},
+  sequence:{title:'Signal Echo',help:'Watch the pads light up, then repeat the pattern. It grows by one every round.',bestLabel:v=>v?'Level '+v:'-',better:(a,b)=>a>b}
+};
+let MINI_BEST={},miniKind=null,miniTimers=[];
+try{MINI_BEST=JSON.parse(localStorage.getItem(MINI_KEY)||'{}')||{}}catch(e){}
+function miniLater(fn,ms){const t=setTimeout(fn,ms);miniTimers.push(t);return t}
+function miniClear(){miniTimers.forEach(clearTimeout);miniTimers=[]}
+function miniBestValue(kind){return Number(MINI_BEST[kind])||0}
+function renderMiniBests(){
+  const map={memory:'bestMemory',reaction:'bestReaction',sequence:'bestSequence'};
+  Object.keys(map).forEach(function(kind){
+    const el=document.getElementById(map[kind]);
+    if(el)el.textContent=MINI_META[kind].bestLabel(miniBestValue(kind));
+  });
+}
+function miniFinish(kind,value){
+  const meta=MINI_META[kind],old=miniBestValue(kind);
+  const better=!old||meta.better(value,old);
+  if(better){MINI_BEST[kind]=value;try{localStorage.setItem(MINI_KEY,JSON.stringify(MINI_BEST))}catch(e){}}
+  renderMiniBests();
+  const b=$('#miniBest');if(b)b.textContent=meta.bestLabel(miniBestValue(kind));
+  const st=$('#miniStatus');if(st)st.textContent=better?'New best!':'Round over';
+  if(better){try{snd('ach')}catch(e){}}
+}
+function openMini(kind){
+  miniClear();miniKind=kind;
+  const meta=MINI_META[kind];if(!meta)return;
+  $('#miniGameTitle').textContent=meta.title;
+  $('#miniHelp').textContent=meta.help;
+  $('#miniBest').textContent=meta.bestLabel(miniBestValue(kind));
+  const modal=$('#miniModal');if(modal)modal.hidden=false;
+  restartMini();
+}
+function closeMini(){
+  miniClear();
+  if(window.speechSynthesis)try{window.speechSynthesis.cancel()}catch(e){}
+  const modal=$('#miniModal');if(modal)modal.hidden=true;
+  miniKind=null;
+}
+function restartMini(){
+  miniClear();
+  const stage=$('#miniStage');if(!stage||!miniKind)return;
+  stage.className='mini-stage';
+  $('#miniScore').textContent='0';
+  $('#miniStatus').textContent='Playing';
+  if(miniKind==='memory')startMemory();
+  else if(miniKind==='reaction')startReaction();
+  else if(miniKind==='sequence')startSequence();
+}
+function startMemory(){
+  const stage=$('#miniStage');
+  const icons=['&#129302;','&#9889;','&#127760;','&#128190;','&#127911;','&#128640;','&#128295;','&#128161;'];
+  const deck=icons.concat(icons).map(function(x,i){return {x:x,id:i}}).sort(function(){return Math.random()-.5});
+  let up=[],matched=0,moves=0,lock=false;
+  stage.innerHTML='<div class="mg-grid">'+deck.map(function(cd,i){return '<button type="button" class="mg-card" data-i="'+i+'" aria-label="Hidden card"><span>'+cd.x+'</span></button>'}).join('')+'</div>';
+  const score=()=>{const el=$('#miniScore');if(el)el.textContent=matched+' / 8 pairs'};
+  stage.querySelectorAll('.mg-card').forEach(function(btn){
+    btn.onclick=function(){
+      if(lock||btn.classList.contains('done')||btn.classList.contains('up'))return;
+      btn.classList.add('up');up.push(btn);snd('tick');
+      if(up.length<2)return;
+      moves++;lock=true;
+      const a=up[0],b=up[1];
+      if(a.querySelector('span').textContent===b.querySelector('span').textContent){
+        miniLater(function(){
+          a.classList.add('done');b.classList.add('done');
+          up=[];lock=false;matched++;score();
+          if(matched===8){$('#miniStatus').textContent='Board cleared!';miniFinish('memory',moves)}
+        },260);
+      }else{
+        miniLater(function(){a.classList.remove('up');b.classList.remove('up');up=[];lock=false},700);
+      }
+    };
+  });
+  score();
+}
+function startReaction(){
+  const stage=$('#miniStage');
+  stage.innerHTML='<button type="button" class="react-pad wait" id="reactPad"><b>Wait...</b><small>Tap when it turns green</small></button>';
+  const pad=$('#reactPad');
+  let armed=false,t0=0,tries=0,sum=0,timer=null;
+  const round=function(){
+    armed=false;
+    pad.className='react-pad wait';
+    pad.innerHTML='<b>Wait...</b><small>Round '+(tries+1)+' of 5</small>';
+    const delay=800+Math.random()*2000;
+    timer=miniLater(function(){
+      armed=true;t0=performance.now();
+      pad.className='react-pad go';
+      pad.innerHTML='<b>TAP!</b><small>Now!</small>';
+      snd('chime');
+    },delay);
+  };
+  pad.onclick=function(){
+    if(!armed){
+      if(timer)clearTimeout(timer);
+      pad.className='react-pad bad';
+      pad.innerHTML='<b>Too early!</b><small>Wait for green</small>';
+      timer=miniLater(round,750);
+      return;
+    }
+    const ms=Math.round(performance.now()-t0);
+    tries++;sum+=ms;
+    $('#miniScore').textContent=ms+' ms';
+    pad.className='react-pad hit';
+    pad.innerHTML='<b>'+ms+' ms</b><small>Round '+tries+'</small>';
+    if(tries>=5){
+      const avg=Math.round(sum/tries);
+      $('#miniScore').textContent='avg '+avg+' ms';
+      $('#miniStatus').textContent='Average '+avg+' ms';
+      miniFinish('reaction',avg);
+    }else{
+      timer=miniLater(round,850);
+    }
+  };
+  round();
+}
+function startSequence(){
+  const stage=$('#miniStage');
+  const colors=['#5abced','#fb7185','#4ade80','#fbbf24'];
+  stage.innerHTML='<div class="simon-grid">'+colors.map(function(c,i){return '<button type="button" class="simon-pad" data-p="'+i+'" style="--pc:'+c+'" aria-label="Signal pad '+(i+1)+'"></button>'}).join('')+'</div><p class="simon-turn" id="simonTurn">Get ready...</p>';
+  let seq=[],step=0,playing=false;
+  const turn=$('#simonTurn');
+  const flash=function(i,ms){
+    const p=document.querySelector('.simon-pad[data-p="'+i+'"]');
+    if(!p)return;
+    p.classList.add('lit');sndPad(i);
+    miniLater(function(){p.classList.remove('lit')},ms||320);
+  };
+  const show=function(){
+    playing=true;step=0;
+    turn.textContent='Watch the pattern...';
+    seq.forEach(function(v,i){miniLater(function(){flash(v)},450+i*560)});
+    miniLater(function(){
+      playing=false;
+      turn.textContent='Your turn: repeat '+seq.length+' signal'+(seq.length>1?'s':'');
+      $('#miniStatus').textContent='Repeat';
+    },450+seq.length*560);
+  };
+  const next=function(){
+    seq.push(Math.floor(Math.random()*4));
+    $('#miniScore').textContent='Level '+seq.length;
+    show();
+  };
+  stage.querySelectorAll('.simon-pad').forEach(function(p){
+    p.onclick=function(){
+      if(playing)return;
+      const v=+p.dataset.p;
+      flash(v,180);
+      if(seq[step]===v){
+        step++;
+        if(step===seq.length){
+          playing=true;
+          turn.textContent='Correct!';
+          miniLater(function(){playing=false;next()},800);
+        }
+      }else{
+        playing=true;
+        turn.textContent='Wrong pad - the echo ended';
+        miniFinish('sequence',Math.max(0,seq.length-1));
+        stage.classList.add('shake');
+        miniLater(function(){stage.classList.remove('shake')},500);
+        miniLater(function(){seq=[];step=0;playing=false;next()},1100);
+      }
+    };
+  });
+  next();
+}
+function initMini(){
+  document.querySelectorAll('[data-mini]').forEach(function(b){b.onclick=()=>openMini(b.dataset.mini)});
+  const close=$('#miniClose'),done=$('#miniDone'),again=$('#miniRestart');
+  if(close)close.onclick=closeMini;
+  if(done)done.onclick=closeMini;
+  if(again)again.onclick=restartMini;
+  const modal=$('#miniModal');
+  if(modal)modal.addEventListener('click',function(e){if(e.target===modal)closeMini()});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&modal&&!modal.hidden)closeMini()});
+  renderMiniBests();
+}
+initMini();
