@@ -337,6 +337,15 @@ function renderGamerHud(){
   const rk=$('#ghRank');
   const tier=lvl>=6?'Diamond':lvl>=5?'Platinum':lvl>=4?'Gold':lvl>=3?'Silver':'Bronze';
   if(rk)rk.innerHTML='<b>Lv '+lvl+'</b><small>'+rank.name+'</small><em class="gh-league t-'+tier.toLowerCase()+'">'+tier+'</em>';
+  const hr=$('#heroRank');
+  if(hr){
+    hr.className='hero-rank t-'+tier.toLowerCase();
+    const lvEl=hr.querySelector('.hr-level'),nmEl=hr.querySelector('.hr-name'),lgEl=hr.querySelector('.hr-league'),hf=$('#heroXpFill');
+    if(lvEl)lvEl.textContent='Lv '+lvl;
+    if(nmEl)nmEl.textContent=rank.name;
+    if(lgEl)lgEl.textContent=tier;
+    if(hf)hf.style.width=pct.toFixed(1)+'%';
+  }
   const fill=$('#ghXpFill');if(fill)fill.style.width=pct.toFixed(1)+'%';
   const lab=$('#ghXpLabel');if(lab)lab.textContent=next?(GAMER.xp+' / '+next.xp+' XP'):(GAMER.xp+' XP &middot; max');
   const cb=$('#ghCombo');
@@ -1068,7 +1077,7 @@ function syncBotAvatar(){
  }catch(e){}
 }
 // Register global listener to keep UI state synchronized.
-document.addEventListener('tlp-avatar-change',()=>{syncBotAvatar();if(uiModal&&!uiModal.hidden)uiModal.querySelector('.ui-preview-bot').innerHTML=window.TLP_AVATAR?TLP_AVATAR.svg(window.TLP_AVATAR.get(),60):'';if($('#menu')&&!$('#menu').hidden)renderProfileCard()});
+document.addEventListener('tlp-avatar-change',()=>{syncBotAvatar();renderHeroAvatar();if(uiModal&&!uiModal.hidden)uiModal.querySelector('.ui-preview-bot').innerHTML=window.TLP_AVATAR?TLP_AVATAR.svg(window.TLP_AVATAR.get(),60):'';if($('#menu')&&!$('#menu').hidden)renderProfileCard()});
 // Register global listener to keep UI state synchronized.
 window.addEventListener('tlp-fx-change',syncBotAvatar);
 syncBotAvatar();
@@ -2662,6 +2671,35 @@ function renderMasteryMap(){
     (!hasStars?'<p class="mm-tip">Play a few missions and your concept map will fill in here. Wildcard runs favour whichever concepts need practice.</p>':(weakest&&weakest.ratio<.75?'<p class="mm-tip">Suggested next: <b>'+weakest.cp.label+'</b>. Wildcard runs now favour missions that practise your weaker concepts.</p>':'<p class="mm-tip">Strongest area: <b>'+best.cp.label+'</b>. Keep it sharp!</p>'));
 }
 
+// The homepage hero uses the same canonical avatar as every other display.
+function renderHeroAvatar(){
+  const box=$('#heroAvatar');
+  if(!box||!window.TLP_AVATAR||!TLP_AVATAR.svg)return;
+  try{
+    const cfg=TLP_AVATAR.get();
+    const cls=TLP_AVATAR.animClass?TLP_AVATAR.animClass(cfg,true):'';
+    box.innerHTML='<span class="hero-av-anim '+cls+'">'+TLP_AVATAR.svg(cfg,210)+'</span>';
+  }catch(e){}
+}
+// Fills the hub teasers with real campaign, daily and reward data.
+function renderHomeCards(){
+  const c=nextTarget(),txt=$('#hfContText'),btn=$('#hfContinue');
+  if(txt){
+    if(c>=0){const l=nextLevel(c),L=CH[c].L[l];txt.textContent=CH[c].t+' - '+L.t}
+    else txt.textContent='Every main mission is complete. Try a bonus or an arcade run.'
+  }
+  if(btn)btn.textContent=c>=0?'Continue \u2192':'Open campaign';
+  const total=ORDER.reduce((n,ch)=>n+CH[ch].L.filter(l=>!isBonus(l)).length,0);
+  const cleared=ORDER.reduce((n,ch)=>n+CH[ch].L.filter((l,i)=>!isBonus(l)&&S.prog[key(ch,i)]).length,0);
+  const stars=Object.values(S.prog).reduce((a,b)=>a+(+b||0),0);
+  const pct=total?Math.round(cleared/total*100):0;
+  const fill=$('#hfCampFill');if(fill)fill.style.width=pct+'%';
+  const ct=$('#hfCampText');if(ct)ct.textContent=cleared+' / '+total+' missions \u00b7 '+stars+' stars \u00b7 '+pct+'%';
+  const chal=$('#hfChalText');
+  if(chal&&window.TLP_SEEDED){try{const seed=TLP_SEEDED.dailySeed();const run=TLP_SEEDED.createRun('daily',seed,{count:3});chal.innerHTML='Seed <b>'+seed+'</b> \u00b7 '+run.stages.map(s=>TLP_SEEDED.familyNames[s.gen.family]||s.gen.family).join(', ')}catch(e){}}
+  const rw=$('#hfRewText');
+  if(rw){let sp=0;try{if(window.TLP_ECONOMY)sp=TLP_ECONOMY.sparks()}catch(e){}rw.textContent=sp+' Sparks \u00b7 the weekly wheel is waiting.'}
+}
 // Renders the skill tree: one branch per concept, levelling up with stars.
 function renderSkillTree(){
   const box=$('#skillTree');if(!box)return;
@@ -2737,7 +2775,7 @@ function showModeStage(){
 // Handle complete mode stage logic.
 function completeModeStage(st,n){if(!modeRun)return;if(modeRun.seedMode){completeSeededStage(st,n);return}const current=modeRun;current.scripts.push(JSON.parse(JSON.stringify(S.script)));current.points+=Math.max(50,500-n*25+st*50);if(++current.index<current.queue.length){showModeStage();return}if(current.replay){S.ci=current.returnSpot.c;S.li=current.returnSpot.l;modeRun=null;menu();toast('Best-run replay complete. No campaign score changed.');return}const old=readModeBest(current.kind),record={points:current.points,month:modeMonth(),path:PATH,diff:DIFF,levels:current.queue,scripts:current.scripts},newBest=!old||record.points>old.points;if(newBest){try{localStorage.setItem(modeRecordKey(current.kind),JSON.stringify(record))}catch(e){}}const best=readModeBest(current.kind);S.ci=current.returnSpot.c;S.li=current.returnSpot.l;modeRun=null;const replayButton=best&&best.scripts?'<button type="button" id="modeReplayBest">Replay best run</button>':'';$('#pan').innerHTML='<span class="hand">'+current.title+' - '+current.queue.length+' puzzles</span><h2>'+(newBest?'New personal best':'Challenge complete')+'</h2><div class="payoff"><span><small>This run</small><b>'+record.points+' points</b></span><span><small>Personal best</small><b>'+(best?best.points:record.points)+' points</b></span><span><small>Season</small><b>'+modeMonth()+'</b></span></div><p>Every puzzle is solved. Campaign stars, scores, and chapter unlocks were left unchanged.</p><div class="mode-result"><button class="primary" id="modeAgain">Play this mode again</button>'+replayButton+'<button id="modeMap">Chapter map</button></div>';$('#pan').classList.add('big');$('#res').hidden=false;document.getElementById('modeAgain').onclick=()=>{document.getElementById('res').hidden=true;startMode(current.kind,false)};document.getElementById('modeMap').onclick=()=>{document.getElementById('res').hidden=true;menu()};const replay=document.getElementById('modeReplayBest');if(replay)replay.onclick=()=>{document.getElementById('res').hidden=true;startMode(current.kind,true)};renderModeHall()}
 // Renders the main chapter map, mode hall, and learner dashboard.
-function menu(){if(modeRun){S.ci=modeRun.returnSpot.c;S.li=modeRun.returnSpot.l}modeRun=null;GENLV=null;stopGhost();try{track.classList.remove('fogmod')}catch(e){}const _cp=$('#coopPass');if(_cp)_cp.hidden=true;const _lm=$('#layoutModal');if(_lm)_lm.hidden=true;document.body.classList.remove('ly-mode');renderModeBar();try{sessionStorage.removeItem('tlp-resume')}catch(e){}try{localStorage.removeItem('tlp-bossend'+S.ci)}catch(e){}stopBossClock();stopNarration();stopMissionTimer();document.querySelectorAll('.coach').forEach(x=>x.remove());try{window.TLP_MUSIC&&TLP_MUSIC.setTheme(PATH)}catch(e){};const hudEl=$('#hud');if(hudEl)hudEl.hidden=false;$('#menu').hidden=false;setHubTab(hubTab||'home',true);$('#game').hidden=true;window.scrollTo({top:0,left:0,behavior:'instant'});hudFit();$('#exit').hidden=true;$('#name').value=S.name;delete document.body.dataset.sec;hud();renderPick();renderModeHall();renderMasteryMap();renderSkillTree();renderProfileCard();renderContinue();renderTally();renderStreak();renderDaily();renderStatusStrip();mountAvatarLife();if(window.TLP_PRESENCE)TLP_PRESENCE.setActivity('On the chapter map · '+(PATHS_CFG[PATH]?PATHS_CFG[PATH].n:''));
+function menu(){if(modeRun){S.ci=modeRun.returnSpot.c;S.li=modeRun.returnSpot.l}modeRun=null;GENLV=null;stopGhost();try{track.classList.remove('fogmod')}catch(e){}const _cp=$('#coopPass');if(_cp)_cp.hidden=true;const _lm=$('#layoutModal');if(_lm)_lm.hidden=true;document.body.classList.remove('ly-mode');renderModeBar();try{sessionStorage.removeItem('tlp-resume')}catch(e){}try{localStorage.removeItem('tlp-bossend'+S.ci)}catch(e){}stopBossClock();stopNarration();stopMissionTimer();document.querySelectorAll('.coach').forEach(x=>x.remove());try{window.TLP_MUSIC&&TLP_MUSIC.setTheme(PATH)}catch(e){};const hudEl=$('#hud');if(hudEl)hudEl.hidden=false;$('#menu').hidden=false;setHubTab(hubTab||'home',true);$('#game').hidden=true;window.scrollTo({top:0,left:0,behavior:'instant'});hudFit();$('#exit').hidden=true;$('#name').value=S.name;delete document.body.dataset.sec;hud();renderPick();renderModeHall();renderMasteryMap();renderSkillTree();renderProfileCard();renderHeroAvatar();renderHomeCards();renderContinue();renderTally();renderStreak();renderDaily();renderStatusStrip();mountAvatarLife();if(window.TLP_PRESENCE)TLP_PRESENCE.setActivity('On the chapter map · '+(PATHS_CFG[PATH]?PATHS_CFG[PATH].n:''));
 
 
   const MS=mainSecs(),kd=MS.filter(s=>done(s.boss)).length;
@@ -4131,6 +4169,13 @@ function initHub(){
   };
   const mc=$('#multiCoop');if(mc)mc.onclick=()=>startMode('coop',false,null,{partner:'Player 2'});
   const md=$('#multiDuel');if(md)md.onclick=()=>startMode('duel',false);
+  const ec=$('#enterCampaign');if(ec)ec.onclick=()=>setHubTab('campaign');
+  const hfc=$('#hfContinue');if(hfc)hfc.onclick=()=>{setHubTab('campaign');const b=$('#contBtn');if(b&&$('#cont')&&!$('#cont').hidden)b.click()};
+  const hfg=$('#hfCampaign');if(hfg)hfg.onclick=()=>setHubTab('campaign');
+  const hfd=$('#hfDaily');if(hfd)hfd.onclick=()=>startMode('daily',false);
+  const hfco=$('#hfCoop');if(hfco)hfco.onclick=()=>startMode('coop',false,null,{partner:'Player 2'});
+  const hfdu=$('#hfDuel');if(hfdu)hfdu.onclick=()=>startMode('duel',false);
+  const hfr=$('#hfRewards');if(hfr)hfr.onclick=()=>{if(window.TLP_ECONOMY)TLP_ECONOMY.open('wheel')};
   document.addEventListener('keydown',e=>{
     if(!document.activeElement||!document.activeElement.classList.contains('hub-tab'))return;
     if(e.key==='ArrowLeft'||e.key==='ArrowRight'){

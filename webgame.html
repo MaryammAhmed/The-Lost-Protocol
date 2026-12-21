@@ -25,7 +25,7 @@
   <link rel="stylesheet" href="css/pages/webgame.css?v=30">
   <link rel="stylesheet" href="css/pages/explainers.css?v=14">
   <link rel="stylesheet" href="css/premium.css?v=12">
-  <link rel="stylesheet" href="css/pages/protocol-plus.css?v=24">
+  <link rel="stylesheet" href="css/pages/protocol-plus.css?v=25">
 </head>
 <body data-music="g710" data-activity="Playing the game">
 <div id="dim"></div><div id="achs"></div>
@@ -90,7 +90,7 @@
     <div class="hero hero-cinematic">
       <div class="hero-stage" aria-hidden="true">
         <div class="hero-grid"></div>
-        <div class="hero-bot">
+        <div class="hero-bot" id="heroAvatar">
           <svg viewBox="0 0 220 250" class="hb-svg">
             <ellipse class="hb-shadow" cx="110" cy="232" rx="62" ry="10"/>
             <line class="hb-stalk" x1="110" y1="40" x2="110" y2="18"/>
@@ -115,11 +115,48 @@
         <h1>The Lost <em>Protocol</em></h1>
         <p class="hero-alert"><i aria-hidden="true"></i>The protocol is collapsing.</p>
         <p>Every mission restores a fragment of the facility. Program R-067, outsmart the guardians and bring the light back.</p>
-        <button class="btn big enter-facility" id="enterFacility" type="button"><span>Enter the facility</span><i aria-hidden="true">&#9654;</i></button>
+        <div class="hero-rank" id="heroRank"><span class="hr-level">Lv 1</span><span class="hr-name">Rookie</span><span class="hr-league">Bronze</span><span class="hr-bar"><i id="heroXpFill"></i></span></div>
+        <div class="hero-actions">
+          <button class="btn big enter-facility" id="enterFacility" type="button"><span>Continue campaign</span><i aria-hidden="true">&#9654;</i></button>
+          <button class="btn ghost" id="enterCampaign" type="button">Enter campaign</button>
+        </div>
       </div>
     </div>
       <div class="arcade-cta"><button class="btn big" id="quickPlay" type="button">Quick play</button><button class="btn ghost" id="quickDaily" type="button">Daily Protocol</button><a class="btn ghost" href="archives.html">The Archives</a></div>
     <div class="how"><span>1. Read the short lesson</span><span>2. Drag blocks into your script</span><span>3. Press Run and watch the robot</span></div>
+    <div class="home-features">
+      <section class="home-feat hf-continue" aria-labelledby="hfContTitle">
+        <span class="hf-kicker">Continue playing</span>
+        <h2 id="hfContTitle">Next mission</h2>
+        <p id="hfContText">Loading your next mission...</p>
+        <button class="btn" id="hfContinue" type="button">Continue &#8594;</button>
+      </section>
+      <section class="home-feat" aria-labelledby="hfCampTitle">
+        <span class="hf-kicker">Campaign progress</span>
+        <h2 id="hfCampTitle">Restore the facility</h2>
+        <div class="hf-meter"><i id="hfCampFill"></i></div>
+        <p id="hfCampText">0 stars</p>
+        <button class="btn ghost" id="hfCampaign" type="button">Open campaign</button>
+      </section>
+      <section class="home-feat" aria-labelledby="hfChalTitle">
+        <span class="hf-kicker">Featured challenge</span>
+        <h2 id="hfChalTitle">Daily Protocol</h2>
+        <p id="hfChalText">A new seeded run every UTC day.</p>
+        <button class="btn ghost" id="hfDaily" type="button">Play today's run</button>
+      </section>
+      <section class="home-feat" aria-labelledby="hfMultiTitle">
+        <span class="hf-kicker">Multiplayer</span>
+        <h2 id="hfMultiTitle">Grab a friend</h2>
+        <p>Co-op or duel on one device.</p>
+        <div class="hf-row"><button class="btn ghost sm" id="hfCoop" type="button">Co-op</button><button class="btn ghost sm" id="hfDuel" type="button">Duel</button></div>
+      </section>
+      <section class="home-feat" aria-labelledby="hfRewTitle">
+        <span class="hf-kicker">Rewards</span>
+        <h2 id="hfRewTitle">Your next prize</h2>
+        <p id="hfRewText">Sparks and the weekly wheel.</p>
+        <button class="btn ghost" id="hfRewards" type="button">Open rewards</button>
+      </section>
+    </div>
     <div class="dashrow"><div id="streak"></div><div id="daily"></div></div>
     <div id="statusStrip" class="statusstrip" hidden></div>
     <div id="wotd"></div>
@@ -297,6 +334,6 @@
 <script src="js/tlp-lifeline.js?v=13"></script>
 <script src="js/tlp-extras.js?v=13"></script>
 <script src="js/tlp-seeded.js?v=1"></script>
-<script src="js/pages/webgame.js?v=65"></script>
+<script src="js/pages/webgame.js?v=66"></script>
 </body>
 </html>
