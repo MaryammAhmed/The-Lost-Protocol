@@ -1473,3 +1473,181 @@ body.ly-dragging * {
   .golf-medal,
   #chs .ch.lock::after { animation: none !important; }
 }
+
+/* ==========================================================================
+   Navigation, Customize control, skill tree, leagues and why cards
+   ========================================================================== */
+
+/* ---- Customize button ---- */
+#uiOpen.ui-open {
+  width: auto !important;
+  min-width: max-content !important;
+  flex: 0 0 auto !important;
+  padding: 0 14px !important;
+  border: 1px solid color-mix(in srgb, var(--a) 35%, var(--line)) !important;
+  border-radius: 999px !important;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--a) 14%, transparent), color-mix(in srgb, var(--b) 10%, transparent)) !important;
+  box-shadow: 0 8px 22px -18px var(--a);
+  color: var(--fg) !important;
+  font-weight: 800 !important;
+  transition: transform .16s, border-color .16s, box-shadow .16s, background .16s;
+}
+
+#uiOpen.ui-open svg { width: 18px; height: 18px; flex: none; }
+
+#uiOpen.ui-open:hover,
+#uiOpen.ui-open:focus-visible {
+  transform: translateY(-1px);
+  border-color: var(--a) !important;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--a) 24%, transparent), color-mix(in srgb, var(--b) 16%, transparent)) !important;
+  box-shadow: 0 12px 26px -16px var(--a);
+}
+
+/* ---- League tier in the XP strip ---- */
+.gh-league {
+  padding: 2px 6px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  color: var(--mut);
+  font: 800 8px var(--sans);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.gh-league.t-bronze { color: #d97706; }
+.gh-league.t-silver { color: #cbd5e1; }
+.gh-league.t-gold { color: #fbbf24; }
+.gh-league.t-platinum { color: #5eead4; }
+.gh-league.t-diamond { color: #a78bfa; }
+
+/* ---- Skill tree ---- */
+.skill-tree {
+  width: min(100%, 1040px);
+  margin: 16px auto 6px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--a) 5%, transparent), transparent 70%);
+}
+
+.sk-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.sk-head .hand { color: var(--a); font-size: 18px; }
+.sk-head h3 { margin: 2px 0 0; color: var(--fg); font: 800 15px var(--sans); }
+
+.sk-total {
+  color: var(--mut);
+  font: 800 10px var(--sans);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.sk-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+
+.sk-node {
+  --sk-c: var(--a);
+  position: relative;
+  display: grid;
+  gap: 5px;
+  overflow: hidden;
+  padding: 10px 11px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--fg) 3%, transparent);
+  transition: border-color .2s, transform .2s, box-shadow .2s;
+}
+
+.sk-node:hover { transform: translateY(-2px); border-color: var(--sk-c); box-shadow: 0 14px 30px -26px var(--sk-c); }
+.sk-node.on { border-color: color-mix(in srgb, var(--sk-c) 40%, var(--line)); }
+
+.sk-node::after {
+  position: absolute;
+  right: -30px;
+  bottom: -40px;
+  width: 90px;
+  height: 90px;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--sk-c) 22%, transparent), transparent 70%);
+  opacity: .6;
+  content: "";
+  pointer-events: none;
+}
+
+.sk-top { display: flex; align-items: center; gap: 7px; }
+
+.sk-badge {
+  display: grid;
+  min-width: 30px;
+  height: 22px;
+  padding: 0 6px;
+  place-items: center;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--sk-c) 14%, transparent);
+  color: var(--sk-c);
+  font: 800 9px var(--sans);
+  letter-spacing: .04em;
+}
+
+.sk-top b { color: var(--fg); font: 800 11px var(--sans); }
+.sk-pips { display: flex; gap: 3px; }
+.sk-pips i { width: 100%; height: 4px; border-radius: 99px; background: color-mix(in srgb, var(--fg) 10%, transparent); }
+.sk-pips i.on { background: var(--sk-c); box-shadow: 0 0 6px color-mix(in srgb, var(--sk-c) 50%, transparent); }
+
+.sk-track {
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+}
+
+.sk-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--sk-c), color-mix(in srgb, var(--sk-c) 45%, #fff));
+  transition: width .7s cubic-bezier(.2, .8, .2, 1);
+}
+
+.sk-node small { color: var(--mut); font: 600 9.5px var(--sans); }
+
+/* ---- Why this matters ---- */
+.why-card {
+  margin: 12px auto;
+  max-width: 560px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--b) 38%, var(--line));
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--b) 7%, transparent);
+  text-align: left;
+  animation: whyIn .5s cubic-bezier(.2, .8, .2, 1) both;
+}
+
+.why-card b {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--b);
+  font: 800 9px var(--sans);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+
+.why-card p { margin: 0; color: var(--mut); font-size: 12px; line-height: 1.55; }
+
+@keyframes whyIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+@media (max-width: 700px) {
+  .sk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .skill-tree { padding: 13px 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sk-node, .sk-track span, .why-card { transition: none; animation: none; }
+}

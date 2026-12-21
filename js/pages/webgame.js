@@ -334,7 +334,9 @@ function renderGamerHud(){
   const lvl=gamerLevel(GAMER.xp),rank=gamerRank(GAMER.xp),next=gamerNext(GAMER.xp);
   const prev=lvl>1?GAMER_RANKS[lvl-1].xp:0;
   const pct=next?Math.max(0,Math.min(100,(GAMER.xp-prev)/(next.xp-prev)*100)):100;
-  const rk=$('#ghRank');if(rk)rk.innerHTML='<b>Lv '+lvl+'</b><small>'+rank.name+'</small>';
+  const rk=$('#ghRank');
+  const tier=lvl>=6?'Diamond':lvl>=5?'Platinum':lvl>=4?'Gold':lvl>=3?'Silver':'Bronze';
+  if(rk)rk.innerHTML='<b>Lv '+lvl+'</b><small>'+rank.name+'</small><em class="gh-league t-'+tier.toLowerCase()+'">'+tier+'</em>';
   const fill=$('#ghXpFill');if(fill)fill.style.width=pct.toFixed(1)+'%';
   const lab=$('#ghXpLabel');if(lab)lab.textContent=next?(GAMER.xp+' / '+next.xp+' XP'):(GAMER.xp+' XP &middot; max');
   const cb=$('#ghCombo');
@@ -1281,6 +1283,19 @@ async function run(){if(S.run)return;if(modeRun&&modeRun.seedMode&&(modeRun.over
 // Handle sparks logic.
 function sparks(){if(still)return;const r=bot.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;for(let i=0;i<30;i++){const s=document.createElement('span');s.className='spark';s.style.cssText=`left:${x}px;top:${y}px;background:${i%2?'var(--a)':'var(--b)'}`;document.body.appendChild(s);const a=Math.random()*6.28,d=80+Math.random()*180;s.animate([{transform:'translate(0,0)',opacity:1},{transform:`translate(${Math.cos(a)*d}px,${Math.sin(a)*d+50}px) rotate(${Math.random()*500}deg)`,opacity:0}],{duration:1100,easing:'ease-out'}).onfinish=()=>s.remove()}}
 // Handles mission completion, star calculation, and result modal display.
+// One real-world reason each chapter matters, picked from what it teaches.
+function whyMatters(ci){
+  const allow=new Set();
+  try{CH[ci].L.forEach(l=>(l.allow||[]).forEach(a=>allow.add(a)))}catch(e){}
+  if(allow.has('pick'))return 'Lists are behind chat threads, playlists and leaderboards - reading one item at a time is exactly how apps do it.';
+  if(allow.has('def')||allow.has('call'))return 'Functions are how large apps stay small: one named job, reused everywhere, like a search bar or a save button.';
+  if(allow.has('bit')||allow.has('base'))return 'Binary is how photos, colours, passwords and network packets are stored - every pixel is bits.';
+  if(allow.has('join')||allow.has('cast'))return 'Every form you fill in is text turned into numbers and back again - that is type casting and joining.';
+  if(allow.has('rep')||allow.has('while'))return 'Loops are how one short script can process a million rows, animate a game or repeat a song.';
+  if(allow.has('if'))return 'Every smart feature is a decision: if the password matches, log in; if the score is high, show the medal.';
+  if(allow.has('set')||allow.has('change'))return "Variables are an app's memory - a game keeps your score, a shop keeps your cart, a map keeps your location.";
+  return 'This is how every app you use thinks: one clear instruction at a time, checked and repeated.';
+}
 function finish(st,n){hideToast();try{localStorage.removeItem('tlp-draft')}catch(e){}try{sessionStorage.removeItem('tlp-resume')}catch(e){}try{localStorage.removeItem('tlp-bossend'+S.ci)}catch(e){}const L=CH[S.ci].L,last=S.li===L.length-1,all=CH.every(c=>!c.L||done(CH.indexOf(c)));
   let title='Mission complete',txt=`You used ${n} block${n>1?'s':''}. ${st===3?'Perfect, that is the tidiest solution.':'Can you solve it with fewer blocks for three stars?'}`,go='Next mission',nx=()=>play(S.ci,S.li+1);
   const curBonus=isBonus(lv()),nextIsBonus=!last&&isBonus(L[S.li+1]);
@@ -1313,7 +1328,7 @@ function finish(st,n){hideToast();try{localStorage.removeItem('tlp-draft')}catch
   const ds=dailyState(),dl=ds.ids.filter(id=>(ds.prog[id]||0)>=(ds.goals&&ds.goals[id]||Infinity)).length;
   const payoff=`<div class="payoff"><span><small>This run</small><b>+${S.lastRunPts||st*100} points</b></span><span><small>Stars here</small><b>${st} / 3</b></span><span><small>Daily goals</small><b>${dl} of 3</b></span></div>`;
   const nextLine=nextName?`<p class="nextup"><span>Next up</span> <b>${nextName}</b></p>`:'';
-  $('#pan').innerHTML=`<span class="hand">${lv().boss?'Boss defeated':n+' blocks'} · +${S.lastPts||st*100} points</span><h2>${title}</h2><div class="stars">${'★'.repeat(st)}${'☆'.repeat(3-st)}</div>${S.lastGrade?`<div class="grade-stamp g-${S.lastGrade}" aria-label="Mission grade ${S.lastGrade}"><b>${S.lastGrade}</b><span>grade</span></div>`:''}${n<=(lv().par||0)?'<div class="golf-medal" title="Bolt Golf: par or better">&#9971; Bolt Golf &middot; par or better</div>':''}${payoff}<p>${txt}</p>${whyHTML()}${showLearned?learnedHTML(S.ci):''}${nextLine}<div class="bar" style="justify-content:center"><button class="btn" id="nx">${go}</button><button class="btn ghost" id="rt">Play again</button></div>`;
+  $('#pan').innerHTML=`<span class="hand">${lv().boss?'Boss defeated':n+' blocks'} · +${S.lastPts||st*100} points</span><h2>${title}</h2><div class="stars">${'★'.repeat(st)}${'☆'.repeat(3-st)}</div>${S.lastGrade?`<div class="grade-stamp g-${S.lastGrade}" aria-label="Mission grade ${S.lastGrade}"><b>${S.lastGrade}</b><span>grade</span></div>`:''}${n<=(lv().par||0)?'<div class="golf-medal" title="Bolt Golf: par or better">&#9971; Bolt Golf &middot; par or better</div>':''}${payoff}<p>${txt}</p>${last?`<div class="why-card"><b>Why this matters</b><p>${whyMatters(S.ci)}</p></div>`:''}${whyHTML()}${showLearned?learnedHTML(S.ci):''}${nextLine}<div class="bar" style="justify-content:center"><button class="btn" id="nx">${go}</button><button class="btn ghost" id="rt">Play again</button></div>`;
   $('#pan').classList.toggle('big',true);storyOutcome(last,!!actEnd);$('#res').hidden=false;$('#nx').onclick=()=>{stopSay();$('#res').hidden=true;nx()};$('#rt').onclick=()=>{stopSay();$('#res').hidden=true;reset()}
 
   const botRect = bot.getBoundingClientRect();
@@ -1553,7 +1568,7 @@ $('#reset').onclick=()=>{const resetBtn=$('#reset');if(resetBtn){pulse(resetBtn,
 $('#adminPrev').onclick=openAdminPreview;
 $('#bugOpen').onclick=()=>TLP.openBugReport('Game');
 $('#exit').onclick=()=>{S.run=false;menu()};
-$('#friendsBtn').onclick=()=>{location.href='friends.html'};
+const friendsBtn=$('#friendsBtn');if(friendsBtn)friendsBtn.onclick=()=>{location.href='friends.html'};
 $('#menuToggle').onclick=toggleMenu;
 $('#topMenuToggle').onclick=toggleMenu;
 $('#hint').onclick=()=>{if(hardMode()){msg('Hardcore mode has no hints. Trust your own logic.','bad');return}const h=lv().hints,mx=Math.max(1,Math.min(DIFF==='pro'?1:h.length,{g16:99,g710:99,g1112:2,adult:1}[PATH]||99,h.length));if(S.hint<mx){S.hint++;buddySay('Hint taken. No shame in it.','happy');const hintBtn = $('#hint');if(hintBtn){pulse(hintBtn,1.1,200);const rect=hintBtn.getBoundingClientRect();burst(rect.left+rect.width/2,rect.top+rect.height/2,10,['var(--b)','var(--a)','#ffd36a']);ringBurst(rect.left+rect.width/2,rect.top+rect.height/2,'var(--b)',2)}if(modeRun&&modeRun.seedMode){modeRun.rules.hints=(modeRun.rules.hints||0)+1;modeRun.rules.hintsTotal=(modeRun.rules.hintsTotal||0)+1;msg(`<b>Hint ${S.hint}/${mx}:</b> ${h[S.hint-1]} <span class="hint-cost">-${modeRun.rules.hintCost} pts</span>`,'hint')}else msg(`<b>Hint ${S.hint}/${mx}:</b> ${h[S.hint-1]}`,'hint')}};
@@ -2571,6 +2586,21 @@ function renderMasteryMap(){
     (!hasStars?'<p class="mm-tip">Play a few missions and your concept map will fill in here. Wildcard runs favour whichever concepts need practice.</p>':(weakest&&weakest.ratio<.75?'<p class="mm-tip">Suggested next: <b>'+weakest.cp.label+'</b>. Wildcard runs now favour missions that practise your weaker concepts.</p>':'<p class="mm-tip">Strongest area: <b>'+best.cp.label+'</b>. Keep it sharp!</p>'));
 }
 
+// Renders the skill tree: one branch per concept, levelling up with stars.
+function renderSkillTree(){
+  const box=$('#skillTree');if(!box)return;
+  const stats=conceptStats();
+  let levels=0;
+  const items=CONCEPTS.map(cp=>{
+    const s=stats[cp.id]||{total:0,stars:0},ratio=s.total?s.stars/(s.total*3):0;
+    const lvl=s.total?Math.max(1,Math.ceil(ratio*5)):0;
+    levels+=lvl;
+    const pips=Array.from({length:5},function(_,i){return '<i class="'+(i<lvl?'on':'')+'"></i>'}).join('');
+    return '<div class="sk-node'+(lvl?' on':'')+'" style="--sk-c:'+cp.color+'"><div class="sk-top"><span class="sk-badge">'+(lvl?'Lv '+lvl:'--')+'</span><b>'+cp.label+'</b></div><div class="sk-pips" aria-hidden="true">'+pips+'</div><i class="sk-track"><span style="width:'+Math.round(ratio*100)+'%"></span></i><small>'+(lvl>=5?'Mastered':lvl?Math.round(ratio*100)+'% of stars':'Not started yet')+'</small></div>';
+  }).join('');
+  box.innerHTML='<div class="sk-head"><div><span class="hand">skill tree</span><h3>Your powers, one branch at a time</h3></div><span class="sk-total">'+levels+' skill levels</span></div><div class="sk-grid">'+items+'</div>';
+}
+
 // Launch a timed or constrained challenge queue (Debug Rush, Loop Lab, or Monthly Protocol).
 function startMode(kind,replay,seed,opts){
   try{sessionStorage.removeItem('tlp-resume')}catch(e){}
@@ -2631,7 +2661,7 @@ function showModeStage(){
 // Handle complete mode stage logic.
 function completeModeStage(st,n){if(!modeRun)return;if(modeRun.seedMode){completeSeededStage(st,n);return}const current=modeRun;current.scripts.push(JSON.parse(JSON.stringify(S.script)));current.points+=Math.max(50,500-n*25+st*50);if(++current.index<current.queue.length){showModeStage();return}if(current.replay){S.ci=current.returnSpot.c;S.li=current.returnSpot.l;modeRun=null;menu();toast('Best-run replay complete. No campaign score changed.');return}const old=readModeBest(current.kind),record={points:current.points,month:modeMonth(),path:PATH,diff:DIFF,levels:current.queue,scripts:current.scripts},newBest=!old||record.points>old.points;if(newBest){try{localStorage.setItem(modeRecordKey(current.kind),JSON.stringify(record))}catch(e){}}const best=readModeBest(current.kind);S.ci=current.returnSpot.c;S.li=current.returnSpot.l;modeRun=null;const replayButton=best&&best.scripts?'<button type="button" id="modeReplayBest">Replay best run</button>':'';$('#pan').innerHTML='<span class="hand">'+current.title+' - '+current.queue.length+' puzzles</span><h2>'+(newBest?'New personal best':'Challenge complete')+'</h2><div class="payoff"><span><small>This run</small><b>'+record.points+' points</b></span><span><small>Personal best</small><b>'+(best?best.points:record.points)+' points</b></span><span><small>Season</small><b>'+modeMonth()+'</b></span></div><p>Every puzzle is solved. Campaign stars, scores, and chapter unlocks were left unchanged.</p><div class="mode-result"><button class="primary" id="modeAgain">Play this mode again</button>'+replayButton+'<button id="modeMap">Chapter map</button></div>';$('#pan').classList.add('big');$('#res').hidden=false;document.getElementById('modeAgain').onclick=()=>{document.getElementById('res').hidden=true;startMode(current.kind,false)};document.getElementById('modeMap').onclick=()=>{document.getElementById('res').hidden=true;menu()};const replay=document.getElementById('modeReplayBest');if(replay)replay.onclick=()=>{document.getElementById('res').hidden=true;startMode(current.kind,true)};renderModeHall()}
 // Renders the main chapter map, mode hall, and learner dashboard.
-function menu(){if(modeRun){S.ci=modeRun.returnSpot.c;S.li=modeRun.returnSpot.l}modeRun=null;GENLV=null;stopGhost();try{track.classList.remove('fogmod')}catch(e){}renderModeBar();try{sessionStorage.removeItem('tlp-resume')}catch(e){}try{localStorage.removeItem('tlp-bossend'+S.ci)}catch(e){}stopBossClock();stopNarration();stopMissionTimer();document.querySelectorAll('.coach').forEach(x=>x.remove());try{window.TLP_MUSIC&&TLP_MUSIC.setTheme(PATH)}catch(e){};const hudEl=$('#hud');if(hudEl)hudEl.hidden=false;$('#menu').hidden=false;setHubTab(hubTab||'arcade',true);$('#game').hidden=true;window.scrollTo({top:0,left:0,behavior:'instant'});hudFit();$('#exit').hidden=true;$('#name').value=S.name;delete document.body.dataset.sec;hud();renderPick();renderModeHall();renderMasteryMap();renderContinue();renderTally();renderStreak();renderDaily();renderStatusStrip();mountAvatarLife();if(window.TLP_PRESENCE)TLP_PRESENCE.setActivity('On the chapter map · '+(PATHS_CFG[PATH]?PATHS_CFG[PATH].n:''));
+function menu(){if(modeRun){S.ci=modeRun.returnSpot.c;S.li=modeRun.returnSpot.l}modeRun=null;GENLV=null;stopGhost();try{track.classList.remove('fogmod')}catch(e){}renderModeBar();try{sessionStorage.removeItem('tlp-resume')}catch(e){}try{localStorage.removeItem('tlp-bossend'+S.ci)}catch(e){}stopBossClock();stopNarration();stopMissionTimer();document.querySelectorAll('.coach').forEach(x=>x.remove());try{window.TLP_MUSIC&&TLP_MUSIC.setTheme(PATH)}catch(e){};const hudEl=$('#hud');if(hudEl)hudEl.hidden=false;$('#menu').hidden=false;setHubTab(hubTab||'arcade',true);$('#game').hidden=true;window.scrollTo({top:0,left:0,behavior:'instant'});hudFit();$('#exit').hidden=true;$('#name').value=S.name;delete document.body.dataset.sec;hud();renderPick();renderModeHall();renderMasteryMap();renderSkillTree();renderContinue();renderTally();renderStreak();renderDaily();renderStatusStrip();mountAvatarLife();if(window.TLP_PRESENCE)TLP_PRESENCE.setActivity('On the chapter map · '+(PATHS_CFG[PATH]?PATHS_CFG[PATH].n:''));
 
 
   const MS=mainSecs(),kd=MS.filter(s=>done(s.boss)).length;
