@@ -3505,3 +3505,18 @@ html.reduce-fx .track .chip,html.reduce-fx .dmi.just-claimed,html.reduce-fx .dai
   .daily-payoff-art { width:34px; height:34px; font-size:19px; }
   .daily-payoff .btn { grid-column:2; justify-self:start; }
 }
+
+/* ---- Readable controls ----
+   The HUD and the action bar let their buttons shrink below their label width,
+   which made text overlap. Both rows can wrap, so keep each control at its
+   natural size instead. */
+.hud-nav .btn.sm,
+.hud-tools .btn.sm,
+.bar-top .btn {
+  flex: 0 0 auto !important;
+  min-width: max-content !important;
+}
+
+.bar-top {
+  flex-wrap: wrap;
+}
