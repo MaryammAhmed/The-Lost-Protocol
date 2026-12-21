@@ -4375,3 +4375,242 @@ function initMini(){
   renderMiniBests();
 }
 initMini();
+
+/* ==== Live Comms: team-only voice over WebRTC + Supabase Realtime ==== */
+// Signaling uses one Supabase broadcast channel per room code. Media flows
+// peer to peer with free STUN. There is no TURN relay, so a network that
+// blocks direct peer connections cannot be helped without paid infrastructure.
+const COMMS_ICE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}];
+let commsChan=null,commsRoom='',commsId='',commsRaw=null,commsSend=null,commsCtx=null,commsGain=null,commsMeters={},commsRaf=0;
+let commsMuted=false,commsDeafened=false,commsOpen=false,commsPTTHeld=false,commsTeamVol=1,commsMicVol=1,commsPeers={},commsAudio=[];
+function commsSupported(){return !!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.RTCPeerConnection&&window.MediaStream)}
+function commsStatus(t){const el=$('#commsStatus');if(el)el.textContent=t}
+function commsSendMsg(obj){
+  if(!commsChan)return;
+  try{commsChan.send({type:'broadcast',event:'comms',payload:Object.assign({from:commsId,name:S.name||'Player'},obj)})}catch(e){}
+}
+function commsMicEnabled(){return !commsMuted&&(commsOpen||commsPTTHeld)}
+function commsApplyMic(){
+  const on=commsMicEnabled();
+  if(commsSend)commsSend.getAudioTracks().forEach(t=>{t.enabled=on});
+  const mb=$('#commsMute');
+  if(mb){mb.setAttribute('aria-pressed',String(commsMuted));mb.innerHTML=commsMuted?'&#128263; Mic off':'&#127908; Mic on'}
+  const ptt=$('#commsPTT');
+  if(ptt)ptt.classList.toggle('talking',on&&!commsOpen);
+  const dm=$('#commsDockMute');
+  if(dm)dm.innerHTML=commsMuted?'&#128263;':'&#127908;';
+}
+function commsSetMute(v){commsMuted=!!v;commsApplyMic()}
+function commsSetDeafen(v){
+  commsDeafened=!!v;
+  commsAudio.forEach(a=>{a.muted=commsDeafened});
+  const db=$('#commsDeafen');
+  if(db){db.setAttribute('aria-pressed',String(commsDeafened));db.innerHTML=commsDeafened?'&#128264; Team muted':'&#127911; Hear team'}
+}
+async function commsStartMic(deviceId){
+  if(!commsSupported())throw new Error('unsupported');
+  const constraints={audio:deviceId?{deviceId:{exact:deviceId},echoCancellation:true,noiseSuppression:true,autoGainControl:true}:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}};
+  const raw=await navigator.mediaDevices.getUserMedia(constraints);
+  if(commsRaw)commsRaw.getTracks().forEach(t=>t.stop());
+  commsRaw=raw;
+  try{
+    if(!commsCtx)commsCtx=new (window.AudioContext||window.webkitAudioContext)();
+    const src=commsCtx.createMediaStreamSource(raw);
+    commsGain=commsCtx.createGain();commsGain.gain.value=commsMicVol;
+    const dest=commsCtx.createMediaStreamDestination();
+    src.connect(commsGain);commsGain.connect(dest);
+    const an=commsCtx.createAnalyser();an.fftSize=512;src.connect(an);commsMeters.me=an;
+    commsSend=dest.stream;
+  }catch(e){commsSend=raw}
+  // Swap the new track into every open peer connection.
+  Object.keys(commsPeers).forEach(k=>{
+    const pc=commsPeers[k].pc;
+    pc.getSenders().forEach(s=>{if(s.track&&s.track.kind==='audio'&&commsSend)try{s.replaceTrack(commsSend.getAudioTracks()[0])}catch(e){}});
+  });
+  commsApplyMic();
+  commsDevices();
+}
+async function commsDevices(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.enumerateDevices)return;
+  try{
+    const list=await navigator.mediaDevices.enumerateDevices();
+    const fill=(sel,kind,label)=>{if(!sel)return;const cur=sel.value;sel.innerHTML='<option value="">Default '+label+'</option>'+list.filter(d=>d.kind===kind).map(d=>'<option value="'+d.deviceId+'">'+seedEsc(d.label||label)+'</option>').join('');if([...sel.options].some(o=>o.value===cur))sel.value=cur};
+    fill($('#commsMic'),'audioinput','microphone');
+    fill($('#commsSpk'),'audiooutput','speaker');
+  }catch(e){}
+}
+async function commsJoin(){
+  if(commsChan){return}
+  if(!commsSupported()){commsStatus('Voice needs a browser with microphone and WebRTC support.');return}
+  const inp=$('#commsRoom');
+  const room=String(inp&&inp.value||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);
+  if(room.length<3){commsStatus('Enter a room code of at least 3 letters or numbers.');if(inp)inp.focus();return}
+  const sb=window.TLP_AUTH&&TLP_AUTH.supabase;
+  if(!sb){commsStatus('Realtime is unavailable right now.');return}
+  try{await commsStartMic(($('#commsMic')||{}).value||'')}
+  catch(e){commsStatus('Microphone permission is needed to join voice.');return}
+  commsRoom=room;commsId=Math.random().toString(36).slice(2,10);
+  try{
+    commsChan=sb.channel('live-comms-'+room,{config:{broadcast:{self:false}}});
+    commsChan.on('broadcast',{event:'comms'},({payload})=>commsHandle(payload));
+    commsChan.subscribe(st=>{
+      if(st==='SUBSCRIBED'){
+        commsSendMsg({type:'hello'});
+        commsStatus('In room '+room+'. Hold "Hold to talk" or turn on Open mic.');
+      }else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'){
+        commsStatus('Could not connect to the voice room. Check your connection and try again.');
+      }
+    });
+  }catch(e){commsStatus('Could not start voice signaling.');return}
+  if(inp)inp.disabled=true;
+  const j=$('#commsJoin');if(j)j.hidden=true;
+  const l=$('#commsLeave');if(l)l.hidden=false;
+  const ctl=$('#commsControls');if(ctl)ctl.hidden=false;
+  const dock=$('#commsDock');if(dock)dock.hidden=false;
+  commsRenderPeople();
+  commsDockSync();
+  if(!commsRaf)commsRaf=requestAnimationFrame(commsLoop);
+}
+function commsLeave(){
+  try{commsSendMsg({type:'bye'})}catch(e){}
+  Object.keys(commsPeers).forEach(k=>commsClosePeer(k));
+  if(commsChan){try{commsChan.unsubscribe()}catch(e){}}
+  commsChan=null;commsRoom='';
+  if(commsRaw){commsRaw.getTracks().forEach(t=>t.stop());commsRaw=null}
+  if(commsCtx){try{commsCtx.close()}catch(e){}commsCtx=null}
+  commsSend=null;commsMeters={};
+  commsAudio.forEach(a=>a.remove());commsAudio=[];
+  if(commsRaf){cancelAnimationFrame(commsRaf);commsRaf=0}
+  const inp=$('#commsRoom');if(inp){inp.disabled=false}
+  const j=$('#commsJoin');if(j)j.hidden=false;
+  const l=$('#commsLeave');if(l)l.hidden=true;
+  const ctl=$('#commsControls');if(ctl)ctl.hidden=true;
+  const dock=$('#commsDock');if(dock)dock.hidden=true;
+  commsStatus('Left the voice room.');
+}
+function commsClosePeer(id){
+  const p=commsPeers[id];if(!p)return;
+  try{p.pc.close()}catch(e){}
+  if(p.audio)p.audio.remove();
+  delete commsPeers[id];delete commsMeters[id];
+  commsAudio=commsAudio.filter(a=>a!==(p.audio));
+  commsRenderPeople();commsDockSync();
+}
+function commsPeer(id,name){
+  if(commsPeers[id])return commsPeers[id];
+  const pc=new RTCPeerConnection({iceServers:COMMS_ICE});
+  const peer={id:id,name:name||('Operative '+id.slice(0,3)),pc:pc,audio:null};
+  commsPeers[id]=peer;
+  if(commsSend)commsSend.getTracks().forEach(t=>{try{pc.addTrack(t,commsSend)}catch(e){}});
+  pc.onicecandidate=e=>{if(e.candidate)commsSendMsg({type:'ice',to:id,candidate:e.candidate.toJSON?e.candidate.toJSON():e.candidate})};
+  pc.ontrack=e=>{
+    const stream=e.streams[0]||new MediaStream([e.track]);
+    if(!peer.audio){
+      const au=new Audio();au.autoplay=true;au.playsInline=true;au.srcObject=stream;au.muted=commsDeafened;au.volume=commsTeamVol;
+      document.body.appendChild(au);peer.audio=au;commsAudio.push(au);
+    }
+    try{
+      if(commsCtx){const src=commsCtx.createMediaStreamSource(stream);const an=commsCtx.createAnalyser();an.fftSize=512;src.connect(an);commsMeters[id]=an}
+    }catch(x){}
+    commsRenderPeople();
+  };
+  pc.onconnectionstatechange=()=>{
+    commsRenderPeople();commsDockSync();
+    if(pc.connectionState==='failed'){
+      commsStatus('A teammate connection dropped. Reconnecting...');
+      setTimeout(()=>{commsClosePeer(id);commsSendMsg({type:'hello'})},900);
+    }
+  };
+  commsRenderPeople();commsDockSync();
+  return peer;
+}
+async function commsOffer(id){
+  const p=commsPeer(id);
+  try{
+    const off=await p.pc.createOffer();await p.pc.setLocalDescription(off);
+    commsSendMsg({type:'offer',to:id,sdp:p.pc.localDescription});
+  }catch(e){}
+}
+async function commsHandle(p){
+  if(!p||!p.from||p.from===commsId)return;
+  if(p.type==='hello'){
+    if(commsPeers[p.from]){return}
+    commsPeer(p.from,p.name);
+    commsSendMsg({type:'hello'});
+    if(commsId<p.from)commsOffer(p.from);
+    commsStatus('Teammate joined. Connecting...');
+  }else if(p.type==='offer'&&p.to===commsId){
+    const peer=commsPeer(p.from,p.name);
+    try{await peer.pc.setRemoteDescription(p.sdp);const ans=await peer.pc.createAnswer();await peer.pc.setLocalDescription(ans);commsSendMsg({type:'answer',to:p.from,sdp:peer.pc.localDescription})}catch(e){}
+  }else if(p.type==='answer'&&p.to===commsId){
+    const peer=commsPeers[p.from];
+    if(peer){try{await peer.pc.setRemoteDescription(p.sdp)}catch(e){}}
+  }else if(p.type==='ice'&&p.to===commsId){
+    const peer=commsPeers[p.from];
+    if(peer&&p.candidate){try{await peer.pc.addIceCandidate(p.candidate)}catch(e){}}
+  }else if(p.type==='bye'){
+    commsClosePeer(p.from);
+  }
+}
+function commsRenderPeople(){
+  const box=$('#commsPeople');if(!box)return;
+  const rows=[{id:'me',name:S.name||'You',local:true}].concat(Object.keys(commsPeers).map(k=>({id:k,name:commsPeers[k].name,state:commsPeers[k].pc.connectionState})));
+  box.innerHTML=rows.map(r=>'<span class="comms-person'+(r.local?' me':'')+'" data-cid="'+r.id+'"><i class="cp-dot" aria-hidden="true"></i><b>'+seedEsc(r.name||'Teammate')+'</b><small>'+(r.local?'you':(r.state||'connecting'))+'</small></span>').join('');
+}
+function commsDockSync(){
+  const dock=$('#commsDock');if(!dock)return;
+  dock.hidden=!commsChan;
+  const rm=$('#commsDockRoom');if(rm)rm.textContent=commsRoom||'ROOM';
+  const pp=$('#commsDockPeople');if(pp)pp.textContent=(1+Object.keys(commsPeers).length)+' in room';
+}
+function commsLoop(){
+  if(!commsChan){commsRaf=0;return}
+  const check=(id,an)=>{
+    try{
+      const arr=new Uint8Array(an.fftSize);an.getByteTimeDomainData(arr);
+      let sum=0;for(let i=0;i<arr.length;i++){const v=(arr[i]-128)/128;sum+=v*v}
+      const on=Math.sqrt(sum/arr.length)>0.045;
+      const el=document.querySelector('.comms-person[data-cid="'+id+'"]');
+      if(el)el.classList.toggle('speaking',on);
+    }catch(e){}
+  };
+  Object.keys(commsMeters).forEach(k=>check(k,commsMeters[k]));
+  commsRaf=requestAnimationFrame(commsLoop);
+}
+// Small public surface used by the UI and by automated tests.
+window.TLP_COMMS={
+  join:commsJoin,leave:commsLeave,
+  status:()=>({room:commsRoom,id:commsId,connected:!!commsChan,muted:commsMuted,deafened:commsDeafened,open:commsOpen,pttHeld:commsPTTHeld,micEnabled:commsMicEnabled(),peers:Object.keys(commsPeers).map(k=>({id:k,name:commsPeers[k].name,state:commsPeers[k].pc.connectionState,audio:!!commsPeers[k].audio}))}),
+  setMute:commsSetMute,setDeafen:commsSetDeafen,
+  pttDown:()=>{commsPTTHeld=true;commsApplyMic()},
+  pttUp:()=>{commsPTTHeld=false;commsApplyMic()}
+};
+function initComms(){
+  const open=$('#multiComms');
+  if(open)open.onclick=()=>{const m=$('#commsModal');if(m)m.hidden=false};
+  const close=$('#commsClose');if(close)close.onclick=()=>{const m=$('#commsModal');if(m)m.hidden=true};
+  const join=$('#commsJoin');if(join)join.onclick=commsJoin;
+  const leave=$('#commsLeave');if(leave)leave.onclick=commsLeave;
+  const dl=$('#commsDockLeave');if(dl)dl.onclick=commsLeave;
+  const mute=$('#commsMute');if(mute)mute.onclick=()=>commsSetMute(!commsMuted);
+  const dm=$('#commsDockMute');if(dm)dm.onclick=()=>commsSetMute(!commsMuted);
+  const deaf=$('#commsDeafen');if(deaf)deaf.onclick=()=>commsSetDeafen(!commsDeafened);
+  const o=$('#commsOpen');if(o)o.onchange=()=>{commsOpen=o.checked;commsApplyMic()};
+  const ptt=$('#commsPTT');
+  if(ptt){
+    ptt.addEventListener('pointerdown',e=>{e.preventDefault();commsPTTHeld=true;commsApplyMic();try{ptt.setPointerCapture(e.pointerId)}catch(x){}});
+    ['pointerup','pointercancel','pointerleave'].forEach(k=>ptt.addEventListener(k,()=>{commsPTTHeld=false;commsApplyMic()}));
+    ptt.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();commsPTTHeld=true;commsApplyMic()}});
+    ptt.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter'){commsPTTHeld=false;commsApplyMic()}});
+  }
+  const inp=$('#commsRoom');
+  if(inp)inp.addEventListener('input',()=>{const v=String(inp.value||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);if(v!==inp.value){const p=inp.selectionStart;inp.value=v;try{inp.setSelectionRange(Math.min(p==null?v.length:p,v.length),Math.min(p==null?v.length:p,v.length))}catch(e){}}});
+  const micSel=$('#commsMic');if(micSel)micSel.onchange=()=>{if(commsChan)commsStartMic(micSel.value)};
+  const spkSel=$('#commsSpk');if(spkSel)spkSel.onchange=()=>{commsAudio.forEach(a=>{if(a.setSinkId)try{a.setSinkId(spkSel.value)}catch(e){}})};
+  const mv=$('#commsMicVol');if(mv)mv.oninput=()=>{commsMicVol=(+mv.value||0)/100;if(commsGain)commsGain.gain.value=commsMicVol};
+  const tv=$('#commsTeamVol');if(tv)tv.oninput=()=>{commsTeamVol=(+tv.value||0)/100;commsAudio.forEach(a=>{a.volume=commsTeamVol})};
+  if(navigator.mediaDevices&&navigator.mediaDevices.addEventListener)navigator.mediaDevices.addEventListener('devicechange',commsDevices);
+  commsDevices();
+  commsApplyMic();
+}
+initComms();

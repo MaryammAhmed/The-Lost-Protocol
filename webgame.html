@@ -25,7 +25,7 @@
   <link rel="stylesheet" href="css/pages/webgame.css?v=30">
   <link rel="stylesheet" href="css/pages/explainers.css?v=14">
   <link rel="stylesheet" href="css/premium.css?v=12">
-  <link rel="stylesheet" href="css/pages/protocol-plus.css?v=26">
+  <link rel="stylesheet" href="css/pages/protocol-plus.css?v=27">
 </head>
 <body data-music="g710" data-activity="Playing the game">
 <div id="dim"></div><div id="achs"></div>
@@ -203,6 +203,7 @@
         <button class="multi-card" id="multiDuel" type="button"><span class="mc-ico" aria-hidden="true">&#9876;</span><b>Duel Protocol</b><small>Same puzzle, two players, highest score wins.</small><span class="mc-go">Challenge a friend &#8594;</span></button>
         <a class="multi-card" href="friends.html"><span class="mc-ico" aria-hidden="true">&#128101;</span><b>Friends</b><small>Requests, presence, chat and co-op invites.</small><span class="mc-go">Open friends &#8594;</span></a>
         <a class="multi-card" href="leaderboard.html"><span class="mc-ico" aria-hidden="true">&#127942;</span><b>Leaderboards</b><small>Individual and co-op rankings.</small><span class="mc-go">View boards &#8594;</span></a>
+        <button class="multi-card" id="multiComms" type="button"><span class="mc-ico" aria-hidden="true">&#127908;</span><b>Live Comms</b><small>Team-only voice with friends on other devices.</small><span class="mc-go">Open voice &#8594;</span></button>
       </div>
     </section>
     </div>
@@ -308,13 +309,45 @@
   <div class="ly-widths" id="lyWidths"></div>
   <div class="ly-actions"><button type="button" class="btn ghost" id="lyReset">Reset layout</button><button type="button" class="btn" id="lyDone">Done</button></div>
 </div></div>
-<div class="modal" id="miniModal" hidden><div class="pan mini-pan" role="dialog" aria-modal="true" aria-labelledby="miniGameTitle">
-  <div class="mini-top"><div><span class="hand" id="miniKicker">Mini-game</span><h2 id="miniGameTitle">Memory Grid</h2></div><button type="button" class="tt-close" id="miniClose" aria-label="Close mini-game">&times;</button></div>
+<div class="modal" id="miniModal" hidden><div class="pan mini-pan" role="dialog" aria-modal="true" aria-labelledby="miniGameTitle">  <div class="mini-top"><div><span class="hand" id="miniKicker">Mini-game</span><h2 id="miniGameTitle">Memory Grid</h2></div><button type="button" class="tt-close" id="miniClose" aria-label="Close mini-game">&times;</button></div>
   <div class="mini-stats"><span><small>Score</small><b id="miniScore">0</b></span><span><small>Best</small><b id="miniBest">-</b></span><span><small>Status</small><b id="miniStatus">Ready</b></span></div>
   <div class="mini-stage" id="miniStage"></div>
   <p class="mini-help" id="miniHelp"></p>
   <div class="mini-actions"><button type="button" class="btn" id="miniRestart">Restart</button><button type="button" class="btn ghost" id="miniDone">Done</button></div>
 </div></div>
+
+<div class="modal" id="commsModal" hidden><div class="pan comms-pan" role="dialog" aria-modal="true" aria-labelledby="commsTitle">
+  <div class="comms-head"><div><span class="hand">team voice</span><h2 id="commsTitle">Live Comms</h2></div><button type="button" class="tt-close" id="commsClose" aria-label="Close Live Comms">&times;</button></div>
+  <p class="comms-note">Team-only voice. Everyone who joins the same room code hears only that room. Nothing is recorded.</p>
+  <div class="comms-join">
+    <label class="seed-field"><span>Room code</span><input id="commsRoom" maxlength="8" placeholder="e.g. R067" autocomplete="off" spellcheck="false"></label>
+    <button class="btn" id="commsJoin" type="button">Join voice</button>
+    <button class="btn ghost" id="commsLeave" type="button" hidden>Leave</button>
+  </div>
+  <p class="comms-status" id="commsStatus" role="status" aria-live="polite">Not connected.</p>
+  <div class="comms-controls" id="commsControls" hidden>
+    <div class="comms-row">
+      <button class="comms-btn" id="commsMute" type="button" aria-pressed="false">&#127908; Mic on</button>
+      <button class="comms-btn" id="commsDeafen" type="button" aria-pressed="false">&#127911; Hear team</button>
+      <button class="comms-btn ptt" id="commsPTT" type="button">Hold to talk</button>
+      <label class="comms-check"><input type="checkbox" id="commsOpen"> Open mic</label>
+    </div>
+    <div class="comms-row comms-devices">
+      <label>Mic <select id="commsMic"></select></label>
+      <label>Speaker <select id="commsSpk"></select></label>
+    </div>
+    <label class="comms-slider">Mic volume <input type="range" id="commsMicVol" min="0" max="150" value="100"></label>
+    <label class="comms-slider">Team volume <input type="range" id="commsTeamVol" min="0" max="100" value="100"></label>
+    <div class="comms-people" id="commsPeople"></div>
+  </div>
+</div></div>
+<div class="comms-dock" id="commsDock" hidden>
+  <span class="cd-live" aria-hidden="true"></span>
+  <b id="commsDockRoom">ROOM</b>
+  <span class="cd-people" id="commsDockPeople">0</span>
+  <button class="cd-btn" id="commsDockMute" type="button" aria-label="Mute microphone">&#127908;</button>
+  <button class="cd-btn cd-leave" id="commsDockLeave" type="button" aria-label="Leave voice">Leave</button>
+</div>
 
 <div class="modal" id="briefModal" hidden><div class="pan brief-pan" role="dialog" aria-modal="true" aria-labelledby="briefTitle">
   <span class="hand" id="briefKicker">Mission briefing</span>
@@ -334,6 +367,6 @@
 <script src="js/tlp-lifeline.js?v=13"></script>
 <script src="js/tlp-extras.js?v=13"></script>
 <script src="js/tlp-seeded.js?v=1"></script>
-<script src="js/pages/webgame.js?v=66"></script>
+<script src="js/pages/webgame.js?v=67"></script>
 </body>
 </html>
