@@ -26,6 +26,23 @@
   var ERA_BY_ID = {};
   ERAS.forEach(function (e) { ERA_BY_ID[e.id] = e; });
 
+  // Hand-drawn SVG plates: one engraving per era, used as the draggable photo.
+  var ERA_ART = {
+    origin: 'assets/history/era-origin.svg',
+    classic: 'assets/history/era-classic.svg',
+    web: 'assets/history/era-web.svg',
+    mobile: 'assets/history/era-mobile.svg',
+    ai: 'assets/history/era-ai.svg'
+  };
+  // A line of fashion and the music people were dancing to in each era.
+  var ERA_VIBE = {
+    origin: { fashion: 'hats, sharp suits, high-waisted trousers and practical work coats', music: 'swing and big-band horns' },
+    classic: { fashion: 'bell-bottoms, platform shoes and tie-dye - then punk leather', music: 'rock riffs and disco' },
+    web: { fashion: 'flannel shirts, baggy jeans, chokers and tiny sunglasses', music: 'grunge and early techno' },
+    mobile: { fashion: 'low-rise jeans, trucker hats, skinny scarves and flip phones', music: 'Y2K pop and ringtone hooks' },
+    ai: { fashion: 'oversized hoodies, cargo pants, chunky sneakers and smart glasses', music: 'synthwave and hyperpop' }
+  };
+
   var DATA = [
     { year: 1936, era: 'origin', tag: 'Foundations', title: 'The Turing machine', by: 'Alan Turing',
       text: 'Turing imagined a machine that reads symbols on a tape and follows simple rules. Every computer since is, in a deep sense, a Turing machine.',
@@ -106,6 +123,67 @@
     } catch (e) {}
   }
 
+  /* ---- Era music (original chord loops, no recordings) ---- */
+  var music = { ctx: null, timer: null, era: null, step: 0 };
+  var ERA_PATTERNS = {
+    origin: { bpm: 150, scale: [261.63, 329.63, 392, 440, 523.25], bass: 130.81, wave: 'triangle' },
+    classic: { bpm: 132, scale: [196, 246.94, 293.66, 392, 493.88], bass: 98, wave: 'sawtooth' },
+    web: { bpm: 140, scale: [220, 261.63, 329.63, 392, 440], bass: 110, wave: 'square' },
+    mobile: { bpm: 124, scale: [261.63, 329.63, 392, 523.25, 659.25], bass: 130.81, wave: 'sine' },
+    ai: { bpm: 112, scale: [220, 277.18, 329.63, 440, 554.37], bass: 110, wave: 'sawtooth' }
+  };
+  function stopEraMusic() {
+    if (music.timer) { clearInterval(music.timer); music.timer = null; }
+    if (music.ctx) { try { music.ctx.close(); } catch (e) {} }
+    music.ctx = null; music.era = null; music.step = 0;
+    $$('.era-sound').forEach(function (b) { b.classList.remove('on'); b.innerHTML = '&#9654; Era sound'; });
+    $$('.he-era .eq').forEach(function (e) { e.remove(); });
+  }
+  function playEraMusic(era, btn) {
+    if (music.era === era) { stopEraMusic(); return; }
+    stopEraMusic();
+    if (!state.sound) return;
+    try {
+      var ac = new (window.AudioContext || window.webkitAudioContext)();
+      music.ctx = ac; music.era = era; music.step = 0;
+      var pat = ERA_PATTERNS[era] || ERA_PATTERNS.web;
+      var beat = 60 / pat.bpm / 2;
+      var note = function (freq, dur, type, vol) {
+        var t = ac.currentTime;
+        var o = ac.createOscillator(), g = ac.createGain();
+        o.type = type || pat.wave;
+        o.frequency.setValueAtTime(freq, t);
+        g.gain.setValueAtTime(.0001, t);
+        g.gain.exponentialRampToValueAtTime(vol || .05, t + .012);
+        g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+        o.connect(g); g.connect(ac.destination);
+        o.start(t); o.stop(t + dur + .02);
+      };
+      var hat = function (vol) {
+        var len = Math.floor(ac.sampleRate * .06);
+        var buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+        for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+        var src = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter();
+        src.buffer = buf; f.type = 'highpass'; f.frequency.value = 6500; g.gain.value = vol || .03;
+        src.connect(f); f.connect(g); g.connect(ac.destination); src.start();
+      };
+      music.timer = setInterval(function () {
+        if (!music.ctx) return;
+        var st = music.step++;
+        var idx = [0, 2, 1, 3, 2, 4, 1, 3][st % 8];
+        note(pat.scale[idx], beat * .9, pat.wave, .045);
+        if (st % 2 === 0) note(pat.bass, beat * 1.5, 'triangle', .05);
+        if (st % 4 === 0) hat(.05);
+        else if (st % 4 === 2) hat(.025);
+      }, beat * 1000);
+      if (btn) { btn.classList.add('on'); btn.innerHTML = '&#9632; Stop the era'; }
+      var eq = document.createElement('span');
+      eq.className = 'eq'; eq.setAttribute('aria-hidden', 'true');
+      eq.innerHTML = '<i></i><i></i><i></i><i></i>';
+      if (btn && btn.parentNode) btn.parentNode.insertBefore(eq, btn.nextSibling);
+    } catch (e) { stopEraMusic(); }
+  }
+
   /* ---- Narration (off by default) ---- */
   function speak(text, pitch) {
     if (!('speechSynthesis' in window)) return;
@@ -159,13 +237,17 @@
   function renderList() {
     var list = $('#histList');
     if (!list) return;
+    stopEraMusic();
     current = DATA.filter(function (it) { return state.era === 'all' || it.era === state.era; });
     var html = '';
     var lastEra = null;
     current.forEach(function (it, i) {
       if (it.era !== lastEra) {
         var e = ERA_BY_ID[it.era];
-        html += '<div class="he-era"><span>' + esc(e.range) + '</span><b>' + esc(e.title) + '</b></div>';
+        var vibe = ERA_VIBE[it.era] || ERA_VIBE.ai;
+        html += '<div class="he-era"><div class="he-era-top"><span>' + esc(e.range) + '</span><b>' + esc(e.title) + '</b></div>' +
+          '<p class="he-vibe"><b>Then:</b> ' + esc(vibe.fashion) + '. <span>Music: ' + esc(vibe.music) + '.</span></p>' +
+          '<button type="button" class="era-sound" data-era-sound="' + it.era + '">&#9654; Era sound</button></div>';
         lastEra = it.era;
       }
       html += card(it, i);
@@ -176,13 +258,54 @@
 
   function card(it, i) {
     var cls = { origin: 'era-paper', classic: 'era-paper', web: 'era-web', mobile: 'era-mag', ai: 'era-ai' }[it.era] || 'era-ai';
+    var art = ERA_ART[it.era] || ERA_ART.ai;
     return '<article class="he ' + cls + '" data-id="' + i + '" style="--i:' + i + '">' +
       '<div class="he-top"><span class="he-year">' + it.year + '</span><span class="he-tag">' + esc(it.tag) + '</span>' +
       '<button class="he-listen" type="button" data-hear="' + i + '">&#9654; Listen</button></div>' +
+      '<figure class="he-plate" aria-label="Era illustration. Drag the glass to inspect it.">' +
+        '<div class="he-plate-img" style="background-image:url(' + art + ');background-position:' + ((i % 3) * 50) + '% 50%"></div>' +
+        '<div class="he-lens" aria-hidden="true"></div>' +
+        '<span class="he-plate-cap">Drag the glass</span>' +
+      '</figure>' +
       '<h2 class="he-title">' + esc(it.title) + '</h2><p class="he-by">' + esc(it.by) + '</p>' +
       '<div class="he-body"><p class="he-text">' + esc(it.text) + '</p>' +
       '<aside class="he-meanwhile"><span>Meanwhile</span><b>' + esc(it.pop) + '</b></aside></div>' +
       '<div class="he-foot"><button class="he-teach" type="button" data-teach="' + i + '">Teach Unison Jr</button></div></article>';
+  }
+
+  // Lets the magnifying glass be dragged across a photo plate.
+  function wirePlate(plate) {
+    var lens = plate.querySelector('.he-lens');
+    var artImg = plate.querySelector('.he-plate-img');
+    if (!lens) return;
+    if (artImg) lens.style.backgroundImage = artImg.style.backgroundImage;
+    var drag = false;
+    var move = function (e) {
+      var r = plate.getBoundingClientRect();
+      var x = Math.max(0, Math.min(r.width, e.clientX - r.left));
+      var y = Math.max(0, Math.min(r.height, e.clientY - r.top));
+      var lw = lens.offsetWidth, lh = lens.offsetHeight, zoom = 2.3;
+      lens.style.left = (x - lw / 2) + 'px';
+      lens.style.top = (y - lh / 2) + 'px';
+      lens.style.backgroundSize = (r.width * zoom) + 'px ' + (r.height * zoom) + 'px';
+      lens.style.backgroundPosition = (-(x * zoom - lw / 2)) + 'px ' + (-(y * zoom - lh / 2)) + 'px';
+    };
+    plate.addEventListener('pointerdown', function (e) {
+      drag = true;
+      plate.classList.add('grabbing');
+      try { plate.setPointerCapture(e.pointerId); } catch (x) {}
+      move(e);
+    });
+    plate.addEventListener('pointermove', function (e) { if (drag) move(e); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (k) {
+      plate.addEventListener(k, function () { drag = false; plate.classList.remove('grabbing'); });
+    });
+    var r = plate.getBoundingClientRect();
+    move({ clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 });
+    plate._recenter = function () {
+      var rr = plate.getBoundingClientRect();
+      move({ clientX: rr.left + rr.width / 2, clientY: rr.top + rr.height / 2 });
+    };
   }
 
   function wireList() {
@@ -194,6 +317,10 @@
         var it = current[+b.dataset.teach];
         if (it) jrLearn(it.year + ': ' + it.title + ' - ' + it.text);
       };
+    });
+    $$('.he-plate').forEach(wirePlate);
+    $$('.era-sound').forEach(function (b) {
+      b.onclick = function () { playEraMusic(b.dataset.eraSound, b); };
     });
     $$('.he').forEach(function (el) {
       el.addEventListener('click', function (e) {
@@ -361,6 +488,7 @@
       soundBtn.setAttribute('aria-pressed', String(state.sound));
       soundBtn.innerHTML = state.sound ? '&#9834; Sound on' : '&#9834; Sound off';
       if (state.sound) sound('click');
+      else stopEraMusic();
     };
     var narrBtn = $('#narrBtn');
     if (narrBtn) narrBtn.onclick = function () {
@@ -386,4 +514,7 @@
   renderMemory();
   wireJr();
   wireToolbar();
+  window.addEventListener('resize', function () {
+    $$('.he-plate').forEach(function (p) { if (p._recenter) p._recenter(); });
+  });
 })();
