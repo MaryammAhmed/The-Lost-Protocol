@@ -22,7 +22,7 @@
 <script src="js/music.js?v=13"></script>
 <link rel="stylesheet" href="css/style.css?v=35">
 <link rel="stylesheet" href="css/pages/wheel.css?v=9">
-  <link rel="stylesheet" href="css/pages/webgame.css?v=31">
+  <link rel="stylesheet" href="css/pages/webgame.css?v=32">
   <link rel="stylesheet" href="css/pages/explainers.css?v=14">
   <link rel="stylesheet" href="css/premium.css?v=12">
 </head>
@@ -61,6 +61,13 @@
       <button class="btn sm" id="exit" hidden>Exit to menu</button>
       <button class="btn ghost sm" id="menuToggle" type="button" title="Hide menu" aria-label="Toggle menu" aria-controls="hud"><</button>
     </div>
+  </div>
+
+  <div id="gamerHud" class="gamer-hud">
+    <span class="gh-rank" id="ghRank"><b>Lv 1</b><small>Rookie</small></span>
+    <span class="gh-xp" title="Experience"><i id="ghXpFill"></i><em id="ghXpLabel">0 / 120 XP</em></span>
+    <span class="gh-combo" id="ghCombo" title="Combo chain"><b>x0</b><small>combo</small></span>
+    <span class="gh-grade" id="ghGrade" title="Last mission grade">-</span>
   </div>
 
   <div id="menu">
@@ -121,6 +128,6 @@
 <script src="js/tlp-economy.js?v=20"></script>
 <script src="js/tlp-lifeline.js?v=13"></script>
 <script src="js/tlp-extras.js?v=13"></script>
-<script src="js/pages/webgame.js?v=34"></script>
+<script src="js/pages/webgame.js?v=35"></script>
 </body>
 </html>
