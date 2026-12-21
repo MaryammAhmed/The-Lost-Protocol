@@ -13,7 +13,7 @@
 
   /* ---- Saved progress ---- */
   var SAVE_KEY = (document.body && document.body.dataset.archiveKey) || 'tlp-archives-v1';
-  var save = { page: 0, read: [], clip: false, gaps: [null, null], quiz: {}, capsule: [], finished: false };
+  var save = { page: 0, read: [], clip: false, gaps: [null, null], quiz: {}, capsule: [], finished: false, order: false };
   try {
     var raw = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
     if (raw && typeof raw === 'object') {
@@ -24,6 +24,7 @@
       save.quiz = raw.quiz && typeof raw.quiz === 'object' ? raw.quiz : {};
       save.capsule = Array.isArray(raw.capsule) ? raw.capsule : [];
       save.finished = !!raw.finished;
+      save.order = !!raw.order;
     }
   } catch (e) {}
   function persist() {
@@ -442,12 +443,88 @@
     corner.addEventListener('click', function () { if (current < pageCount - 1) goTo(current + 1); });
   }
 
+  /* ---- Arrange the events (built from this edition's timeline) ---- */
+  function buildOrderActivity() {
+    var list = document.querySelector('.ar-timeline');
+    if (!list || document.getElementById('arOrder')) return;
+    var items = Array.prototype.slice.call(list.querySelectorAll('li')).slice(0, 4).map(function (li) {
+      return {
+        y: (li.querySelector('b') || {}).textContent || '',
+        t: (li.querySelector('span') || {}).textContent || ''
+      };
+    });
+    if (items.length < 3) return;
+    var shuffled = items.slice();
+    for (var i = shuffled.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var tmp = shuffled[i]; shuffled[i] = shuffled[j]; shuffled[j] = tmp; }
+    if (shuffled.map(function (x) { return x.y; }).join('|') === items.map(function (x) { return x.y; }).join('|')) shuffled.reverse();
+    var box = document.createElement('div');
+    box.className = 'ar-order-task';
+    box.innerHTML = '<h3>Arrange the events</h3><p class="ar-task-hint">Oldest first. Drag a card, or use the arrows.</p>' +
+      '<ol class="ar-order" id="arOrder">' + shuffled.map(function (x) {
+        return '<li class="ar-order-item" draggable="true" data-y="' + x.y + '"><b>' + x.y + '</b><span>' + x.t + '</span><i class="ar-order-grip" aria-hidden="true">&#8942;&#8942;</i><span class="ar-order-btns"><button type="button" data-up aria-label="Move up">&#8593;</button><button type="button" data-down aria-label="Move down">&#8595;</button></span></li>';
+      }).join('') + '</ol><div class="ar-order-foot"><button type="button" class="ar-btn" id="arOrderCheck">Check the order</button><span id="arOrderFb" aria-live="polite"></span></div>';
+    list.parentNode.insertBefore(box, list);
+    wireOrder(box, items);
+  }
+
+  function wireOrder(box, correct) {
+    var list = box.querySelector('#arOrder');
+    var drag = null;
+    var feedback = function (text, ok) {
+      var fb = box.querySelector('#arOrderFb');
+      if (!fb) return;
+      fb.textContent = text;
+      fb.className = ok ? 'ok' : 'no';
+    };
+    list.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-up],[data-down]');
+      if (!b) return;
+      var li = b.closest('.ar-order-item');
+      if (b.hasAttribute('data-up') && li.previousElementSibling) list.insertBefore(li, li.previousElementSibling);
+      else if (b.hasAttribute('data-down') && li.nextElementSibling) list.insertBefore(li.nextElementSibling, li);
+      sfx('tick');
+    });
+    list.addEventListener('dragstart', function (e) {
+      var li = e.target.closest('.ar-order-item');
+      if (!li) return;
+      drag = li;
+      li.classList.add('dragging');
+      try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', li.dataset.y); } catch (x) {}
+    });
+    list.addEventListener('dragover', function (e) {
+      if (!drag) return;
+      e.preventDefault();
+      var over = e.target.closest('.ar-order-item');
+      if (!over || over === drag) return;
+      var r = over.getBoundingClientRect();
+      list.insertBefore(drag, (e.clientY - r.top) > r.height / 2 ? over.nextElementSibling : over);
+    });
+    list.addEventListener('dragend', function () { if (drag) drag.classList.remove('dragging'); drag = null; });
+    var check = box.querySelector('#arOrderCheck');
+    if (check) check.onclick = function () {
+      var now = Array.prototype.slice.call(list.querySelectorAll('.ar-order-item')).map(function (li) { return li.dataset.y; });
+      var want = correct.map(function (x) { return x.y; });
+      var ok = now.join('|') === want.join('|');
+      feedback(ok ? 'Perfect order - the archive is restored.' : 'Not quite. Check the years and try again.', ok);
+      if (ok) { sfx('chime'); box.classList.add('solved'); save.order = true; persist(); }
+    };
+    if (save.order) {
+      correct.forEach(function (x) {
+        var li = list.querySelector('[data-y="' + x.y + '"]');
+        if (li) list.appendChild(li);
+      });
+      box.classList.add('solved');
+      feedback('Already restored.', true);
+    }
+  }
+
   wireLens();
   wireClip();
   wireGaps();
   wireQuiz();
   wireToolbar();
   wireCorner();
+  buildOrderActivity();
   renderCapsule();
   goTo(current, true);
   window.addEventListener('resize', function () { var p = document.querySelector('.ar-cover-photo'); if (p && p._recenter) p._recenter(); });

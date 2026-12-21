@@ -685,3 +685,47 @@ html[data-theme="light"] .ar-vault { background: rgba(60, 45, 30, .78); }
 .edition-70s .ar-mast h1 { font-style: italic; }
 .edition-80s .ar-mast h1 { letter-spacing: .02em; }
 .edition-90s .ar-mast h1 { letter-spacing: -.03em; }
+
+/* ---- Arrange the events ---- */
+.ar-order-task {
+  margin: 0 0 20px;
+  padding: 16px;
+  border: 1px solid var(--ar-line);
+  background: rgba(201, 184, 145, .12);
+}
+
+.ar-order-task h3 { margin: 0 0 4px; font: 800 16px var(--serif); letter-spacing: .02em; text-transform: uppercase; }
+
+.ar-order { display: grid; gap: 6px; margin: 10px 0; padding: 0; list-style: none; }
+
+.ar-order-item {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border: 1px solid var(--ar-line);
+  background: var(--ar-paper);
+  cursor: grab;
+  transition: transform .15s, box-shadow .15s, border-color .15s;
+}
+
+.ar-order-item:hover { border-color: var(--ar-red); box-shadow: 0 8px 18px -14px rgba(0, 0, 0, .5); }
+.ar-order-item.dragging { opacity: .55; transform: scale(.99) rotate(-.5deg); }
+.ar-order-item b { color: var(--ar-red); font: 800 12px var(--sans); }
+.ar-order-item span:not(.ar-order-btns) { color: #332a1e; font: 400 11.5px/1.4 Georgia, serif; }
+.ar-order-grip { color: var(--ar-mut); font-size: 12px; font-style: normal; letter-spacing: -2px; }
+.ar-order-btns { display: inline-flex; gap: 3px; }
+.ar-order-btns button { width: 24px; height: 24px; border: 1px solid var(--ar-line); border-radius: 5px; background: transparent; color: #4c3d27; cursor: pointer; }
+.ar-order-btns button:hover { border-color: var(--ar-red); color: var(--ar-red); }
+.ar-order-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+#arOrderFb { font: 700 10.5px var(--sans); }
+#arOrderFb.ok { color: var(--ar-green); }
+#arOrderFb.no { color: var(--ar-red); }
+.ar-order-task.solved { border-color: var(--ar-green); background: rgba(47, 107, 58, .08); }
+
+@media (max-width: 600px) {
+  .ar-order-item { grid-template-columns: 44px minmax(0, 1fr) auto; }
+  .ar-order-grip { display: none; }
+  .ar-order-btns { grid-column: 2 / -1; justify-self: end; }
+}
