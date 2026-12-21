@@ -25,7 +25,7 @@
   <link rel="stylesheet" href="css/pages/webgame.css?v=30">
   <link rel="stylesheet" href="css/pages/explainers.css?v=14">
   <link rel="stylesheet" href="css/premium.css?v=12">
-  <link rel="stylesheet" href="css/pages/protocol-plus.css?v=18">
+  <link rel="stylesheet" href="css/pages/protocol-plus.css?v=19">
 </head>
 <body data-music="g710" data-activity="Playing the game">
 <div id="dim"></div><div id="achs"></div>
@@ -160,11 +160,15 @@
     </div>
     <div id="profileView" class="menu-view" role="tabpanel" aria-labelledby="tabProfile" hidden>
     <section class="profile-card" id="profileCard" aria-labelledby="profileName">
-      <div class="pf-avatar" id="profileAvatar" aria-hidden="true"></div>
+      <div class="pf-showcase">
+        <div class="pf-avatar" id="profileAvatar" aria-hidden="true"></div>
+        <button class="btn sm pf-customize" id="profileCustomize" type="button">Customize R-067</button>
+      </div>
       <div class="pf-id">
         <span class="pf-kicker">Operative card</span>
         <h2 id="profileName">Player</h2>
         <div class="pf-chips" id="profileChips"></div>
+        <div class="pf-loadout" id="profileLoadout"></div>
       </div>
       <div class="pf-stats" id="profileStats"></div>
     </section>
@@ -258,6 +262,6 @@
 <script src="js/tlp-lifeline.js?v=13"></script>
 <script src="js/tlp-extras.js?v=13"></script>
 <script src="js/tlp-seeded.js?v=1"></script>
-<script src="js/pages/webgame.js?v=58"></script>
+<script src="js/pages/webgame.js?v=59"></script>
 </body>
 </html>

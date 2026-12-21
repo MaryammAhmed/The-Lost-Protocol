@@ -1296,6 +1296,15 @@ function whyMatters(ci){
   if(allow.has('set')||allow.has('change'))return "Variables are an app's memory - a game keeps your score, a shop keeps your cart, a map keeps your location.";
   return 'This is how every app you use thinks: one clear instruction at a time, checked and repeated.';
 }
+// The player's own R-067 appears on the victory screen with its equipped animation.
+function victoryAvatar(){
+  if(!window.TLP_AVATAR||!TLP_AVATAR.svg)return '';
+  try{
+    const cfg=TLP_AVATAR.get();
+    const cls=TLP_AVATAR.animClass?TLP_AVATAR.animClass(cfg,true):'';
+    return '<div class="victory-avatar" aria-hidden="true"><span class="'+cls+'">'+TLP_AVATAR.svg(cfg,96)+'</span></div>';
+  }catch(e){return ''}
+}
 function finish(st,n){hideToast();try{localStorage.removeItem('tlp-draft')}catch(e){}try{sessionStorage.removeItem('tlp-resume')}catch(e){}try{localStorage.removeItem('tlp-bossend'+S.ci)}catch(e){}const L=CH[S.ci].L,last=S.li===L.length-1,all=CH.every(c=>!c.L||done(CH.indexOf(c)));
   let title='Mission complete',txt=`You used ${n} block${n>1?'s':''}. ${st===3?'Perfect, that is the tidiest solution.':'Can you solve it with fewer blocks for three stars?'}`,go='Next mission',nx=()=>play(S.ci,S.li+1);
   const curBonus=isBonus(lv()),nextIsBonus=!last&&isBonus(L[S.li+1]);
@@ -1328,7 +1337,7 @@ function finish(st,n){hideToast();try{localStorage.removeItem('tlp-draft')}catch
   const ds=dailyState(),dl=ds.ids.filter(id=>(ds.prog[id]||0)>=(ds.goals&&ds.goals[id]||Infinity)).length;
   const payoff=`<div class="payoff"><span><small>This run</small><b>+${S.lastRunPts||st*100} points</b></span><span><small>Stars here</small><b>${st} / 3</b></span><span><small>Daily goals</small><b>${dl} of 3</b></span></div>`;
   const nextLine=nextName?`<p class="nextup"><span>Next up</span> <b>${nextName}</b></p>`:'';
-  $('#pan').innerHTML=`<span class="hand">${lv().boss?'Boss defeated':n+' blocks'} · +${S.lastPts||st*100} points</span><h2>${title}</h2><div class="stars">${'★'.repeat(st)}${'☆'.repeat(3-st)}</div>${S.lastGrade?`<div class="grade-stamp g-${S.lastGrade}" aria-label="Mission grade ${S.lastGrade}"><b>${S.lastGrade}</b><span>grade</span></div>`:''}${n<=(lv().par||0)?'<div class="golf-medal" title="Bolt Golf: par or better">&#9971; Bolt Golf &middot; par or better</div>':''}${payoff}<p>${txt}</p>${last?`<div class="why-card"><b>Why this matters</b><p>${whyMatters(S.ci)}</p></div>`:''}${whyHTML()}${showLearned?learnedHTML(S.ci):''}${nextLine}<div class="bar" style="justify-content:center"><button class="btn" id="nx">${go}</button><button class="btn ghost" id="rt">Play again</button></div>`;
+  $('#pan').innerHTML=`<span class="hand">${lv().boss?'Boss defeated':n+' blocks'} · +${S.lastPts||st*100} points</span><h2>${title}</h2><div class="stars">${'★'.repeat(st)}${'☆'.repeat(3-st)}</div>${S.lastGrade?`<div class="grade-stamp g-${S.lastGrade}" aria-label="Mission grade ${S.lastGrade}"><b>${S.lastGrade}</b><span>grade</span></div>`:''}${victoryAvatar()}${n<=(lv().par||0)?'<div class="golf-medal" title="Bolt Golf: par or better">&#9971; Bolt Golf &middot; par or better</div>':''}${payoff}<p>${txt}</p>${last?`<div class="why-card"><b>Why this matters</b><p>${whyMatters(S.ci)}</p></div>`:''}${whyHTML()}${showLearned?learnedHTML(S.ci):''}${nextLine}<div class="bar" style="justify-content:center"><button class="btn" id="nx">${go}</button><button class="btn ghost" id="rt">Play again</button></div>`;
   $('#pan').classList.toggle('big',true);storyOutcome(last,!!actEnd);$('#res').hidden=false;$('#nx').onclick=()=>{stopSay();$('#res').hidden=true;nx()};$('#rt').onclick=()=>{stopSay();$('#res').hidden=true;reset()}
 
   const botRect = bot.getBoundingClientRect();
@@ -3946,13 +3955,32 @@ function setHubTab(name,quiet){
 // Fills the operative card with real local progression data.
 function renderProfileCard(){
   const card=$('#profileCard');if(!card)return;
+  const cfg=window.TLP_AVATAR?TLP_AVATAR.get():null;
   const av=$('#profileAvatar');
-  if(av&&window.TLP_AVATAR&&TLP_AVATAR.svg){try{av.innerHTML=TLP_AVATAR.svg(TLP_AVATAR.get(),84)}catch(e){}}
+  if(av&&window.TLP_AVATAR&&TLP_AVATAR.svg){
+    try{av.innerHTML='<span class="pf-av-anim '+(TLP_AVATAR.animClass?TLP_AVATAR.animClass(cfg,true):'')+'">'+TLP_AVATAR.svg(cfg,124)+'</span>'}catch(e){}
+  }
   const nm=$('#profileName');if(nm)nm.textContent=S.name||'Player';
   const lvl=gamerLevel(GAMER.xp),rank=gamerRank(GAMER.xp),next=gamerNext(GAMER.xp);
   const tier=lvl>=6?'Diamond':lvl>=5?'Platinum':lvl>=4?'Gold':lvl>=3?'Silver':'Bronze';
+  card.dataset.tier=tier.toLowerCase();
   const chips=$('#profileChips');
-  if(chips)chips.innerHTML='<span class="pf-chip">Lv '+lvl+'</span><span class="pf-chip pf-'+tier.toLowerCase()+'">'+tier+' league</span><span class="pf-chip">'+rank.name+'</span><span class="pf-chip">&#128293; Combo x'+(GAMER.combo||0)+'</span>';
+  if(chips){
+    let title='';
+    try{if(window.TLP_ECONOMY&&TLP_ECONOMY.titleHtml)title=TLP_ECONOMY.titleHtml()}catch(e){}
+    chips.innerHTML='<span class="pf-chip">Lv '+lvl+'</span><span class="pf-chip pf-'+tier.toLowerCase()+'">'+tier+' league</span><span class="pf-chip">'+rank.name+'</span><span class="pf-chip">&#128293; Combo x'+(GAMER.combo||0)+'</span>'+title;
+  }
+  const load=$('#profileLoadout');
+  if(load&&window.TLP_AVATAR&&TLP_AVATAR.catalog){
+    const cat=TLP_AVATAR.catalog;
+    const slots=[['Hat','hats',cfg.hat],['Outfit','gear',cfg.gear],['Face','faces',cfg.face],['Pet','pets',cfg.pet],['Anim','anims',cfg.anim]];
+    load.innerHTML=slots.map(function(s){
+      const item=(cat[s[1]]||[]).find(x=>x.id===s[2]);
+      return item&&item.id!=='none'?'<span class="pf-eq"><i>'+s[0]+'</i>'+item.name+'</span>':'';
+    }).join('');
+  }
+  const cust=$('#profileCustomize');
+  if(cust&&!cust._wired){cust._wired=true;cust.onclick=function(){if(window.TLP_AVATAR&&TLP_AVATAR.open)TLP_AVATAR.open()}}
   const stats=$('#profileStats');
   if(stats){
     const stars=Object.values(S.prog).reduce((a,b)=>a+(+b||0),0),cleared=Object.keys(S.prog).length;

@@ -2335,3 +2335,73 @@ body.ly-mode #game > .col > .card.ly-dragging {
     animation: none !important;
   }
 }
+
+/* ---- Operative showcase and victory cameo ---- */
+.pf-showcase { display: grid; justify-items: center; gap: 8px; }
+.pf-avatar { width: 132px; height: 132px; border-radius: 26px; }
+.pf-avatar svg { width: 124px; height: 124px; }
+.pf-av-anim { display: grid; place-items: center; }
+.pf-customize { min-height: 32px !important; padding: 0 12px !important; font-size: 10px !important; white-space: nowrap; }
+.pf-loadout { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+
+.pf-eq {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+  color: var(--mut);
+  font: 700 9px var(--sans);
+}
+
+.pf-eq i {
+  color: var(--a);
+  font-style: normal;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.profile-card { --tier-c: var(--a); }
+.profile-card[data-tier="bronze"] { --tier-c: #d97706; }
+.profile-card[data-tier="silver"] { --tier-c: #cbd5e1; }
+.profile-card[data-tier="gold"] { --tier-c: #fbbf24; }
+.profile-card[data-tier="platinum"] { --tier-c: #5eead4; }
+.profile-card[data-tier="diamond"] { --tier-c: #a78bfa; }
+
+.profile-card {
+  border-color: color-mix(in srgb, var(--tier-c) 35%, var(--line));
+  background:
+    radial-gradient(ellipse at 0% 0%, color-mix(in srgb, var(--tier-c) 16%, transparent), transparent 55%),
+    linear-gradient(150deg, color-mix(in srgb, var(--bg) 84%, #111a26), color-mix(in srgb, var(--bg) 92%, #0a111c));
+}
+
+.profile-card[data-tier="diamond"] .pf-avatar,
+.profile-card[data-tier="platinum"] .pf-avatar {
+  border-color: color-mix(in srgb, var(--tier-c) 60%, var(--line));
+  box-shadow: 0 0 34px -14px var(--tier-c);
+}
+
+.victory-avatar {
+  display: grid;
+  width: 110px;
+  height: 110px;
+  margin: -4px auto 8px;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--a) 22%, transparent), transparent 70%);
+  animation: pfFloat 4s ease-in-out infinite;
+}
+
+.victory-avatar svg { width: 96px; height: 96px; filter: drop-shadow(0 10px 22px rgba(0, 0, 0, .4)); }
+
+@media (max-width: 520px) {
+  .pf-avatar { width: 112px; height: 112px; }
+  .pf-avatar svg { width: 104px; height: 104px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .victory-avatar, .pf-avatar svg { animation: none !important; }
+}
