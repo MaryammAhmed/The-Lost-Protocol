@@ -3937,7 +3937,9 @@ var HUB_TABS=[
   {id:'campaign',tab:'tabCampaign',view:'campaignView'},
   {id:'arcade',tab:'tabArcade',view:'arcadeView'},
   {id:'multi',tab:'tabMulti',view:'multiView'},
-  {id:'profile',tab:'tabProfile',view:'profileView'}
+  {id:'profile',tab:'tabProfile',view:'profileView'},
+  {id:'collections',tab:'tabCollections',view:'collectionsView'},
+  {id:'rewards',tab:'tabRewards',view:'rewardsView'}
 ];
 function setHubTab(name,quiet){
   if(!HUB_TABS.some(x=>x.id===name))name='home';
@@ -3950,6 +3952,8 @@ function setHubTab(name,quiet){
   const glow=$('.hub-tab-glow');
   const active=document.getElementById(HUB_TABS.find(x=>x.id===name).tab);
   if(glow&&active){glow.style.left=active.offsetLeft+'px';glow.style.width=active.offsetWidth+'px'}
+  if(name==='collections')renderCollections();
+  else if(name==='rewards')renderRewards();
   if(!quiet){try{snd('tick')}catch(e){}}
 }
 // Fills the operative card with real local progression data.
@@ -3987,6 +3991,65 @@ function renderProfileCard(){
     let sparks=0;try{if(window.TLP_ECONOMY&&TLP_ECONOMY.state)sparks=TLP_ECONOMY.state().sparks||0}catch(e){}
     stats.innerHTML='<span><small>XP</small><b>'+GAMER.xp+'</b></span><span><small>Next rank</small><b>'+(next?next.xp+' XP':'Max')+'</b></span><span><small>Best combo</small><b>x'+(GAMER.bestCombo||0)+'</b></span><span><small>Stars</small><b>'+stars+'</b></span><span><small>Missions cleared</small><b>'+cleared+'</b></span><span><small>Sparks</small><b>'+sparks+'</b></span>';
   }
+}
+// ---- Collections: wardrobe unlocks, achievements and prize drops ----
+const AV_GROUP_META=[
+  ['Hats','hats','hat'],['Outfits','gear','gear'],['Faces','faces','face'],['Pets','pets','pet'],
+  ['Animals','animals','animal'],['Bodies','bodies','b'],['Speech','speech','speech'],['Animations','anims','anim']
+];
+function prizeName(x){
+  if(x==null)return 'Prize';
+  if(typeof x==='string')return x;
+  return x.name||x.title||x.label||x.id||'Prize';
+}
+function renderCollections(){
+  const box=$('#collectionsHub');if(!box)return;
+  const E=window.TLP_ECONOMY;
+  let wardrobe='',wardrobeTotal=0;
+  if(window.TLP_AVATAR&&TLP_AVATAR.catalog){
+    wardrobe=AV_GROUP_META.map(function(g){
+      const items=TLP_AVATAR.catalog[g[1]]||[];
+      const open=items.filter(function(it){
+        try{return TLP_AVATAR.isUnlocked?TLP_AVATAR.isUnlocked(g[2],it.id):false}catch(e){return false}
+      });
+      wardrobeTotal+=open.length;
+      const chips=open.length?open.map(function(it){return '<span class="cl-chip">'+seedEsc(it.name)+'</span>'}).join(''):'<span class="cl-empty">Locked for now - keep playing to unlock.</span>';
+      return '<article class="cl-group"><div class="cl-group-head"><b>'+g[0]+'</b><span>'+open.length+' / '+items.length+'</span></div><div class="cl-chips">'+chips+'</div></article>';
+    }).join('');
+  }
+  const ach=typeof ACH!=='undefined'?ACH:[];
+  let savedAch=[];
+  try{savedAch=JSON.parse(localStorage.getItem('tlp-ach')||'[]')}catch(e){}
+  const achCards=ach.map(function(a){
+    const on=savedAch.indexOf(a.t)>=0;
+    return '<span class="cl-ach'+(on?' on':'')+(a.rar?' rar-'+a.rar:'')+'" title="'+(on?'Unlocked':'Locked')+'">'+(on?'&#10003;':'&#128274;')+' '+seedEsc(a.t)+'</span>';
+  }).join('');
+  const recent=E&&E.recent?E.recent():[];
+  box.innerHTML='<div class="cl-head"><span class="hand">everything you have earned</span><h2 id="collectionsTitle">Collections</h2><p>Wardrobe unlocks, achievements and prize drops - all in one shelf.</p></div>'+
+    '<div class="cl-top"><span><small>Wardrobe</small><b>'+wardrobeTotal+'</b></span><span><small>Achievements</small><b>'+savedAch.length+' / '+ach.length+'</b></span><span><small>Prize drops</small><b>'+recent.length+'</b></span></div>'+
+    '<div class="cl-wardrobe">'+wardrobe+'</div>'+
+    '<article class="cl-section"><div class="cl-group-head"><b>Achievements</b><span>'+savedAch.length+' / '+ach.length+'</span></div><div class="cl-achs">'+achCards+'</div></article>'+
+    '<article class="cl-section"><div class="cl-group-head"><b>Prize drops</b><span>'+recent.length+'</span></div>'+(recent.length?'<div class="cl-chips">'+recent.map(function(r){return '<span class="cl-chip prize">'+seedEsc(prizeName(r))+'</span>'}).join('')+'</div>':'<p class="cl-empty">No wheel prizes yet. Visit Rewards to spin.</p>')+'</article>'+
+    '<article class="cl-section cl-archive"><div class="cl-group-head"><b>Archive discoveries</b><span>History Lab</span></div><p class="cl-empty">The Archives collection is opening soon. You can already explore the History Lab and teach Unison Jr what you find.</p><a class="btn ghost sm" href="history.html">Open the History Lab</a></article>';
+}
+// ---- Rewards: Sparks, the wheel, quests and the shop ----
+function renderRewards(){
+  const box=$('#rewardsHub');if(!box)return;
+  const E=window.TLP_ECONOMY;
+  if(!E){box.innerHTML='<p class="cl-empty">Rewards are unavailable right now.</p>';return}
+  const sparks=E.sparks(),quests=E.quests()||[],recent=E.recent()||[],cost=E.wheelCost?E.wheelCost():100;
+  box.innerHTML='<div class="cl-head"><span class="hand">spend it well</span><h2 id="rewardsTitle">Rewards</h2><p>Your Sparks, the weekly wheel and today\'s quests.</p></div>'+
+    '<div class="rw-balance"><small>Sparks balance</small><b>'+sparks+' &#9889;</b><span>Earn more from missions, combos and quests.</span></div>'+
+    '<div class="rw-grid">'+
+      '<article class="rw-card rw-wheel"><span class="rw-kick">Lucky wheel</span><h3>'+cost+' &#9889; per spin</h3><p>Cosmetics, titles and Sparks. The pool resets every week.</p><button class="btn" id="rwWheel" type="button">Open the wheel</button></article>'+
+      '<article class="rw-card"><span class="rw-kick">Daily quests</span><div class="rw-quests">'+quests.map(function(q){return '<div class="rw-quest"><span class="rw-q-ico" aria-hidden="true">'+seedEsc(q.icon||'*')+'</span><div><b>'+seedEsc(q.name)+'</b><small>'+seedEsc(q.desc)+'</small></div><span class="rw-q-rw">+'+q.rw+' &#9889;</span></div>'}).join('')+'</div><button class="btn ghost sm" id="rwQuests" type="button">Open quests</button></article>'+
+      '<article class="rw-card"><span class="rw-kick">Prize drops</span>'+(recent.length?'<div class="cl-chips">'+recent.map(function(r){return '<span class="cl-chip prize">'+seedEsc(prizeName(r))+'</span>'}).join('')+'</div>':'<p class="cl-empty">Nothing yet. The wheel is waiting.</p>')+'</article>'+
+      '<article class="rw-card"><span class="rw-kick">Sparks shop</span><h3>Cosmetics &amp; titles</h3><p>Spend Sparks on avatar extras and titles. Nothing here affects competitive scores.</p><button class="btn ghost sm" id="rwShop" type="button">Open the shop</button></article>'+
+    '</div>';
+  const bind=(id,fn)=>{const b=document.getElementById(id);if(b)b.onclick=fn};
+  bind('rwWheel',()=>E.open('wheel'));
+  bind('rwQuests',()=>E.open('quests'));
+  bind('rwShop',()=>E.open('shop'));
 }
 function initHub(){
   HUB_TABS.forEach(function(x){const t=document.getElementById(x.tab);if(t)t.onclick=()=>setHubTab(x.id)});

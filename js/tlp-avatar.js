@@ -1039,6 +1039,13 @@
   // Expose the module public API on window.
   window.TLP_AVATAR = {
     mount: mount, open: open, mini: mini, svg: svg,
+    isUnlocked: function (group, id) {
+      load();
+      var g = GROUPS.filter(function (x) { return x.key === group; })[0];
+      var item = g && g.items.filter(function (x) { return x.id === id; })[0];
+      if (!item) return false;
+      try { return !!unlocked(item, todayProg(), group); } catch (e) { return false; }
+    },
 
 
     setLook: function (o) {

@@ -2405,3 +2405,183 @@ body.ly-mode #game > .col > .card.ly-dragging {
 @media (prefers-reduced-motion: reduce) {
   .victory-avatar, .pf-avatar svg { animation: none !important; }
 }
+
+/* ==========================================================================
+   Collections and Rewards destinations
+   ========================================================================== */
+.collection-hub,
+.rewards-hub {
+  width: min(100%, 1040px);
+  margin: 10px auto;
+  padding: clamp(16px, 3vw, 26px);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--a) 6%, transparent), transparent 60%);
+}
+
+.cl-head { margin-bottom: 16px; text-align: center; }
+.cl-head h2 { margin: 2px 0 4px; font: 800 clamp(26px, 3.6vw, 36px) var(--serif); }
+.cl-head p { margin: 0; color: var(--mut); font-size: 13px; }
+
+.cl-top { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 16px; }
+
+.cl-top > span {
+  display: grid;
+  gap: 1px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+  text-align: center;
+}
+
+.cl-top small { color: var(--mut); font: 700 8.5px var(--sans); letter-spacing: .1em; text-transform: uppercase; }
+.cl-top b { color: var(--a); font: 800 20px var(--serif); }
+
+.cl-wardrobe { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 16px; }
+
+.cl-group {
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--fg) 3%, transparent);
+}
+
+.cl-group-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 7px; }
+.cl-group-head b { color: var(--fg); font: 800 12px var(--sans); }
+.cl-group-head span { color: var(--a); font: 800 10px var(--sans); }
+.cl-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+
+.cl-chip {
+  padding: 2px 7px;
+  border: 1px solid color-mix(in srgb, var(--a) 24%, var(--line));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--a) 6%, transparent);
+  color: var(--mut);
+  font: 600 9.5px var(--sans);
+}
+
+.cl-chip.prize {
+  border-color: color-mix(in srgb, #fbbf24 40%, var(--line));
+  background: color-mix(in srgb, #fbbf24 7%, transparent);
+  color: #fbbf24;
+}
+
+.cl-empty { margin: 0; color: var(--mut); font-size: 11px; line-height: 1.5; }
+
+.cl-section {
+  margin-bottom: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--fg) 3%, transparent);
+}
+
+.cl-achs { display: flex; flex-wrap: wrap; gap: 5px; }
+
+.cl-ach {
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--mut);
+  font: 700 9.5px var(--sans);
+  opacity: .55;
+}
+
+.cl-ach.on {
+  border-color: color-mix(in srgb, var(--a) 35%, var(--line));
+  background: color-mix(in srgb, var(--a) 7%, transparent);
+  color: var(--fg);
+  opacity: 1;
+}
+
+.cl-ach.rar-rare.on { border-color: #a78bfa; color: #c4b5fd; }
+.cl-ach.rar-epic.on { border-color: #f472b6; color: #f9a8d4; }
+.cl-ach.rar-legendary.on { border-color: #fbbf24; color: #fde68a; box-shadow: 0 0 18px -8px #fbbf24; }
+
+.cl-archive .btn { margin-top: 8px; text-decoration: none; }
+
+/* ---- Rewards ---- */
+.rw-balance {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  margin-bottom: 14px;
+  padding: 14px;
+  border: 1px solid color-mix(in srgb, var(--a) 32%, var(--line));
+  border-radius: 16px;
+  background: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--a) 12%, transparent), transparent 70%);
+}
+
+.rw-balance small { color: var(--mut); font: 800 9px var(--sans); letter-spacing: .14em; text-transform: uppercase; }
+.rw-balance b { color: var(--a); font: 800 clamp(28px, 5vw, 42px) var(--serif); }
+.rw-balance span { color: var(--mut); font-size: 11px; }
+
+.rw-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+
+.rw-card {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--fg) 4%, transparent), transparent);
+}
+
+.rw-card h3 { margin: 0; font: 800 18px var(--serif); }
+.rw-card p { margin: 0; color: var(--mut); font-size: 11.5px; line-height: 1.5; }
+
+.rw-kick { color: var(--a); font: 800 9px var(--sans); letter-spacing: .14em; text-transform: uppercase; }
+
+.rw-wheel {
+  border-color: color-mix(in srgb, #fbbf24 35%, var(--line));
+  background:
+    radial-gradient(ellipse at 100% 0%, color-mix(in srgb, #fbbf24 12%, transparent), transparent 60%),
+    linear-gradient(160deg, color-mix(in srgb, var(--fg) 4%, transparent), transparent);
+}
+
+.rw-wheel .rw-kick { color: #fbbf24; }
+
+.rw-quests { display: grid; gap: 6px; }
+
+.rw-quest {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--fg) 3%, transparent);
+}
+
+.rw-q-ico { display: grid; width: 26px; height: 26px; flex: none; place-items: center; border-radius: 8px; background: color-mix(in srgb, var(--a) 12%, transparent); font-size: 13px; }
+.rw-quest > div { min-width: 0; flex: 1; }
+.rw-quest b { display: block; color: var(--fg); font: 800 10.5px var(--sans); }
+.rw-quest small { display: block; color: var(--mut); font-size: 9.5px; }
+.rw-q-rw { color: var(--a); font: 800 10px var(--sans); white-space: nowrap; }
+.rw-card .btn { justify-self: start; }
+
+@media (max-width: 700px) {
+  .cl-wardrobe { grid-template-columns: 1fr; }
+  .rw-grid { grid-template-columns: 1fr; }
+}
+
+/* Reward card actions read as buttons, not links. */
+.rw-card .btn {
+  justify-self: start;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+}
+
+.rw-card .btn.ghost {
+  border: 1px solid color-mix(in srgb, var(--a) 40%, var(--line));
+  background: color-mix(in srgb, var(--a) 8%, transparent);
+  color: var(--fg);
+}
+
+.rw-card .btn.ghost:hover {
+  border-color: var(--a);
+  background: color-mix(in srgb, var(--a) 16%, transparent);
+}
