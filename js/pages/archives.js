@@ -52,6 +52,19 @@
 
   /* ---- Original era music (swing-ish loop, no recordings) ---- */
   var music = { ctx: null, timer: null, step: 0, on: false };
+  // One groove per decade, all original loops.
+  var ERA_GROOVES = {
+    '1920s': { bpm: 150, lead: [0, 2, 4, 2, 1, 3, 5, 3], wave: 'triangle' },
+    '1940s': { bpm: 152, lead: [0, 2, 4, 2, 1, 3, 5, 3], wave: 'triangle' },
+    '1950s': { bpm: 156, lead: [0, 0, 2, 2, 3, 3, 2, 2], wave: 'square', rock: true },
+    '1960s': { bpm: 136, lead: [0, 2, 1, 3, 2, 4, 1, 0], wave: 'triangle', rock: true },
+    '1970s': { bpm: 118, lead: [0, 1, 2, 1, 3, 2, 4, 2], wave: 'sine', disco: true },
+    '1980s': { bpm: 124, lead: [0, 4, 2, 4, 3, 4, 1, 4], wave: 'square', synth: true },
+    '1990s': { bpm: 140, lead: [0, 0, 3, 3, 1, 1, 2, 2], wave: 'sawtooth', rock: true },
+    '2000s': { bpm: 128, lead: [0, 2, 4, 2, 1, 3, 2, 4], wave: 'sine' },
+    '2010s': { bpm: 126, lead: [0, 1, 2, 3, 4, 3, 2, 1], wave: 'triangle' },
+    '2020s': { bpm: 110, lead: [0, 2, 3, 4, 2, 3, 1, 0], wave: 'sawtooth' }
+  };
   function stopEra() {
     if (music.timer) { clearInterval(music.timer); music.timer = null; }
     if (music.ctx) { try { music.ctx.close(); } catch (e) {} }
@@ -66,10 +79,11 @@
     try {
       var ctx = new (window.AudioContext || window.webkitAudioContext)();
       music.ctx = ctx; music.on = true; music.step = 0;
-      var isRock = (document.body && document.body.dataset.era) === '1950s';
-      var beat = 60 / (isRock ? 156 : 152) / 2;
+      var era = (document.body && document.body.dataset.era) || '1940s';
+      var groove = ERA_GROOVES[era] || ERA_GROOVES['1940s'];
+      var beat = 60 / groove.bpm / 2;
       var scale = [261.63, 293.66, 329.63, 392, 440, 523.25];
-      var lead = isRock ? [0, 0, 2, 2, 3, 3, 2, 2] : [0, 2, 4, 2, 1, 3, 5, 3];
+      var lead = groove.lead;
       var bass = [130.81, 130.81, 174.61, 196];
       function note(freq, dur, type, vol) {
         var t = ctx.currentTime;
@@ -93,8 +107,10 @@
       music.timer = setInterval(function () {
         if (!music.ctx) return;
         var s = music.step++ % 8;
-        note(scale[lead[s]], beat * (isRock ? .6 : .9), isRock ? 'square' : 'triangle', .05);
-        if (isRock && (s === 0 || s === 4)) note(70, .12, 'sine', .08);
+        note(scale[lead[s]], beat * (groove.rock ? .6 : .9), groove.wave, .05);
+        if (groove.rock && (s === 0 || s === 4)) note(70, .12, 'sine', .08);
+        if (groove.disco) note(scale[lead[s]] * 2, beat * .35, 'sine', .022);
+        if (groove.synth) note(scale[lead[s]] * .5, beat * .5, 'square', .018);
         if (s % 2 === 0) note(bass[(music.step >> 1) % bass.length], beat * 1.4, 'sine', .05);
         if (s === 2 || s === 6) brush();
       }, beat * 1000);

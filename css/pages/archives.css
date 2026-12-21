@@ -663,3 +663,25 @@ html[data-theme="light"] .ar-vault { background: rgba(60, 45, 30, .78); }
 
 .edition-50s { --ar-line: #cdbb96; }
 .edition-50s .ar-mast h1 { letter-spacing: .01em; }
+
+/* ---- Per-edition accents and plate treatments ---- */
+.edition-60s { --ar-red: #b45309; }
+.edition-70s { --ar-red: #7c3aed; }
+.edition-80s { --ar-red: #db2777; }
+.edition-90s { --ar-red: #0891b2; }
+.edition-00s { --ar-red: #4f46e5; }
+.edition-10s { --ar-red: #059669; }
+.edition-20s { --ar-red: #0d9488; }
+
+.edition-60s .ar-photo-img { filter: sepia(.32) hue-rotate(-12deg) saturate(1.15); }
+.edition-70s .ar-photo-img { filter: sepia(.18) hue-rotate(230deg) saturate(1.25); }
+.edition-80s .ar-photo-img { filter: saturate(1.5) hue-rotate(-20deg) contrast(1.05); }
+.edition-90s .ar-photo-img { filter: saturate(1.35) hue-rotate(10deg); }
+.edition-00s .ar-photo-img { filter: saturate(1.2) hue-rotate(-8deg) brightness(1.04); }
+.edition-10s .ar-photo-img { filter: saturate(1.15) hue-rotate(18deg); }
+.edition-20s .ar-photo-img { filter: saturate(1.25) contrast(1.04); }
+
+.edition-60s .ar-mast h1 { letter-spacing: -.01em; }
+.edition-70s .ar-mast h1 { font-style: italic; }
+.edition-80s .ar-mast h1 { letter-spacing: .02em; }
+.edition-90s .ar-mast h1 { letter-spacing: -.03em; }
