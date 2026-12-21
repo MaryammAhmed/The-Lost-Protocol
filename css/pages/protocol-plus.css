@@ -2260,15 +2260,17 @@ body.ly-mode #game > .col > .card.ly-dragging {
 
 .pf-avatar {
   display: grid;
-  width: 96px;
-  height: 96px;
+  width: 118px;
+  height: 118px;
   place-items: center;
   border: 1px solid color-mix(in srgb, var(--a) 40%, var(--line));
   border-radius: 22px;
   background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--a) 20%, transparent), var(--bg));
 }
 
-.pf-avatar svg { width: 84px; height: 84px; }
+.pf-avatar svg { width: 104px; height: 104px; animation: pfFloat 4.2s ease-in-out infinite; }
+
+@keyframes pfFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 
 .pf-kicker { color: var(--a); font: 800 9px var(--sans); letter-spacing: .16em; text-transform: uppercase; }
 .pf-id h2 { margin: 2px 0 7px; font: 800 clamp(22px, 3vw, 30px) var(--serif); }

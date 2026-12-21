@@ -1067,7 +1067,7 @@ function syncBotAvatar(){
  }catch(e){}
 }
 // Register global listener to keep UI state synchronized.
-document.addEventListener('tlp-avatar-change',()=>{syncBotAvatar();if(uiModal&&!uiModal.hidden)uiModal.querySelector('.ui-preview-bot').innerHTML=window.TLP_AVATAR?TLP_AVATAR.svg(window.TLP_AVATAR.get(),60):''});
+document.addEventListener('tlp-avatar-change',()=>{syncBotAvatar();if(uiModal&&!uiModal.hidden)uiModal.querySelector('.ui-preview-bot').innerHTML=window.TLP_AVATAR?TLP_AVATAR.svg(window.TLP_AVATAR.get(),60):'';if($('#menu')&&!$('#menu').hidden)renderProfileCard()});
 // Register global listener to keep UI state synchronized.
 window.addEventListener('tlp-fx-change',syncBotAvatar);
 syncBotAvatar();
