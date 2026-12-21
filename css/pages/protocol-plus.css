@@ -2812,3 +2812,108 @@ body.ly-mode #game > .col > .card.ly-dragging {
 @media (prefers-reduced-motion: reduce) {
   .grade-stamp.g-Splus::after { animation: none; }
 }
+
+/* ==========================================================================
+   Trophy room
+   ========================================================================== */
+.trophy-room {
+  width: min(100%, 1040px);
+  margin: 0 auto 14px;
+  padding: clamp(16px, 3vw, 26px);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--a) 7%, transparent), transparent 60%);
+}
+
+.tr-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 14px; }
+.tr-title { flex: 1 1 280px; }
+.tr-title h2 { margin: 2px 0 4px; font: 800 clamp(24px, 3.4vw, 32px) var(--serif); }
+.tr-title p { margin: 0; color: var(--mut); font-size: 12.5px; }
+
+.tr-ring { width: 88px; height: 88px; flex: none; transform: rotate(-90deg); }
+.tr-ring-bg { fill: none; stroke: color-mix(in srgb, var(--fg) 10%, transparent); stroke-width: 6; }
+.tr-ring-fill { fill: none; stroke: var(--a); stroke-width: 6; stroke-linecap: round; transition: stroke-dashoffset .8s cubic-bezier(.2, .8, .2, 1); }
+.tr-ring-txt { fill: var(--fg); font: 800 13px var(--serif); text-anchor: middle; transform: rotate(90deg); transform-origin: 32px 32px; }
+
+.tr-featured {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  overflow: hidden;
+  margin-bottom: 14px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, #fbbf24 45%, var(--line));
+  border-radius: 14px;
+  background: linear-gradient(120deg, color-mix(in srgb, #fbbf24 12%, transparent), transparent 60%);
+}
+
+.tr-featured.rar-epic { border-color: #f472b6; background: linear-gradient(120deg, rgba(244, 114, 182, .14), transparent 60%); }
+.tr-featured.rar-rare { border-color: #a78bfa; background: linear-gradient(120deg, rgba(167, 139, 250, .14), transparent 60%); }
+.tr-featured.rar-common { border-color: var(--line); background: linear-gradient(120deg, color-mix(in srgb, var(--a) 8%, transparent), transparent 60%); }
+.tr-feat-kick { color: var(--mut); font: 800 8.5px var(--sans); letter-spacing: .16em; text-transform: uppercase; }
+.tr-featured b { font: 800 18px var(--serif); }
+.tr-featured small { color: var(--a); font: 800 9px var(--sans); letter-spacing: .12em; text-transform: uppercase; }
+
+.tr-groups { display: grid; gap: 10px; margin-bottom: 12px; }
+.tr-group { display: grid; gap: 7px; }
+.tr-rar { color: var(--mut); font: 800 9px var(--sans); letter-spacing: .16em; text-transform: uppercase; }
+.tr-group[data-rar="legendary"] .tr-rar { color: #fbbf24; }
+.tr-group[data-rar="epic"] .tr-rar { color: #f472b6; }
+.tr-group[data-rar="rare"] .tr-rar { color: #a78bfa; }
+
+.tr-badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
+
+.tr-badge {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--fg) 3%, transparent);
+  color: var(--mut);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  opacity: .5;
+  transition: transform .18s, border-color .18s, background .18s, opacity .18s;
+}
+
+.tr-badge.on { border-color: color-mix(in srgb, var(--a) 30%, var(--line)); background: color-mix(in srgb, var(--a) 5%, transparent); opacity: 1; }
+.tr-badge:hover { transform: translateY(-2px); border-color: var(--a); opacity: 1; }
+.tr-badge.ping { animation: trPing .45s cubic-bezier(.2, 1.5, .4, 1); }
+
+.tr-medal {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--a) 12%, transparent);
+  color: var(--a);
+  font-size: 14px;
+}
+
+.tr-badge.on .tr-medal { box-shadow: 0 0 0 1px color-mix(in srgb, var(--a) 40%, transparent), 0 0 18px -6px var(--a); }
+.tr-badge small { min-width: 0; overflow: hidden; color: var(--fg); font: 700 10px var(--sans); text-overflow: ellipsis; white-space: nowrap; }
+.tr-badge:not(.on) small { color: var(--mut); }
+.tr-group[data-rar="legendary"] .tr-badge.on .tr-medal { background: color-mix(in srgb, #fbbf24 16%, transparent); color: #fbbf24; box-shadow: 0 0 20px -5px #fbbf24; }
+.tr-group[data-rar="epic"] .tr-badge.on .tr-medal { background: color-mix(in srgb, #f472b6 16%, transparent); color: #f472b6; }
+.tr-group[data-rar="rare"] .tr-badge.on .tr-medal { background: color-mix(in srgb, #a78bfa 16%, transparent); color: #a78bfa; }
+
+@keyframes trPing { 0% { transform: scale(1); } 45% { transform: scale(1.08); } 100% { transform: scale(1); } }
+
+.tr-detail { display: grid; gap: 2px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 11px; background: color-mix(in srgb, var(--fg) 3%, transparent); }
+.tr-detail b { color: var(--fg); font: 800 12px var(--sans); }
+.tr-detail span { color: var(--mut); font-size: 11px; line-height: 1.5; }
+
+@media (max-width: 700px) {
+  .tr-badges { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
+  .tr-ring { width: 72px; height: 72px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tr-badge, .tr-ring-fill { transition: none; }
+  .tr-badge.ping { animation: none; }
+}

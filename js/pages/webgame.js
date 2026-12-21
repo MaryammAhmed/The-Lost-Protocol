@@ -4063,6 +4063,39 @@ function renderCollections(){
     '<article class="cl-section"><div class="cl-group-head"><b>Achievements</b><span>'+savedAch.length+' / '+ach.length+'</span></div><div class="cl-achs">'+achCards+'</div></article>'+
     '<article class="cl-section"><div class="cl-group-head"><b>Prize drops</b><span>'+recent.length+'</span></div>'+(recent.length?'<div class="cl-chips">'+recent.map(function(r){return '<span class="cl-chip prize">'+seedEsc(prizeName(r))+'</span>'}).join('')+'</div>':'<p class="cl-empty">No wheel prizes yet. Visit Rewards to spin.</p>')+'</article>'+
     '<article class="cl-section cl-archive"><div class="cl-group-head"><b>Archive discoveries</b><span>History Lab</span></div><p class="cl-empty">The Archives collection is opening soon. You can already explore the History Lab and teach Unison Jr what you find.</p><a class="btn ghost sm" href="history.html">Open the History Lab</a></article>';
+  renderTrophyRoom();
+}
+// ---- Trophy Room: a rarity-sorted cabinet of every achievement ----
+function renderTrophyRoom(){
+  const box=$('#trophyRoom');if(!box)return;
+  const ach=typeof ACH!=='undefined'?ACH:[];
+  let saved=[];try{saved=JSON.parse(localStorage.getItem('tlp-ach')||'[]')}catch(e){}
+  const list=ach.map(function(a){return {name:a.t,rar:a.rar||'common',ico:a.ico||'<i class="ic-star"></i>',desc:a.d||'Keep playing to unlock this trophy.',on:saved.indexOf(a.t)>=0}});
+  const got=list.filter(x=>x.on).length,pct=list.length?got/list.length:0;
+  const rank={legendary:4,epic:3,rare:2,common:1};
+  const featured=list.filter(x=>x.on).sort((a,b)=>rank[b.rar]-rank[a.rar])[0];
+  const circ=2*Math.PI*26;
+  const ring='<svg class="tr-ring" viewBox="0 0 64 64" aria-hidden="true"><circle class="tr-ring-bg" cx="32" cy="32" r="26"/><circle class="tr-ring-fill" cx="32" cy="32" r="26" stroke-dasharray="'+circ.toFixed(1)+'" stroke-dashoffset="'+(circ*(1-pct)).toFixed(1)+'"/><text class="tr-ring-txt" x="32" y="36">'+Math.round(pct*100)+'%</text></svg>';
+  const groups=['legendary','epic','rare','common'].map(function(r){
+    const items=list.filter(x=>x.rar===r);
+    if(!items.length)return '';
+    return '<div class="tr-group" data-rar="'+r+'"><b class="tr-rar">'+r+'</b><div class="tr-badges">'+items.map(function(x,i){
+      return '<button type="button" class="tr-badge'+(x.on?' on':'')+'" data-trophy="'+seedEsc(x.name)+'" data-desc="'+seedEsc(x.desc)+'" style="--i:'+i+'" aria-label="'+seedEsc(x.name)+(x.on?', unlocked':', locked')+'">'+
+        '<span class="tr-medal" aria-hidden="true">'+(x.on?x.ico:'&#128274;')+'</span><small>'+seedEsc(x.name)+'</small></button>';
+    }).join('')+'</div></div>';
+  }).join('');
+  box.innerHTML='<div class="tr-head"><div class="tr-title"><span class="hand">trophy room</span><h2 id="trophyTitle">Cabinet of honours</h2><p>Every achievement, sorted by rarity. Tap a medal to read it.</p></div>'+ring+'</div>'+
+    (featured?'<div class="tr-featured rar-'+featured.rar+'"><span class="tr-feat-kick">rarest trophy</span><b>'+seedEsc(featured.name)+'</b><small>'+featured.rar+'</small></div>':'<p class="cl-empty">No trophies yet - play a mission to earn your first.</p>')+
+    '<div class="tr-groups">'+groups+'</div>'+
+    '<div class="tr-detail" id="trDetail" aria-live="polite"><b>Pick a medal</b><span>The details appear here.</span></div>';
+  box.querySelectorAll('.tr-badge').forEach(function(b){
+    b.onclick=function(){
+      const d=$('#trDetail');if(!d)return;
+      const on=b.classList.contains('on');
+      d.innerHTML='<b>'+seedEsc(b.dataset.trophy)+'</b><span>'+seedEsc(b.dataset.desc)+' '+(on?'&#10003; Unlocked.':'&#128274; Locked - keep playing to earn it.')+'</span>';
+      b.classList.remove('ping');void b.offsetWidth;b.classList.add('ping');
+    };
+  });
 }
 // ---- Rewards: Sparks, the wheel, quests and the shop ----
 function renderRewards(){
