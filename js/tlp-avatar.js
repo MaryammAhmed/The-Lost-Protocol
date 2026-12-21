@@ -984,6 +984,14 @@
       d.innerHTML = svg(cfg, 30);
     });
   }
+  // Keep every open tab in sync when the avatar changes in another one.
+  window.addEventListener('storage', function (e) {
+    if (!e.key || e.key.indexOf('tlp-avatar') !== 0) return;
+    loaded = false;
+    load();
+    refreshMounted();
+    try { document.dispatchEvent(new CustomEvent('tlp-avatar-change')); } catch (x) {}
+  });
   var _origEquip = equip;
   equip = function (g, id) { _origEquip(g, id); refreshMounted(); };
 
