@@ -361,12 +361,13 @@ function gamerPop(text){  const box=document.createElement('div');
 }
 function gamerOnWin(st,meta){
   meta=meta||{};
-  const grade=meta.grade||(st>=3?((meta.noHit||(meta.blocks!=null&&meta.par!=null&&meta.blocks<=meta.par&&!(meta.hints>0)))?'S':'A'):st===2?'B':'C');
+  const perfect=st>=3&&(meta.noHit||(meta.blocks!=null&&meta.par!=null&&meta.blocks<=meta.par&&!(meta.hints>0)));
+  const grade=meta.grade||(perfect?(meta.first===false?'S':'S+'):st>=3?'A':st===2?'B':'C');
   GAMER.combo=(GAMER.combo||0)+1;
   GAMER.wins=(GAMER.wins||0)+1;
   GAMER.bestCombo=Math.max(GAMER.bestCombo||0,GAMER.combo);
   const before=gamerLevel(GAMER.xp);
-  const base={S:80,A:50,B:30,C:15}[grade]||15;
+  const base={S:80,'S+':110,A:50,B:30,C:15}[grade]||15;
   const gain=Math.max(5,Math.round((meta.first===false?base*.35:base)+Math.min(30,(GAMER.combo-1)*5)));
   GAMER.xp+=gain;saveGamer();
   S.lastGrade=grade;S.lastXp=gain;
@@ -1337,7 +1338,7 @@ function finish(st,n){hideToast();try{localStorage.removeItem('tlp-draft')}catch
   const ds=dailyState(),dl=ds.ids.filter(id=>(ds.prog[id]||0)>=(ds.goals&&ds.goals[id]||Infinity)).length;
   const payoff=`<div class="payoff"><span><small>This run</small><b>+${S.lastRunPts||st*100} points</b></span><span><small>Stars here</small><b>${st} / 3</b></span><span><small>Daily goals</small><b>${dl} of 3</b></span></div>`;
   const nextLine=nextName?`<p class="nextup"><span>Next up</span> <b>${nextName}</b></p>`:'';
-  $('#pan').innerHTML=`<span class="hand">${lv().boss?'Boss defeated':n+' blocks'} · +${S.lastPts||st*100} points</span><h2>${title}</h2><div class="stars">${'★'.repeat(st)}${'☆'.repeat(3-st)}</div>${S.lastGrade?`<div class="grade-stamp g-${S.lastGrade}" aria-label="Mission grade ${S.lastGrade}"><b>${S.lastGrade}</b><span>grade</span></div>`:''}${victoryAvatar()}${n<=(lv().par||0)?'<div class="golf-medal" title="Bolt Golf: par or better">&#9971; Bolt Golf &middot; par or better</div>':''}${payoff}<p>${txt}</p>${last?`<div class="why-card"><b>Why this matters</b><p>${whyMatters(S.ci)}</p></div>`:''}${whyHTML()}${showLearned?learnedHTML(S.ci):''}${nextLine}<div class="bar" style="justify-content:center"><button class="btn" id="nx">${go}</button><button class="btn ghost" id="rt">Play again</button></div>`;
+  $('#pan').innerHTML=`<span class="hand">${lv().boss?'Boss defeated':n+' blocks'} · +${S.lastPts||st*100} points</span><h2>${title}</h2><div class="stars">${'★'.repeat(st)}${'☆'.repeat(3-st)}</div>${S.lastGrade?`<div class="grade-stamp g-${String(S.lastGrade).replace('+','plus')}" aria-label="Mission grade ${S.lastGrade}"><b>${S.lastGrade}</b><span>grade</span></div>`:''}${victoryAvatar()}${n<=(lv().par||0)?'<div class="golf-medal" title="Bolt Golf: par or better">&#9971; Bolt Golf &middot; par or better</div>':''}${payoff}<p>${txt}</p>${last?`<div class="why-card"><b>Why this matters</b><p>${whyMatters(S.ci)}</p></div>`:''}${whyHTML()}${showLearned?learnedHTML(S.ci):''}${nextLine}<div class="bar" style="justify-content:center"><button class="btn" id="nx">${go}</button><button class="btn ghost" id="rt">Play again</button></div>`;
   $('#pan').classList.toggle('big',true);storyOutcome(last,!!actEnd);$('#res').hidden=false;$('#nx').onclick=()=>{stopSay();$('#res').hidden=true;nx()};$('#rt').onclick=()=>{stopSay();$('#res').hidden=true;reset()}
 
   const botRect = bot.getBoundingClientRect();
@@ -1581,7 +1582,25 @@ const friendsBtn=$('#friendsBtn');if(friendsBtn)friendsBtn.onclick=()=>{location
 $('#menuToggle').onclick=toggleMenu;
 $('#topMenuToggle').onclick=toggleMenu;
 $('#hint').onclick=()=>{if(hardMode()){msg('Hardcore mode has no hints. Trust your own logic.','bad');return}const h=lv().hints,mx=Math.max(1,Math.min(DIFF==='pro'?1:h.length,{g16:99,g710:99,g1112:2,adult:1}[PATH]||99,h.length));if(S.hint<mx){S.hint++;buddySay('Hint taken. No shame in it.','happy');const hintBtn = $('#hint');if(hintBtn){pulse(hintBtn,1.1,200);const rect=hintBtn.getBoundingClientRect();burst(rect.left+rect.width/2,rect.top+rect.height/2,10,['var(--b)','var(--a)','#ffd36a']);ringBurst(rect.left+rect.width/2,rect.top+rect.height/2,'var(--b)',2)}if(modeRun&&modeRun.seedMode){modeRun.rules.hints=(modeRun.rules.hints||0)+1;modeRun.rules.hintsTotal=(modeRun.rules.hintsTotal||0)+1;msg(`<b>Hint ${S.hint}/${mx}:</b> ${h[S.hint-1]} <span class="hint-cost">-${modeRun.rules.hintCost} pts</span>`,'hint')}else msg(`<b>Hint ${S.hint}/${mx}:</b> ${h[S.hint-1]}`,'hint')}};
-$('#chs').onclick=e=>{const b=e.target.closest('.lb');if(b&&!b.disabled){if(b){pulse(b,1.1,150);const rect=b.getBoundingClientRect();burst(rect.left+rect.width/2,rect.top+rect.height/2,10,['var(--a)','var(--b)','var(--ok)'])}play(+b.dataset.c,+b.dataset.l)}};
+// Shows a mission briefing before entering a campaign level.
+function openBriefing(c,l){
+  const L=CH[c]&&CH[c].L[l];
+  const modal=$('#briefModal');
+  if(!L||!modal){if(L)play(c,l);return}
+  $('#briefKicker').textContent=CH[c].n?CH[c].n+' · mission briefing':'Mission briefing';
+  $('#briefTitle').textContent=L.t;
+  $('#briefMeta').innerHTML='<span><small>Chapter</small><b>'+CH[c].t+'</b></span><span><small>Difficulty</small><b>'+(L.df||'Normal')+'</b></span><span><small>Par</small><b>'+(L.par!=null?L.par+' blocks':'--')+'</b></span>';
+  $('#briefObj').innerHTML='<b>Mission:</b> '+L.mis;
+  const blocks=(L.allow||[]).map(t=>'<span class="brief-chip">'+((NAMES&&NAMES[t])||t)+'</span>').join('');
+  $('#briefBlocks').innerHTML=blocks?'<small>Blocks available</small><div>'+blocks+'</div>':'';
+  $('#briefRewards').innerHTML='<span>&#9733; Up to 3 stars</span><span>+'+'XP and combo on a clean solve</span><span>Efficiency bonus at par</span>';
+  modal.hidden=false;
+  const go=$('#briefGo'),cancel=$('#briefCancel');
+  if(go)go.onclick=()=>{modal.hidden=true;play(c,l)};
+  if(cancel)cancel.onclick=()=>{modal.hidden=true};
+}
+{const _bm=$('#briefModal');if(_bm){_bm.addEventListener('click',e=>{if(e.target===_bm)_bm.hidden=true});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!_bm.hidden){e.preventDefault();_bm.hidden=true}})}}
+$('#chs').onclick=e=>{const b=e.target.closest('.lb');if(b&&!b.disabled){if(b){pulse(b,1.1,150);const rect=b.getBoundingClientRect();burst(rect.left+rect.width/2,rect.top+rect.height/2,10,['var(--a)','var(--b)','var(--ok)'])}openBriefing(+b.dataset.c,+b.dataset.l)}};
 $('#name').oninput=e=>{S.name=e.target.value.trim()||'Player';save();hud()};
 const any=(a,f)=>a.some(b=>f(b)||any(kids(b),f));
 const LEARN=(window.TLP_STORY&&TLP_STORY.learnAll())||[];

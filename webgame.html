@@ -25,7 +25,7 @@
   <link rel="stylesheet" href="css/pages/webgame.css?v=30">
   <link rel="stylesheet" href="css/pages/explainers.css?v=14">
   <link rel="stylesheet" href="css/premium.css?v=12">
-  <link rel="stylesheet" href="css/pages/protocol-plus.css?v=22">
+  <link rel="stylesheet" href="css/pages/protocol-plus.css?v=23">
 </head>
 <body data-music="g710" data-activity="Playing the game">
 <div id="dim"></div><div id="achs"></div>
@@ -278,6 +278,16 @@
   <div class="mini-actions"><button type="button" class="btn" id="miniRestart">Restart</button><button type="button" class="btn ghost" id="miniDone">Done</button></div>
 </div></div>
 
+<div class="modal" id="briefModal" hidden><div class="pan brief-pan" role="dialog" aria-modal="true" aria-labelledby="briefTitle">
+  <span class="hand" id="briefKicker">Mission briefing</span>
+  <h2 id="briefTitle">Mission</h2>
+  <div class="brief-meta" id="briefMeta"></div>
+  <div class="brief-obj" id="briefObj"></div>
+  <div class="brief-blocks" id="briefBlocks"></div>
+  <div class="brief-rewards" id="briefRewards"></div>
+  <div class="mode-result"><button class="primary" id="briefGo" type="button">Start mission</button><button id="briefCancel" type="button">Back to map</button></div>
+</div></div>
+
 <script src="js/explainers.js?v=15"></script>
 <script src="js/tlp-wotd.js?v=14"></script>
 <script src="js/tlp-arabic.js?v=53"></script>
@@ -286,6 +296,6 @@
 <script src="js/tlp-lifeline.js?v=13"></script>
 <script src="js/tlp-extras.js?v=13"></script>
 <script src="js/tlp-seeded.js?v=1"></script>
-<script src="js/pages/webgame.js?v=62"></script>
+<script src="js/pages/webgame.js?v=64"></script>
 </body>
 </html>
