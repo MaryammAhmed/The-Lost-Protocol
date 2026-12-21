@@ -897,3 +897,18 @@ body.ly-dragging * {
 @media (prefers-reduced-motion: reduce) {
   .ly-split span, .ly-tut-step { transition: none; animation: none; }
 }
+
+/* ---- Readable controls ----
+   The HUD and the action bar let their buttons shrink below their label width,
+   which made text overlap. Both rows can wrap, so keep each control at its
+   natural size instead. */
+.hud-nav .btn.sm,
+.hud-tools .btn.sm,
+.bar-top .btn {
+  flex: 0 0 auto !important;
+  min-width: max-content !important;
+}
+
+.bar-top {
+  flex-wrap: wrap;
+}

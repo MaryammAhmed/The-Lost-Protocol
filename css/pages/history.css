@@ -604,3 +604,15 @@
   }
   .hist-fill { transition: none; }
 }
+
+/* ---- Fixed light text on the dark era cards ----
+   The magazine and AI cards keep a dark surface in both themes, so their text
+   must stay light rather than following the page foreground colour. */
+.he.era-mag { color: #f4f1ff; }
+.he.era-mag .he-title { color: #fff; }
+.he.era-mag .he-text { color: #e6e2f7; }
+.he.era-mag .he-listen { color: #ddd0ff; }
+.he.era-ai { color: #eafffb; }
+.he.era-ai .he-title { color: #fff; }
+.he.era-ai .he-text { color: #dff7f2; }
+.he.era-ai .he-listen { color: #99f6e4; }
