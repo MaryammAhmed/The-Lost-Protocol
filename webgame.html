@@ -25,7 +25,7 @@
   <link rel="stylesheet" href="css/pages/webgame.css?v=30">
   <link rel="stylesheet" href="css/pages/explainers.css?v=14">
   <link rel="stylesheet" href="css/premium.css?v=12">
-  <link rel="stylesheet" href="css/pages/protocol-plus.css?v=10">
+  <link rel="stylesheet" href="css/pages/protocol-plus.css?v=12">
 </head>
 <body data-music="g710" data-activity="Playing the game">
 <div id="dim"></div><div id="achs"></div>
@@ -134,17 +134,23 @@
       <div class="card game-stage"><div class="trk-ctl"><span class="trk-lab">Manual step</span><button class="btn ghost sm" id="stepB" type="button" title="Step back one cell" aria-label="Step back one cell"><</button><button class="btn ghost sm" id="stepF" type="button" title="Step forward one cell" aria-label="Step forward one cell">></button></div><div class="track" id="track" data-cell="1" data-cell="2" data-cell="3" data-cell="4" data-cell="5" data-cell="6" data-cell="7" data-cell="8" data-cell="9"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><div class="chip"><span class="goal-marker" aria-hidden="true">&#10022;</span><small>GOAL</small></div><div class="bot" id="bot"><div class="bd"></div></div></div></div>
       <div class="card"><div class="lab">Memory boxes (variables)</div><div class="mem" id="mem"></div></div>
       <div class="card" id="boss" hidden></div>
-      <div id="msg"></div>
     </div>
     <div class="col"><div class="card">
       <div class="work">
         <div><div class="lab">Blocks</div><div id="pal"></div></div>
         <div><div class="lab">Your script</div><div class="zone" id="area" data-z="root"></div></div>
       </div>
-      <div class="bar bar-top"><button class="btn" id="run">Run ></button><button class="btn ghost" id="reset">Reset</button><button class="btn ghost" id="hint">Hint</button><button class="btn ghost sm" id="ttOpen" type="button" title="Replay your last run step by step">Time-travel</button><button class="btn ghost sm" id="voiceBtn" type="button" title="Add blocks by voice">Voice</button><button class="btn ghost sm" id="layoutBtn" type="button" title="Arrange the workspace">Layout</button></div>
       <p class="touchnote">Tap a block to add it. Hold a block to move it, and drop it on the block list to remove it.</p>
       <canvas id="ambientCanvas" style="position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:0"></canvas>
     </div></div>
+    <div class="command-deck">
+      <div class="deck-buddy" id="deckBuddy" aria-live="polite">
+        <span class="db-face" aria-hidden="true"><i class="db-eye l"></i><i class="db-eye r"></i><i class="db-mouth"></i></span>
+        <span class="db-line" id="dbLine">I am R-067. Let's restore the protocol.</span>
+      </div>
+      <div id="msg"></div>
+      <div class="bar bar-top"><button class="btn" id="run">Run ></button><button class="btn ghost" id="reset">Reset</button><button class="btn ghost" id="hint">Hint</button><button class="btn ghost sm" id="ttOpen" type="button" title="Replay your last run step by step">Time-travel</button><button class="btn ghost sm" id="voiceBtn" type="button" title="Add blocks by voice">Voice</button><button class="btn ghost sm" id="layoutBtn" type="button" title="Arrange the workspace">Layout</button></div>
+    </div>
   </div>
 </div>
 <div class="back-site"><a href="index.html">Go back to the main page</a></div>
@@ -173,12 +179,13 @@
   <div class="ly-tut" id="lyTut" hidden>
     <b>A quick tour</b>
     <div class="ly-tut-step" style="--i:0"><span>1</span><div><b>Resize</b><p>Drag the glowing gaps between columns to give any section more room.</p></div></div>
-    <div class="ly-tut-step" style="--i:1"><span>2</span><div><b>Reorder</b><p>Move a whole section left or right - the game keeps working the same.</p></div></div>
-    <div class="ly-tut-step" style="--i:2"><span>3</span><div><b>Keep or reset</b><p>Your layout is saved on this device. Reset it any time from this panel.</p></div></div>
+    <div class="ly-tut-step" style="--i:1"><span>2</span><div><b>Move</b><p>Send a whole column left or right, or move a single section between columns.</p></div></div>
+    <div class="ly-tut-step" style="--i:2"><span>3</span><div><b>Resize or hide</b><p>Each section can be small, normal or tall - or hidden until you need it.</p></div></div>
     <button type="button" class="btn sm" id="lyTutGo">Got it</button>
   </div>
   <p class="ly-lead">Drag the gaps between columns to resize. Move whole sections left or right. Everything is saved on this device.</p>
   <div class="ly-cols" id="lyCols"></div>
+  <div class="ly-cards" id="lyCards"></div>
   <div class="ly-widths" id="lyWidths"></div>
   <div class="ly-actions"><button type="button" class="btn ghost" id="lyReset">Reset layout</button><button type="button" class="btn" id="lyDone">Done</button></div>
 </div></div>
@@ -191,6 +198,6 @@
 <script src="js/tlp-lifeline.js?v=13"></script>
 <script src="js/tlp-extras.js?v=13"></script>
 <script src="js/tlp-seeded.js?v=1"></script>
-<script src="js/pages/webgame.js?v=48"></script>
+<script src="js/pages/webgame.js?v=50"></script>
 </body>
 </html>

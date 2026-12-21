@@ -341,8 +341,16 @@ function renderGamerHud(){
   if(cb){cb.innerHTML='<b>x'+(GAMER.combo||0)+'</b><small>combo</small>';cb.classList.toggle('hot',(GAMER.combo||0)>=2)}
   const gr=$('#ghGrade');if(gr&&S.lastGrade)gr.textContent=S.lastGrade;
 }
-function gamerPop(text){
-  const box=document.createElement('div');
+// The little companion in the command deck reacts to what happens.
+function buddySay(text,mood){
+  const line=$('#dbLine'),face=$('#deckBuddy');
+  if(!line||!face)return;
+  line.textContent=text;
+  face.className='deck-buddy '+(mood||'');
+  void face.offsetWidth;
+  face.classList.add('talk');
+}
+function gamerPop(text){  const box=document.createElement('div');
   box.className='combo-callout';
   box.innerHTML='<b>'+(GAMER.combo>=2?'COMBO x'+GAMER.combo:'MISSION CLEAR')+'</b><span>'+text+'</span>';
   document.body.appendChild(box);
@@ -361,6 +369,7 @@ function gamerOnWin(st,meta){
   GAMER.xp+=gain;saveGamer();
   S.lastGrade=grade;S.lastXp=gain;
   renderGamerHud();
+  buddySay(GAMER.combo>=3?('Combo x'+GAMER.combo+'! You are on fire!'):grade==='S'?'Perfect solve. Flawless.':'Stage cleared. Keep the chain alive!',GAMER.combo>=3?'hype':'happy');
   gamerPop(grade+' grade &middot; +'+gain+' XP');
   try{if(window.TLP_ECONOMY&&TLP_ECONOMY.award)TLP_ECONOMY.award(2+GAMER.combo*2,'Combo x'+GAMER.combo)}catch(e){}
   const after=gamerLevel(GAMER.xp);
@@ -369,6 +378,7 @@ function gamerOnWin(st,meta){
 function breakCombo(){
   if(!GAMER.combo)return;
   GAMER.combo=0;saveGamer();renderGamerHud();
+  buddySay('Chain broken. Shake it off and go again.','worried');
   const cb=$('#ghCombo');
   if(cb){cb.classList.remove('pop');cb.classList.add('broke');setTimeout(()=>cb.classList.remove('broke'),650)}
 }
@@ -378,6 +388,7 @@ function gamerLevelUp(level){
   ov.className='levelup';
   ov.innerHTML='<div class="lu-card"><span class="lu-kick">level up</span><b class="lu-lvl">'+level+'</b><h2>'+rank.name+'</h2><p>A new rank unlocked. Keep the combo alive and climb higher.</p><button class="btn" type="button">Continue</button></div>';
   document.body.appendChild(ov);
+  buddySay('New rank unlocked. Look at you go!','hype');
   try{snd('win')}catch(e){}
   try{confetti()}catch(e){}
   const close=()=>{ov.classList.add('out');setTimeout(()=>ov.remove(),380)};
@@ -626,7 +637,7 @@ setInterval(()=>{if(auto&&!still&&!tweening)setHue((hue+.6)%360)},50);
 // Handle hud logic.
 function hud(){$('#pn').textContent=S.name;$('#sc').textContent=score();setLight()}
 // Loads and starts a specific chapter and mission level.
-function play(c,l,k){stopNarration();stopBossClock();stopMissionTimer();lastTrace=[];traceFull=false;S._skipActCine=!!window.__skipActCine;window.__skipActCine=false;try{if(!modeRun)sessionStorage.setItem('tlp-resume',JSON.stringify({c:c,l:l}))}catch(e){}S.ci=c;S.li=l;S.script=[];S.hint=0;S.lastPts=0;S.runT0=0;if(lv().boss)bossRound(k);try{const d=JSON.parse(localStorage.getItem('tlp-draft')||'null');if(!k&&d&&d.k===PATH+'-'+DIFF+'-'+c+'-'+l&&Array.isArray(d.s)){S.script=d.s;S.hint=typeof d.h==='number'?d.h:0;S.id=Math.max(S.id,...(function m(a){return a.flatMap(b=>[b.id,...m(b.c),...m(b.e||[])])})(d.s),0)}}catch(e){}if(!S.script.length&&lv().start)S.script=lv().start();$('#menu').hidden=true;$('#game').hidden=false;$('#game').classList.remove('level-enter');void $('#game').offsetWidth;$('#game').classList.add('level-enter');setTimeout(()=>$('#game').classList.remove('level-enter'),760);document.body.dataset.sec=GENLV?0:Math.max(0,SEC.findIndex(s=>s.ch.includes(c)||s.boss===c));track.dataset.sk=Math.random()*4|0;{const _lg=lv();track.style.setProperty('--p','0');track.style.setProperty('--g',_lg.goal!=null?_lg.goal:-5);}const firstTour=!GENLV&&!lv().boss&&!tourSeen();if(firstTour)setTimeout(()=>runTour(),320);else if(!GENLV&&pref('guide',true)&&!lv().boss)setTimeout(coachInit,0);$('#exit').hidden=false;$('#res').hidden=true; const L=lv();$('#learn').innerHTML=lessonCard(L,c);mountLesson(c);$('#nar').onclick=narrate;
+function play(c,l,k){stopNarration();stopBossClock();stopMissionTimer();lastTrace=[];traceFull=false;S._skipActCine=!!window.__skipActCine;window.__skipActCine=false;try{if(!modeRun)sessionStorage.setItem('tlp-resume',JSON.stringify({c:c,l:l}))}catch(e){}S.ci=c;S.li=l;S.script=[];S.hint=0;S.lastPts=0;S.runT0=0;if(lv().boss)bossRound(k);try{const d=JSON.parse(localStorage.getItem('tlp-draft')||'null');if(!k&&d&&d.k===PATH+'-'+DIFF+'-'+c+'-'+l&&Array.isArray(d.s)){S.script=d.s;S.hint=typeof d.h==='number'?d.h:0;S.id=Math.max(S.id,...(function m(a){return a.flatMap(b=>[b.id,...m(b.c),...m(b.e||[])])})(d.s),0)}}catch(e){}if(!S.script.length&&lv().start)S.script=lv().start();$('#menu').hidden=true;$('#game').hidden=false;$('#game').classList.remove('level-enter');void $('#game').offsetWidth;$('#game').classList.add('level-enter');setTimeout(()=>$('#game').classList.remove('level-enter'),760);document.body.dataset.sec=GENLV?0:Math.max(0,SEC.findIndex(s=>s.ch.includes(c)||s.boss===c));track.dataset.sk=Math.random()*4|0;{const _lg=lv();track.style.setProperty('--p','0');track.style.setProperty('--g',_lg.goal!=null?_lg.goal:-5);}const firstTour=!GENLV&&!lv().boss&&!tourSeen();if(firstTour)setTimeout(()=>runTour(),320);else if(!GENLV&&pref('guide',true)&&!lv().boss)setTimeout(coachInit,0);$('#exit').hidden=false; buddySay(lv().boss?'Guardian ahead. Stay sharp!':'New mission. Let\'s restore the protocol.',lv().boss?'worried':'');$('#res').hidden=true; const L=lv();$('#learn').innerHTML=lessonCard(L,c);mountLesson(c);$('#nar').onclick=narrate;
   $('#learn').style.animation='none';void $('#learn').offsetWidth;$('#learn').style.animation='';storyBrief();
   layout();track.classList.toggle('fog',DIFF==='pro'&&!!mazeP);tp('--g',L.goal?L.goal:-5);
   $('#pal').innerHTML=L.allow.map(t=>`<div class="blk pal ${t}" draggable="true" data-new="${t}" tabindex="0" role="button" aria-label="Add ${NAMES[t]} to the end of the script">${NAMES[t]}</div>`).join('');
@@ -1223,7 +1234,7 @@ async function run(){if(S.run)return;if(modeRun&&modeRun.seedMode&&(modeRun.over
 
   screenFlash('var(--a)', 100);
   pulse($('#run'), 1.1, 150);
-  S.run=true;$('#run').disabled=true;const CS=cases(),miss=[];let badGoal=false,badSay=false;
+  S.run=true;$('#run').disabled=true;buddySay('Running your logic...','hype');const CS=cases(),miss=[];let badGoal=false,badSay=false;
   for(let i=0;i<CS.length&&S.run;i++){const X=CS[i];if(i){await sleep(800);bot.className='bot'}useCase(i);if(i)traceInit();if(CS.length>1)msg('<b>Test '+(i+1)+' of '+CS.length+'</b>');
     await exec(S.script);
     if(S.err)traceError();
@@ -1302,7 +1313,7 @@ function finish(st,n){hideToast();try{localStorage.removeItem('tlp-draft')}catch
   const ds=dailyState(),dl=ds.ids.filter(id=>(ds.prog[id]||0)>=(ds.goals&&ds.goals[id]||Infinity)).length;
   const payoff=`<div class="payoff"><span><small>This run</small><b>+${S.lastRunPts||st*100} points</b></span><span><small>Stars here</small><b>${st} / 3</b></span><span><small>Daily goals</small><b>${dl} of 3</b></span></div>`;
   const nextLine=nextName?`<p class="nextup"><span>Next up</span> <b>${nextName}</b></p>`:'';
-  $('#pan').innerHTML=`<span class="hand">${lv().boss?'Boss defeated':n+' blocks'} · +${S.lastPts||st*100} points</span><h2>${title}</h2><div class="stars">${'★'.repeat(st)}${'☆'.repeat(3-st)}</div>${S.lastGrade?`<div class="grade-stamp g-${S.lastGrade}" aria-label="Mission grade ${S.lastGrade}"><b>${S.lastGrade}</b><span>grade</span></div>`:''}${payoff}<p>${txt}</p>${whyHTML()}${showLearned?learnedHTML(S.ci):''}${nextLine}<div class="bar" style="justify-content:center"><button class="btn" id="nx">${go}</button><button class="btn ghost" id="rt">Play again</button></div>`;
+  $('#pan').innerHTML=`<span class="hand">${lv().boss?'Boss defeated':n+' blocks'} · +${S.lastPts||st*100} points</span><h2>${title}</h2><div class="stars">${'★'.repeat(st)}${'☆'.repeat(3-st)}</div>${S.lastGrade?`<div class="grade-stamp g-${S.lastGrade}" aria-label="Mission grade ${S.lastGrade}"><b>${S.lastGrade}</b><span>grade</span></div>`:''}${n<=(lv().par||0)?'<div class="golf-medal" title="Bolt Golf: par or better">&#9971; Bolt Golf &middot; par or better</div>':''}${payoff}<p>${txt}</p>${whyHTML()}${showLearned?learnedHTML(S.ci):''}${nextLine}<div class="bar" style="justify-content:center"><button class="btn" id="nx">${go}</button><button class="btn ghost" id="rt">Play again</button></div>`;
   $('#pan').classList.toggle('big',true);storyOutcome(last,!!actEnd);$('#res').hidden=false;$('#nx').onclick=()=>{stopSay();$('#res').hidden=true;nx()};$('#rt').onclick=()=>{stopSay();$('#res').hidden=true;reset()}
 
   const botRect = bot.getBoundingClientRect();
@@ -1545,7 +1556,7 @@ $('#exit').onclick=()=>{S.run=false;menu()};
 $('#friendsBtn').onclick=()=>{location.href='friends.html'};
 $('#menuToggle').onclick=toggleMenu;
 $('#topMenuToggle').onclick=toggleMenu;
-$('#hint').onclick=()=>{if(hardMode()){msg('Hardcore mode has no hints. Trust your own logic.','bad');return}const h=lv().hints,mx=Math.max(1,Math.min(DIFF==='pro'?1:h.length,{g16:99,g710:99,g1112:2,adult:1}[PATH]||99,h.length));if(S.hint<mx){S.hint++;const hintBtn = $('#hint');if(hintBtn){pulse(hintBtn,1.1,200);const rect=hintBtn.getBoundingClientRect();burst(rect.left+rect.width/2,rect.top+rect.height/2,10,['var(--b)','var(--a)','#ffd36a']);ringBurst(rect.left+rect.width/2,rect.top+rect.height/2,'var(--b)',2)}if(modeRun&&modeRun.seedMode){modeRun.rules.hints=(modeRun.rules.hints||0)+1;modeRun.rules.hintsTotal=(modeRun.rules.hintsTotal||0)+1;msg(`<b>Hint ${S.hint}/${mx}:</b> ${h[S.hint-1]} <span class="hint-cost">-${modeRun.rules.hintCost} pts</span>`,'hint')}else msg(`<b>Hint ${S.hint}/${mx}:</b> ${h[S.hint-1]}`,'hint')}};
+$('#hint').onclick=()=>{if(hardMode()){msg('Hardcore mode has no hints. Trust your own logic.','bad');return}const h=lv().hints,mx=Math.max(1,Math.min(DIFF==='pro'?1:h.length,{g16:99,g710:99,g1112:2,adult:1}[PATH]||99,h.length));if(S.hint<mx){S.hint++;buddySay('Hint taken. No shame in it.','happy');const hintBtn = $('#hint');if(hintBtn){pulse(hintBtn,1.1,200);const rect=hintBtn.getBoundingClientRect();burst(rect.left+rect.width/2,rect.top+rect.height/2,10,['var(--b)','var(--a)','#ffd36a']);ringBurst(rect.left+rect.width/2,rect.top+rect.height/2,'var(--b)',2)}if(modeRun&&modeRun.seedMode){modeRun.rules.hints=(modeRun.rules.hints||0)+1;modeRun.rules.hintsTotal=(modeRun.rules.hintsTotal||0)+1;msg(`<b>Hint ${S.hint}/${mx}:</b> ${h[S.hint-1]} <span class="hint-cost">-${modeRun.rules.hintCost} pts</span>`,'hint')}else msg(`<b>Hint ${S.hint}/${mx}:</b> ${h[S.hint-1]}`,'hint')}};
 $('#chs').onclick=e=>{const b=e.target.closest('.lb');if(b&&!b.disabled){if(b){pulse(b,1.1,150);const rect=b.getBoundingClientRect();burst(rect.left+rect.width/2,rect.top+rect.height/2,10,['var(--a)','var(--b)','var(--ok)'])}play(+b.dataset.c,+b.dataset.l)}};
 $('#name').oninput=e=>{S.name=e.target.value.trim()||'Player';save();hud()};
 const any=(a,f)=>a.some(b=>f(b)||any(kids(b),f));
@@ -3584,23 +3595,51 @@ initGameSession();
 // Lets a learner resize, reorder and reset the three game columns. The layout
 // is stored locally and re-applied on every visit.
 const LY_KEY='tlp-layout-v1';
-const LY_DEFAULT={order:[0,1,2],cols:[.9,1.1,1.2]};
-let LY=null,LY_COLS=[],lyDrag=null;
+const LY_PANELS=['learn','stage','memory','workspace'];
+const LY_PANEL_NAMES={learn:'Lesson',stage:'Stage',memory:'Memory boxes',workspace:'Blocks & script'};
+const LY_DEFAULT={order:[0,1,2],cols:[.95,1.35,1.15],panels:{learn:{col:0,pos:0,h:'m',hidden:false},stage:{col:1,pos:0,h:'m',hidden:false},memory:{col:1,pos:1,h:'s',hidden:false},workspace:{col:2,pos:0,h:'m',hidden:false}}};
+let LY=null,LY_COLS=[],LY_CARDS={},lyDrag=null;
 function lyLoad(){
+  const out=JSON.parse(JSON.stringify(LY_DEFAULT));
   try{
     const raw=JSON.parse(localStorage.getItem(LY_KEY)||'null');
-    if(raw&&Array.isArray(raw.order)&&raw.order.length===3&&raw.order.every(n=>n>=0&&n<3)&&Array.isArray(raw.cols)&&raw.cols.length===3&&raw.cols.every(n=>isFinite(n)&&n>0))return{order:raw.order.slice(),cols:raw.cols.map(Number)};
+    if(raw&&Array.isArray(raw.order)&&raw.order.length===3&&raw.order.every(n=>n>=0&&n<3)&&Array.isArray(raw.cols)&&raw.cols.length===3&&raw.cols.every(n=>isFinite(n)&&n>0)){
+      out.order=raw.order.slice();out.cols=raw.cols.map(Number);
+      if(raw.panels)LY_PANELS.forEach(pid=>{
+        const p=raw.panels[pid];
+        if(p&&typeof p==='object')out.panels[pid]={col:Math.max(0,Math.min(2,+p.col||0)),pos:Math.max(0,+p.pos||0),h:['s','m','l'].indexOf(p.h)>=0?p.h:'m',hidden:!!p.hidden};
+      });
+    }
   }catch(e){}
-  return JSON.parse(JSON.stringify(LY_DEFAULT));
+  return out;
 }
 function lySave(){try{localStorage.setItem(LY_KEY,JSON.stringify(LY))}catch(e){}}
 function lyVisible(){const g=$('#game');return g&&!g.hidden}
 function lyApply(){
   const game=$('#game');if(!game||!LY)return;
-  LY.order.forEach(i=>{if(LY_COLS[i])game.appendChild(LY_COLS[i])});
+  const deck=game.querySelector('.command-deck');
+  LY.order.forEach(i=>{if(LY_COLS[i])game.insertBefore(LY_COLS[i],deck||null)});
+  if(deck)game.appendChild(deck);
+  lyApplyPanels();
   if(innerWidth>1100)game.style.gridTemplateColumns=LY.cols.map(f=>'minmax(190px,'+f+'fr)').join(' ');
   else game.style.gridTemplateColumns='';
   requestAnimationFrame(lyPlaceSplitters);
+}
+// Moves each workspace card into its chosen column, position and size.
+function lyApplyPanels(){
+  const game=$('#game');if(!game||!LY)return;
+  const cols=[...game.querySelectorAll(':scope > .col')];
+  LY_PANELS.forEach(pid=>{
+    const cfg=LY.panels[pid],card=LY_CARDS[pid];
+    if(!cfg||!card)return;
+    const target=cols[Math.max(0,Math.min(2,cfg.col))];
+    if(!target)return;
+    card.hidden=!!cfg.hidden;
+    card.classList.remove('ly-h-s','ly-h-m','ly-h-l');
+    card.classList.add('ly-h-'+(cfg.h||'m'));
+    const sibs=[...target.children].filter(x=>x.classList.contains('card')&&x!==card&&x.id!=='boss');
+    target.insertBefore(card,sibs[cfg.pos]||null);
+  });
 }
 function lyEnsureSplitters(){
   const game=$('#game');if(!game)return;
@@ -3666,6 +3705,40 @@ function lyRenderPanel(){
       lyApply();lySave();lyRenderPanel();snd('tick');
     });
   }
+  const cbox=$('#lyCards');
+  if(cbox){
+    cbox.innerHTML=LY_PANELS.map(pid=>{
+      const cfg=LY.panels[pid];
+      return '<div class="ly-card-row"><b>'+LY_PANEL_NAMES[pid]+'</b>'+
+        '<span class="ly-move">'+
+        '<button type="button" data-pid="'+pid+'" data-pmove="-1" aria-label="Move '+LY_PANEL_NAMES[pid]+' to the previous column"'+(cfg.col===0?' disabled':'')+'>&#8592;</button>'+
+        '<button type="button" data-pid="'+pid+'" data-pmove="1" aria-label="Move '+LY_PANEL_NAMES[pid]+' to the next column"'+(cfg.col===2?' disabled':'')+'>&#8594;</button>'+
+        '<button type="button" data-pid="'+pid+'" data-porder="-1" aria-label="Move '+LY_PANEL_NAMES[pid]+' up"'+(cfg.pos===0?' disabled':'')+'>&#8593;</button>'+
+        '<button type="button" data-pid="'+pid+'" data-porder="1" aria-label="Move '+LY_PANEL_NAMES[pid]+' down">&#8595;</button>'+
+        '</span>'+
+        '<select data-psize="'+pid+'" aria-label="Size of '+LY_PANEL_NAMES[pid]+'"><option value="s"'+(cfg.h==='s'?' selected':'')+'>Small</option><option value="m"'+(cfg.h==='m'?' selected':'')+'>Normal</option><option value="l"'+(cfg.h==='l'?' selected':'')+'>Tall</option></select>'+
+        '<button type="button" class="ly-eye" data-phide="'+pid+'" aria-pressed="'+(cfg.hidden?'true':'false')+'">'+(cfg.hidden?'Show':'Hide')+'</button></div>';
+    }).join('');
+    cbox.querySelectorAll('[data-pmove]').forEach(b=>b.onclick=()=>{
+      const cfg=LY.panels[b.dataset.pid];
+      cfg.col=Math.max(0,Math.min(2,cfg.col+(+b.dataset.pmove)));
+      lyApply();lySave();lyRenderPanel();
+    });
+    cbox.querySelectorAll('[data-porder]').forEach(b=>b.onclick=()=>{
+      const cfg=LY.panels[b.dataset.pid];
+      cfg.pos=Math.max(0,cfg.pos+(+b.dataset.porder));
+      lyApply();lySave();lyRenderPanel();
+    });
+    cbox.querySelectorAll('[data-psize]').forEach(sel=>sel.onchange=()=>{
+      LY.panels[sel.dataset.psize].h=sel.value;
+      lyApply();lySave();snd('tick');
+    });
+    cbox.querySelectorAll('[data-phide]').forEach(b=>b.onclick=()=>{
+      const cfg=LY.panels[b.dataset.phide];
+      cfg.hidden=!cfg.hidden;
+      lyApply();lySave();lyRenderPanel();
+    });
+  }
   const wbox=$('#lyWidths');
   if(wbox){
     wbox.innerHTML='<span class="lab">Column width'+(innerWidth<=1100?' (wide screens only)':'')+'</span>'+LY.cols.map((f,i)=>'<label><span>Column '+(i+1)+'</span><input type="range" min="30" max="220" value="'+Math.round(f*100)+'" data-w="'+i+'"><output>'+Math.round(f/3.2*100)+'%</output></label>').join('');
@@ -3680,6 +3753,7 @@ function lyRenderPanel(){
 }
 function lyOpenPanel(){
   if(!LY)return;
+  try{document.querySelectorAll('.tour,.coach').forEach(x=>x.remove())}catch(e){}
   document.body.classList.add('ly-mode');
   lyEnsureSplitters();
   const modal=$('#layoutModal');
@@ -3703,6 +3777,12 @@ function lyReset(){
 function lyInit(){
   LY_COLS=[...document.querySelectorAll('#game > .col')];
   if(LY_COLS.length!==3)return;
+  LY_CARDS={
+    learn:$('#learn'),
+    stage:document.querySelector('#game .game-stage'),
+    memory:$('#mem')&&$('#mem').closest('.card'),
+    workspace:$('#area')&&$('#area').closest('.card')
+  };
   LY=lyLoad();
   lyApply();
   const lb=$('#layoutBtn');if(lb)lb.onclick=lyOpenPanel;

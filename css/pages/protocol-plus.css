@@ -1205,3 +1205,271 @@ body.ly-dragging * {
   .hub-tab-glow { transition: none !important; }
   .menu-view { animation: none !important; }
 }
+
+/* ==========================================================================
+   Game workspace: command deck, per-panel sizing and game-like depth
+   ========================================================================== */
+.command-deck {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--a) 30%, var(--line));
+  border-radius: 16px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--bg) 84%, #111a26), color-mix(in srgb, var(--bg) 92%, #0a111c));
+  box-shadow: 0 24px 60px -46px #000, inset 0 1px 0 color-mix(in srgb, #fff 6%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.command-deck #msg { min-height: 20px; color: var(--mut); font-size: 13px; line-height: 1.5; }
+.command-deck .bar-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.command-deck .bar-top .btn { flex: 0 0 auto; }
+
+/* Per-panel sizes chosen in the layout studio. */
+#game .card.ly-h-s { max-height: 400px; overflow: auto; }
+#game .card.ly-h-l { min-height: 70vh; }
+#game .card.ly-h-s::-webkit-scrollbar { width: 9px; }
+
+/* Section controls inside the layout panel. */
+.ly-cards { display: grid; gap: 6px; margin-bottom: 14px; }
+
+.ly-card-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+}
+
+.ly-card-row > b { flex: 1 1 90px; font: 800 11.5px var(--sans); }
+.ly-card-row .ly-move { display: inline-flex; gap: 3px; }
+
+.ly-card-row .ly-move button {
+  width: 27px;
+  height: 26px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--fg);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.ly-card-row .ly-move button:hover:not(:disabled) { border-color: var(--a); color: var(--a); }
+.ly-card-row .ly-move button:disabled { opacity: .3; cursor: default; }
+
+.ly-card-row select {
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--bg) 75%, #fff 3%);
+  color: var(--fg);
+  font: 700 10.5px var(--sans);
+}
+
+.ly-eye {
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--mut);
+  font: 700 10px var(--sans);
+  cursor: pointer;
+}
+
+.ly-eye:hover { border-color: var(--a); color: var(--a); }
+.ly-eye[aria-pressed="true"] { border-color: #fb7185; color: #fb7185; }
+
+/* Depth and motion on the game panels. */
+#game > .col > .card {
+  position: relative;
+  border-color: color-mix(in srgb, var(--a) 18%, var(--line));
+  box-shadow: 0 24px 60px -54px #000, inset 0 1px 0 color-mix(in srgb, #fff 5%, transparent);
+  transition: border-color .2s, box-shadow .2s;
+}
+
+#game > .col > .card:hover {
+  border-color: color-mix(in srgb, var(--a) 38%, var(--line));
+  box-shadow: 0 30px 70px -54px #000, 0 0 40px -30px var(--a);
+}
+
+#game:not([hidden])::before {
+  position: absolute;
+  z-index: -1;
+  inset: -20px;
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--a) 6%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--a) 6%, transparent) 1px, transparent 1px);
+  background-size: 34px 34px;
+  -webkit-mask-image: radial-gradient(ellipse at 50% 30%, #000, transparent 78%);
+  mask-image: radial-gradient(ellipse at 50% 30%, #000, transparent 78%);
+  content: "";
+  pointer-events: none;
+  animation: gridDrift 22s linear infinite;
+}
+
+@keyframes gridDrift { to { background-position: 34px 34px, 34px 34px; } }
+
+.game-stage { overflow: hidden; }
+
+.game-stage::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: repeating-linear-gradient(0deg, rgba(255, 255, 255, .025) 0 1px, transparent 1px 3px);
+  mix-blend-mode: overlay;
+  pointer-events: none;
+  content: "";
+}
+
+/* 3D tilt on the arcade cards. */
+.mode-grid { perspective: 900px; }
+
+.mode-card {
+  transform-style: preserve-3d;
+  transition: transform .22s cubic-bezier(.2, .8, .2, 1), border-color .2s, box-shadow .2s;
+}
+
+.mode-card:hover,
+.mode-card:focus-visible {
+  transform: translateY(-5px) rotateX(2.5deg) rotateY(-2deg);
+  box-shadow: 0 30px 60px -40px #000, 0 0 40px -26px var(--mode-color);
+}
+
+/* XP bar shine. */
+.gh-xp i { overflow: hidden; }
+
+.gh-xp i::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .38) 50%, transparent 70%);
+  content: "";
+  animation: xpShine 2.8s linear infinite;
+}
+
+@keyframes xpShine { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+
+@media (max-width: 700px) {
+  .command-deck { padding: 8px; border-radius: 13px; }
+  #game .card.ly-h-s { max-height: 300px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #game:not([hidden])::before,
+  .gh-xp i::after { animation: none; }
+  .mode-card:hover,
+  .mode-card:focus-visible { transform: none; }
+}
+
+/* ---- Command deck companion ---- */
+.deck-buddy {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 4px 6px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--a) 5%, transparent);
+}
+
+.db-face {
+  position: relative;
+  width: 30px;
+  height: 24px;
+  flex: none;
+  border-radius: 9px;
+  background: linear-gradient(160deg, #8be9fd, #5abced);
+  box-shadow: inset 0 -5px 8px rgba(0, 0, 0, .25);
+}
+
+.db-eye {
+  position: absolute;
+  top: 8px;
+  width: 5px;
+  height: 6px;
+  border-radius: 50%;
+  background: #07121e;
+  animation: jrBlink 4.2s infinite;
+}
+
+.db-eye.l { left: 7px; }
+.db-eye.r { right: 7px; }
+
+.db-mouth {
+  position: absolute;
+  left: 50%;
+  bottom: 5px;
+  width: 8px;
+  height: 2.5px;
+  margin-left: -4px;
+  border-radius: 3px;
+  background: #07121e;
+  transition: transform .2s;
+}
+
+.deck-buddy.happy .db-mouth { border-radius: 0 0 4px 4px; transform: scaleY(1.4) translateY(-1px); }
+.deck-buddy.worried .db-face { background: linear-gradient(160deg, #fca5a5, #fb7185); }
+.deck-buddy.worried .db-mouth { transform: rotate(180deg) translateY(-1px); }
+.deck-buddy.hype .db-face { background: linear-gradient(160deg, #fde68a, #fbbf24); animation: buddyBounce .5s ease; }
+.deck-buddy.talk .db-line { animation: buddyLine .45s ease; }
+
+.db-line { color: var(--mut); font: 600 11.5px/1.4 var(--sans); }
+.deck-buddy.hype .db-line { color: #fbbf24; }
+.deck-buddy.happy .db-line { color: var(--a); }
+.deck-buddy.worried .db-line { color: #fb7185; }
+
+@keyframes buddyLine { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@keyframes buddyBounce { 0%, 100% { transform: none; } 50% { transform: translateY(-4px) scale(1.06); } }
+@keyframes jrBlink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+
+/* ---- Bolt Golf medal ---- */
+.golf-medal {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 auto 10px;
+  padding: 5px 12px;
+  border: 1px solid color-mix(in srgb, #4ade80 50%, var(--line));
+  border-radius: 999px;
+  background: color-mix(in srgb, #4ade80 10%, transparent);
+  color: #4ade80;
+  font: 800 10px var(--sans);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  animation: gradeIn .55s cubic-bezier(.2, 1.4, .4, 1) both;
+}
+
+/* ---- Fog over locked campaign chapters ---- */
+#chs .ch.lock { position: relative; overflow: hidden; }
+
+#chs .ch.lock::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(ellipse at 50% 15%, transparent 18%, color-mix(in srgb, var(--bg) 74%, transparent) 76%),
+    repeating-linear-gradient(120deg, color-mix(in srgb, var(--fg) 4%, transparent) 0 8px, transparent 8px 18px);
+  content: "";
+  pointer-events: none;
+  animation: fogShift 16s ease-in-out infinite alternate;
+}
+
+@keyframes fogShift { from { transform: translateX(-3%); } to { transform: translateX(3%); } }
+
+/* Sizes chosen in the layout studio win over the base card styles. */
+#game .card.ly-h-s { max-height: 400px !important; overflow: auto !important; }
+#game .card.ly-h-l { min-height: 70vh !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .deck-buddy.hype .db-face,
+  .db-eye,
+  .deck-buddy.talk .db-line,
+  .golf-medal,
+  #chs .ch.lock::after { animation: none !important; }
+}
