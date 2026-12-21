@@ -12,7 +12,7 @@
   var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
 
   /* ---- Saved progress ---- */
-  var SAVE_KEY = 'tlp-archives-v1';
+  var SAVE_KEY = (document.body && document.body.dataset.archiveKey) || 'tlp-archives-v1';
   var save = { page: 0, read: [], clip: false, gaps: [null, null], quiz: {}, capsule: [], finished: false };
   try {
     var raw = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
@@ -66,9 +66,10 @@
     try {
       var ctx = new (window.AudioContext || window.webkitAudioContext)();
       music.ctx = ctx; music.on = true; music.step = 0;
-      var beat = 60 / 152 / 2;
+      var isRock = (document.body && document.body.dataset.era) === '1950s';
+      var beat = 60 / (isRock ? 156 : 152) / 2;
       var scale = [261.63, 293.66, 329.63, 392, 440, 523.25];
-      var lead = [0, 2, 4, 2, 1, 3, 5, 3];
+      var lead = isRock ? [0, 0, 2, 2, 3, 3, 2, 2] : [0, 2, 4, 2, 1, 3, 5, 3];
       var bass = [130.81, 130.81, 174.61, 196];
       function note(freq, dur, type, vol) {
         var t = ctx.currentTime;
@@ -92,7 +93,8 @@
       music.timer = setInterval(function () {
         if (!music.ctx) return;
         var s = music.step++ % 8;
-        note(scale[lead[s]], beat * .9, 'triangle', .05);
+        note(scale[lead[s]], beat * (isRock ? .6 : .9), isRock ? 'square' : 'triangle', .05);
+        if (isRock && (s === 0 || s === 4)) note(70, .12, 'sine', .08);
         if (s % 2 === 0) note(bass[(music.step >> 1) % bass.length], beat * 1.4, 'sine', .05);
         if (s === 2 || s === 6) brush();
       }, beat * 1000);
@@ -253,6 +255,15 @@
   var GAP_WORDS = [['radio', 'television', 'telephone'], ['record', 'newspaper', 'radio']];
   var GAP_ANSWER = [0, 0];
 
+  // Editions can supply their own word choices through data attributes.
+  function initGaps() {
+    $$('.ar-gap').forEach(function (b) {
+      var i = +b.dataset.gap;
+      if (b.dataset.words) GAP_WORDS[i] = b.dataset.words.split('|');
+      if (b.dataset.answer) GAP_ANSWER[i] = Math.max(0, GAP_WORDS[i].indexOf(b.dataset.answer));
+    });
+  }
+
   function renderGaps() {
     $$('.ar-gap').forEach(function (b) {
       var i = +b.dataset.gap;
@@ -267,6 +278,7 @@
   }
 
   function wireGaps() {
+    initGaps();
     $$('.ar-gap').forEach(function (b) {
       b.onclick = function () {
         var i = +b.dataset.gap;
@@ -282,9 +294,14 @@
   }
 
   /* ---- Archivist quiz ---- */
+  function qAnswer(qi) {
+    var q = document.querySelector('.ar-q[data-q="' + qi + '"]');
+    return q ? (+q.dataset.ans || 0) : 0;
+  }
+
   function updateQuiz() {
     var answered = Object.keys(save.quiz).length;
-    var correct = Object.keys(save.quiz).filter(function (k) { return Number(save.quiz[k]) === 0; }).length;
+    var correct = Object.keys(save.quiz).filter(function (k) { return Number(save.quiz[k]) === qAnswer(k); }).length;
     var score = $('#arQuizScore');
     if (answered < 3) {
       if (score) score.textContent = answered ? 'Answered ' + answered + ' of 3. Keep going.' : '';
@@ -317,7 +334,7 @@
         var ai = +b.dataset.a;
         if (picked != null) {
           b.disabled = true;
-          if (ai === 0) b.classList.add('ok');
+          if (ai === qAnswer(qi)) b.classList.add('ok');
           else if (ai === picked) b.classList.add('no');
         }
         b.onclick = function () {
@@ -327,7 +344,7 @@
           sfx(ai === 0 ? 'chime' : 'bad');
           q.querySelectorAll('button').forEach(function (x) {
             x.disabled = true;
-            if (+x.dataset.a === 0) x.classList.add('ok');
+            if (+x.dataset.a === qAnswer(qi)) x.classList.add('ok');
             else if (x === b) x.classList.add('no');
           });
           updateQuiz();

@@ -9,9 +9,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,800;1,9..144,800&family=DM+Sans:wght@400;500;700&family=Caveat:wght@600&display=swap" rel="stylesheet">
 <script src="js/theme.js?v=15"></script>
 <link rel="stylesheet" href="css/style.css?v=34">
-<link rel="stylesheet" href="css/pages/archives.css?v=1">
+<link rel="stylesheet" href="css/pages/archives.css?v=3">
 </head>
-<body class="page-archives">
+<body class="page-archives" data-archive-key="tlp-archives-v1">
 <div class="ar-desk" aria-hidden="true"></div>
 <div class="ar-wrap">
   <header class="ar-top">
@@ -108,7 +108,7 @@
         <span class="ar-task-num">01</span>
         <div>
           <h3>Restore the torn paragraph</h3>
-          <p class="ar-gap-text">During the 1930s, families gathered around the <button class="ar-gap" data-gap="0" type="button">choose</button> to hear swing bands. By 1948, music could be sold on the long-playing <button class="ar-gap" data-gap="1" type="button">choose</button>.</p>
+          <p class="ar-gap-text">During the 1930s, families gathered around the <button class="ar-gap" data-gap="0" data-words="radio|television|telephone" data-answer="radio" type="button">choose</button> to hear swing bands. By 1948, music could be sold on the long-playing <button class="ar-gap" data-gap="1" data-words="record|newspaper|radio" data-answer="record" type="button">choose</button>.</p>
           <p class="ar-task-hint">Tap a blank to cycle through words until the paragraph reads true.</p>
           <p class="ar-task-ok" id="arTextOk" hidden>Repaired! The archive accepts the paragraph.</p>
         </div>
@@ -158,12 +158,25 @@
     </section>
   </main>
 
+  <nav class="ar-vault" aria-label="Archive editions">
+    <span class="ar-vault-label">The Archive Vault</span>
+    <a class="ar-vault-ed on" href="archives.html" aria-current="page">01 &middot; 1920s-40s</a>
+    <a class="ar-vault-ed" href="archives-02.html">02 &middot; 1950s</a>
+    <span class="ar-vault-ed sealed">03 &middot; 1960s</span>
+    <span class="ar-vault-ed sealed">04 &middot; 1970s</span>
+    <span class="ar-vault-ed sealed">05 &middot; 1980s</span>
+    <span class="ar-vault-ed sealed">06 &middot; 1990s</span>
+    <span class="ar-vault-ed sealed">07 &middot; 2000s</span>
+    <span class="ar-vault-ed sealed">08 &middot; 2010s</span>
+    <span class="ar-vault-ed sealed">09 &middot; 2020s</span>
+  </nav>
+
   <nav class="ar-pager" aria-label="Archive pages">
     <button class="ar-btn" id="arPrev" type="button">&#8592; Previous</button>
     <div class="ar-dots" id="arDots" role="tablist" aria-label="Pages"></div>
     <button class="ar-btn" id="arNext" type="button">Next &#8594;</button>
   </nav>
 </div>
-<script src="js/pages/archives.js?v=1"></script>
+<script src="js/pages/archives.js?v=3"></script>
 </body>
 </html>
