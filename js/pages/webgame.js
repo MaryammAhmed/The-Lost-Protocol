@@ -312,6 +312,79 @@ let GENLV=null;
 let lastTrace=[];
 let traceFull=false;
 try{S.prog=JSON.parse(localStorage.getItem('tlp-prog')||'{}');S.name=localStorage.getItem('tlp-name')||'Player'}catch(e){}
+/* ==== Gamer layer: XP, ranks and combo chains ==== */
+// A light progression layer on top of the curriculum: every solved mission
+// earns XP, a grade and a combo step; a failed run breaks the chain.
+const GAMER_KEY='tlp-gamer-v1';
+const GAMER_RANKS=[
+  {xp:0,name:'Rookie'},
+  {xp:120,name:'Coder'},
+  {xp:320,name:'Debugger'},
+  {xp:650,name:'Protocol Engineer'},
+  {xp:1050,name:'Guardian Slayer'},
+  {xp:1600,name:'Legend'}
+];
+let GAMER={xp:0,combo:0,bestCombo:0,wins:0};
+function loadGamer(){try{const x=JSON.parse(localStorage.getItem(GAMER_KEY)||'null');if(x&&typeof x.xp==='number')GAMER=Object.assign(GAMER,x)}catch(e){}}
+function saveGamer(){try{localStorage.setItem(GAMER_KEY,JSON.stringify(GAMER))}catch(e){}}
+function gamerLevel(xp){return Math.max(1,GAMER_RANKS.filter(k=>(xp||0)>=k.xp).length)}
+function gamerRank(xp){let r=GAMER_RANKS[0];for(const k of GAMER_RANKS){if((xp||0)>=k.xp)r=k}return r}
+function gamerNext(xp){return GAMER_RANKS.find(k=>k.xp>(xp||0))||null}
+function renderGamerHud(){
+  const lvl=gamerLevel(GAMER.xp),rank=gamerRank(GAMER.xp),next=gamerNext(GAMER.xp);
+  const prev=lvl>1?GAMER_RANKS[lvl-1].xp:0;
+  const pct=next?Math.max(0,Math.min(100,(GAMER.xp-prev)/(next.xp-prev)*100)):100;
+  const rk=$('#ghRank');if(rk)rk.innerHTML='<b>Lv '+lvl+'</b><small>'+rank.name+'</small>';
+  const fill=$('#ghXpFill');if(fill)fill.style.width=pct.toFixed(1)+'%';
+  const lab=$('#ghXpLabel');if(lab)lab.textContent=next?(GAMER.xp+' / '+next.xp+' XP'):(GAMER.xp+' XP &middot; max');
+  const cb=$('#ghCombo');
+  if(cb){cb.innerHTML='<b>x'+(GAMER.combo||0)+'</b><small>combo</small>';cb.classList.toggle('hot',(GAMER.combo||0)>=2)}
+  const gr=$('#ghGrade');if(gr&&S.lastGrade)gr.textContent=S.lastGrade;
+}
+function gamerPop(text){
+  const box=document.createElement('div');
+  box.className='combo-callout';
+  box.innerHTML='<b>'+(GAMER.combo>=2?'COMBO x'+GAMER.combo:'MISSION CLEAR')+'</b><span>'+text+'</span>';
+  document.body.appendChild(box);
+  setTimeout(()=>box.classList.add('out'),1500);
+  setTimeout(()=>box.remove(),1950);
+}
+function gamerOnWin(st,meta){
+  meta=meta||{};
+  const grade=meta.grade||(st>=3?((meta.noHit||(meta.blocks!=null&&meta.par!=null&&meta.blocks<=meta.par&&!(meta.hints>0)))?'S':'A'):st===2?'B':'C');
+  GAMER.combo=(GAMER.combo||0)+1;
+  GAMER.wins=(GAMER.wins||0)+1;
+  GAMER.bestCombo=Math.max(GAMER.bestCombo||0,GAMER.combo);
+  const before=gamerLevel(GAMER.xp);
+  const base={S:80,A:50,B:30,C:15}[grade]||15;
+  const gain=Math.max(5,Math.round((meta.first===false?base*.35:base)+Math.min(30,(GAMER.combo-1)*5)));
+  GAMER.xp+=gain;saveGamer();
+  S.lastGrade=grade;S.lastXp=gain;
+  renderGamerHud();
+  gamerPop(grade+' grade &middot; +'+gain+' XP');
+  try{if(window.TLP_ECONOMY&&TLP_ECONOMY.award)TLP_ECONOMY.award(2+GAMER.combo*2,'Combo x'+GAMER.combo)}catch(e){}
+  const after=gamerLevel(GAMER.xp);
+  if(after>before)setTimeout(()=>gamerLevelUp(after),700);
+}
+function breakCombo(){
+  if(!GAMER.combo)return;
+  GAMER.combo=0;saveGamer();renderGamerHud();
+  const cb=$('#ghCombo');
+  if(cb){cb.classList.remove('pop');cb.classList.add('broke');setTimeout(()=>cb.classList.remove('broke'),650)}
+}
+function gamerLevelUp(level){
+  const rank=gamerRank(GAMER.xp);
+  const ov=document.createElement('div');
+  ov.className='levelup';
+  ov.innerHTML='<div class="lu-card"><span class="lu-kick">level up</span><b class="lu-lvl">'+level+'</b><h2>'+rank.name+'</h2><p>A new rank unlocked. Keep the combo alive and climb higher.</p><button class="btn" type="button">Continue</button></div>';
+  document.body.appendChild(ov);
+  try{snd('win')}catch(e){}
+  try{confetti()}catch(e){}
+  const close=()=>{ov.classList.add('out');setTimeout(()=>ov.remove(),380)};
+  const btn=ov.querySelector('button');if(btn)btn.onclick=close;
+  setTimeout(close,4800);
+}
+loadGamer();renderGamerHud();
 // Persists progress and name locally, then mirrors them to the cloud when a
 // signed in learner is active. Cloud sync is best effort and never blocks play.
 const save=()=>{try{localStorage.setItem('tlp-prog',JSON.stringify(S.prog));localStorage.setItem('tlp-name',S.name)}catch(e){}try{syncCurrentToCloud()}catch(e){}};
@@ -361,7 +434,7 @@ function completeLevel(k,st,meta){
  x.noHit=x.noHit||!!meta.noHit;
  x.hard=x.hard||!!meta.hardcore;
  if(meta.ms)x.bestTime=Math.min(x.bestTime||1e9,meta.ms);
- x.last=Date.now();r[k]=x;saveRuns(r);S.lastPts=x.points;S.lastRunPts=pts;return x.points;
+ x.last=Date.now();r[k]=x;saveRuns(r);S.lastPts=x.points;S.lastRunPts=pts;gamerOnWin(st,Object.assign({first:first},meta));return x.points;
 }
 const rawLv=()=>GENLV||CH[S.ci].L[S.li];
 const lv=()=>{const base=rawLv();if(GENLV||!base||base.boss)return base;const k=key(S.ci,S.li),adapt=(PATH_CONTENT[k]&&PATH_CONTENT[k][PATH])||null;return adapt?Object.assign({},base,adapt):base};
@@ -1158,11 +1231,11 @@ async function run(){if(S.run)return;if(modeRun&&modeRun.seedMode&&(modeRun.over
      if(X.goal!=null&&pos!==X.goal){miss.push(`${t}stopped at cell ${pos}, but it needed cell ${X.goal}.`);badGoal=true}
      if(X.say!=null&&said!==X.say){miss.push(said==null?`${t}never said anything.`:`${t}said "${said}", but needed "${X.say}".`);badSay=true}
      if(miss.length)break}}
-  const was=S.run;S.run=false;$('#run').disabled=false;if(!was){if(S.err){markBad(S.errId,null);bot.classList.add('oops');snd('err');const errText=S.err;S.err=null;S.errId=null;const errNote=(modeRun&&modeRun.seedMode&&!modeRun.over)?seededLoseLife():'';msg(errText+errNote,'bad')}return}
+  const was=S.run;S.run=false;$('#run').disabled=false;if(!was){breakCombo();if(S.err){markBad(S.errId,null);bot.classList.add('oops');snd('err');const errText=S.err;S.err=null;S.errId=null;const errNote=(modeRun&&modeRun.seedMode&&!modeRun.over)?seededLoseLife():'';msg(errText+errNote,'bad')}return}
 
   if(L.needs&&!has(S.script,'rep'))miss.push('This mission wants a loop. Try using a repeat block.');
   if(L.rule&&!L.rule.f(S.script))miss.push('Round rule not met: '+L.rule.txt+'.');
-  if(miss.length){if(badSay)markBad(lastSay&&lastSay.id,null);else if(badGoal)markBad(lastMove&&lastMove.id,pos);bot.classList.add('oops');snd('err');const tries=runRec(key(S.ci,S.li)).tries||0;let lifeNote='';if(!modeRun&&window.TLP_LIFE){if(tries>=3&&(tries-3)%3===0)lifeNote=' Careful: one more failed try on this mission will cost 1 lifeline. Take a breath or use a hint.';else if(tries>=4&&(tries-4)%3===0){if(TLP_LIFE.state().left>0){TLP_LIFE.drain('retries');lifeNote=' You lost 1 lifeline after repeated tries. It refills at the daily reset.'}else lifeNote=' Your lifeline is empty. It refills at the daily reset.'}}const modeNote=(modeRun&&modeRun.seedMode)?seededLoseLife():'';msg(miss.join(' ')+' '+(kidMode()?'Almost! Take a breath, change one block and try again. You can do it!':(DIFF==='beg'?'Check your blocks and try again, or ask for a hint. You are doing great!'+((PATH==='g16'||PATH==='g710')?' The Coach steps can help.':''):'Check your blocks and try again, or ask for a hint.'))+lifeNote+storyFail()+modeNote,'bad');return}
+  if(miss.length){breakCombo();if(badSay)markBad(lastSay&&lastSay.id,null);else if(badGoal)markBad(lastMove&&lastMove.id,pos);bot.classList.add('oops');snd('err');const tries=runRec(key(S.ci,S.li)).tries||0;let lifeNote='';if(!modeRun&&window.TLP_LIFE){if(tries>=3&&(tries-3)%3===0)lifeNote=' Careful: one more failed try on this mission will cost 1 lifeline. Take a breath or use a hint.';else if(tries>=4&&(tries-4)%3===0){if(TLP_LIFE.state().left>0){TLP_LIFE.drain('retries');lifeNote=' You lost 1 lifeline after repeated tries. It refills at the daily reset.'}else lifeNote=' Your lifeline is empty. It refills at the daily reset.'}}const modeNote=(modeRun&&modeRun.seedMode)?seededLoseLife():'';msg(miss.join(' ')+' '+(kidMode()?'Almost! Take a breath, change one block and try again. You can do it!':(DIFF==='beg'?'Check your blocks and try again, or ask for a hint. You are doing great!'+((PATH==='g16'||PATH==='g710')?' The Coach steps can help.':''):'Check your blocks and try again, or ask for a hint.'))+lifeNote+storyFail()+modeNote,'bad');return}
   if(L.boss)return bossHit();
   if(modeRun){bot.classList.add('win');sparks();snd('win');stopMissionTimer();const mn=count(S.script),ms=mn<=L.par+PB()?3:mn<=L.par+PB()+1?2:1;msg('<b>Challenge solved.</b> Your campaign record was not changed.','good');await sleep(650);completeModeStage(ms,mn);return}
 
@@ -1186,7 +1259,7 @@ async function run(){if(S.run)return;if(modeRun&&modeRun.seedMode&&(modeRun.over
       msg('Reverse engineer bonus! +150 points', 'good');
     }
   }
-  bot.classList.add('win');sparks();const n=count(S.script),st=n<=L.par+PB()?3:n<=L.par+PB()+1?2:1,k=key(S.ci,S.li);S.prog[k]=Math.max(S.prog[k]||0,st);completeLevel(k,st,{hardcore:hardMode(),ms:Date.now()-S.runT0});save();hud();dailyFromWin(st,S.lastRunPts);try{if(window.TLP_ECONOMY){TLP_ECONOMY.track('level',1);TLP_ECONOMY.track('stars',st);if(st===3)TLP_ECONOMY.track('perfect',1);TLP_ECONOMY.earn(15+st*10,'mission complete')}}catch(e){}checkAch();snd('win');if(DIFF==='beg')cheer();
+  bot.classList.add('win');sparks();const n=count(S.script),st=n<=L.par+PB()?3:n<=L.par+PB()+1?2:1,k=key(S.ci,S.li);S.prog[k]=Math.max(S.prog[k]||0,st);completeLevel(k,st,{hardcore:hardMode(),ms:Date.now()-S.runT0,blocks:n,par:L.par,hints:S.hint});save();hud();dailyFromWin(st,S.lastRunPts);try{if(window.TLP_ECONOMY){TLP_ECONOMY.track('level',1);TLP_ECONOMY.track('stars',st);if(st===3)TLP_ECONOMY.track('perfect',1);TLP_ECONOMY.earn(15+st*10,'mission complete')}}catch(e){}checkAch();snd('win');if(DIFF==='beg')cheer();
   stopMissionTimer();
   msg('<b>Correct! Protocol restored.</b> Here is what each block in your code did:'+whyList());await sleep(2600);finish(st,n)}
 
@@ -1229,7 +1302,7 @@ function finish(st,n){hideToast();try{localStorage.removeItem('tlp-draft')}catch
   const ds=dailyState(),dl=ds.ids.filter(id=>(ds.prog[id]||0)>=(ds.goals&&ds.goals[id]||Infinity)).length;
   const payoff=`<div class="payoff"><span><small>This run</small><b>+${S.lastRunPts||st*100} points</b></span><span><small>Stars here</small><b>${st} / 3</b></span><span><small>Daily goals</small><b>${dl} of 3</b></span></div>`;
   const nextLine=nextName?`<p class="nextup"><span>Next up</span> <b>${nextName}</b></p>`:'';
-  $('#pan').innerHTML=`<span class="hand">${lv().boss?'Boss defeated':n+' blocks'} · +${S.lastPts||st*100} points</span><h2>${title}</h2><div class="stars">${'★'.repeat(st)}${'☆'.repeat(3-st)}</div>${payoff}<p>${txt}</p>${whyHTML()}${showLearned?learnedHTML(S.ci):''}${nextLine}<div class="bar" style="justify-content:center"><button class="btn" id="nx">${go}</button><button class="btn ghost" id="rt">Play again</button></div>`;
+  $('#pan').innerHTML=`<span class="hand">${lv().boss?'Boss defeated':n+' blocks'} · +${S.lastPts||st*100} points</span><h2>${title}</h2><div class="stars">${'★'.repeat(st)}${'☆'.repeat(3-st)}</div>${S.lastGrade?`<div class="grade-stamp g-${S.lastGrade}" aria-label="Mission grade ${S.lastGrade}"><b>${S.lastGrade}</b><span>grade</span></div>`:''}${payoff}<p>${txt}</p>${whyHTML()}${showLearned?learnedHTML(S.ci):''}${nextLine}<div class="bar" style="justify-content:center"><button class="btn" id="nx">${go}</button><button class="btn ghost" id="rt">Play again</button></div>`;
   $('#pan').classList.toggle('big',true);storyOutcome(last,!!actEnd);$('#res').hidden=false;$('#nx').onclick=()=>{stopSay();$('#res').hidden=true;nx()};$('#rt').onclick=()=>{stopSay();$('#res').hidden=true;reset()}
 
   const botRect = bot.getBoundingClientRect();
@@ -2139,6 +2212,7 @@ function shareSeededRun(){if(!modeRun||!modeRun.seedMode)return;const R=modeRun.
 function seededLoseLife(){
   if(!modeRun||!modeRun.seedMode||modeRun.over)return '';
   const R=modeRun.rules;R.lives=Math.max(0,(R.lives||0)-1);R.streak=0;R.misses=(R.misses||0)+1;
+  breakCombo();
   const bar=$('#modeBar');if(bar){bar.classList.remove('mb-hit');void bar.offsetWidth;bar.classList.add('mb-hit')}
   renderModeBar();
   if(R.lives<=0){const current=modeRun;current.over=true;S.run=false;stopMissionTimer();setTimeout(function(){if(modeRun===current)endSeededRun(false)},1200);return ' <b>No lives left.</b> Run over.'}
@@ -2174,6 +2248,7 @@ function completeSeededStage(st,n){
   const player=current.coop?current.coop.players[current.coop.active]:current.duel?current.duel.players[current.duel.active]:'';
   if(current.coop){current.coop.scores[current.coop.active]=(current.coop.scores[current.coop.active]||0)+earned;current.coop.rounds=(current.coop.rounds||0)+1}
   current.points+=earned;
+  gamerOnWin(st,{blocks:n,par:L.par,hints:hints,mode:true});
   current.scripts.push(JSON.parse(JSON.stringify(S.script)));
   current.stageLog.push({family:L.genSub||L.family,title:L.t,player:player,stars:st,blocks:n,points:earned,hints:hints,timeLeft:timeLeft,streak:R.streak,mult:mult,fixNote:L.fixNote||''});
   const bugNote=(current.kind==='bug'&&L.fixNote)?' Rival\'s bug: '+L.fixNote:'';
