@@ -3019,3 +3019,31 @@ body.ly-mode #game > .col > .card.ly-dragging {
   .hero-bot { animation: none; }
   .hero-rank .hr-bar i, .hf-meter i { transition: none; }
 }
+
+/* ---- Keep the command deck reachable on small screens ---- */
+@media (max-width: 900px) {
+  .command-deck {
+    position: sticky;
+    z-index: 40;
+    bottom: 0;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    border-radius: 14px 14px 0 0;
+    box-shadow: 0 -18px 40px -30px #000, inset 0 1px 0 color-mix(in srgb, #fff 6%, transparent);
+  }
+
+  .command-deck .deck-buddy { display: none; }
+
+  .command-deck #msg {
+    max-height: 34px;
+    overflow: hidden;
+    font-size: 11px;
+  }
+
+  .command-deck .bar-top { gap: 5px; }
+
+  .command-deck .bar-top .btn {
+    min-height: 36px;
+    padding: 0 10px;
+    font-size: 11px;
+  }
+}
