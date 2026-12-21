@@ -1124,3 +1124,84 @@ body.ly-dragging * {
     transition: none !important;
   }
 }
+
+/* ==========================================================================
+   Arcade hub tabs
+   ========================================================================== */
+.hub-tabs {
+  position: relative;
+  display: inline-flex;
+  gap: 4px;
+  width: max-content;
+  max-width: 100%;
+  padding: 5px;
+  margin: 6px auto 20px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+#menu > .hub-tabs { display: flex; margin-inline: auto; }
+
+.hub-tab {
+  position: relative;
+  z-index: 1;
+  min-height: 38px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--mut);
+  font: 800 12px var(--sans);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: color .2s;
+}
+
+.hub-tab.on { color: var(--ink); }
+.hub-tab:hover { color: var(--fg); }
+.hub-tab.on:hover { color: var(--ink); }
+.hub-tab:focus-visible { outline: 2px solid var(--a); outline-offset: 2px; }
+
+.hub-tab-glow {
+  position: absolute;
+  z-index: 0;
+  top: 5px;
+  bottom: 5px;
+  left: 5px;
+  width: 0;
+  border-radius: 999px;
+  background: linear-gradient(100deg, var(--a), var(--b));
+  transition: left .35s cubic-bezier(.2, .8, .2, 1), width .35s cubic-bezier(.2, .8, .2, 1);
+}
+
+.menu-view { animation: hubView .35s ease both; }
+.menu-view[hidden] { display: none !important; }
+
+@keyframes hubView {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+.arcade-cta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin: 16px 0 10px;
+}
+
+.arcade-cta .btn { text-decoration: none; }
+
+@media (max-width: 600px) {
+  .hub-tab { min-height: 34px; padding: 0 18px; font-size: 11px; }
+  .arcade-cta .btn { flex: 1 1 140px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hub-tab-glow { transition: none !important; }
+  .menu-view { animation: none !important; }
+}

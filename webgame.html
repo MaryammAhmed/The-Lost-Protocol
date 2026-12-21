@@ -25,7 +25,7 @@
   <link rel="stylesheet" href="css/pages/webgame.css?v=30">
   <link rel="stylesheet" href="css/pages/explainers.css?v=14">
   <link rel="stylesheet" href="css/premium.css?v=12">
-  <link rel="stylesheet" href="css/pages/protocol-plus.css?v=9">
+  <link rel="stylesheet" href="css/pages/protocol-plus.css?v=10">
 </head>
 <body data-music="g710" data-activity="Playing the game">
 <div id="dim"></div><div id="achs"></div>
@@ -73,8 +73,15 @@
   </div>
 
   <div id="menu">
+    <div class="hub-tabs" role="tablist" aria-label="Game areas">
+      <span class="hub-tab-glow" aria-hidden="true"></span>
+      <button class="hub-tab on" id="tabArcade" type="button" role="tab" aria-selected="true" aria-controls="arcadeView">Arcade</button>
+      <button class="hub-tab" id="tabCampaign" type="button" role="tab" aria-selected="false" aria-controls="campaignView">Campaign</button>
+    </div>
+    <div id="arcadeView" class="menu-view" role="tabpanel" aria-labelledby="tabArcade">
     <div class="hero"><span class="hand">web edition</span><h1>Restore the protocol.</h1>
       <p>Drag blocks together to give your robot instructions. Each chapter teaches one idea, and each mission is a small puzzle only your logic can solve.</p></div>
+      <div class="arcade-cta"><button class="btn big" id="quickPlay" type="button">Quick play</button><button class="btn ghost" id="quickDaily" type="button">Daily Protocol</button></div>
     <div class="how"><span>1. Read the short lesson</span><span>2. Drag blocks into your script</span><span>3. Press Run and watch the robot</span></div>
     <section class="mode-hall" aria-labelledby="modeHallTitle">
       <div class="mode-hall-head"><div><span class="hand">Fresh ways to play</span><h2 id="modeHallTitle">Challenge modes</h2><p>Short programming challenges. Your campaign record stays separate.</p></div><span class="mode-reset" id="modeResetLabel"></span></div>
@@ -91,18 +98,22 @@
       </div>
       <div class="mode-best" id="modeBestLine" aria-live="polite"></div>
     </section>
-    <div class="cont" id="cont" hidden>
-      <button class="btn" id="contBtn" type="button">Continue</button>
-      <span id="contName"></span>
-    </div>
-    <div class="who"><span class="hand">Your name:</span><input id="name" maxlength="14" value="Player" aria-label="Your name"></div>
-    <div id="pick"></div><div id="tally"></div>
     <div class="dashrow"><div id="streak"></div><div id="daily"></div></div>
     <div id="statusStrip" class="statusstrip" hidden></div>
     <div id="masteryMap" class="mastery-map" aria-live="polite"></div>
     <div id="life"></div>
     <div id="wotd"></div>
+    <div class="who"><span class="hand">Your name:</span><input id="name" maxlength="14" value="Player" aria-label="Your name"></div>
+      <div id="tally"></div>
+    </div>
+    <div id="campaignView" class="menu-view" role="tabpanel" aria-labelledby="tabCampaign" hidden>
+    <div class="cont" id="cont" hidden>
+      <button class="btn" id="contBtn" type="button">Continue</button>
+      <span id="contName"></span>
+    </div>
+      <div id="pick"></div>
 <div class="chs" id="chs"></div>
+    </div>
   </div>
 
   <div id="modeBar" class="mode-bar" hidden></div>
@@ -180,6 +191,6 @@
 <script src="js/tlp-lifeline.js?v=13"></script>
 <script src="js/tlp-extras.js?v=13"></script>
 <script src="js/tlp-seeded.js?v=1"></script>
-<script src="js/pages/webgame.js?v=47"></script>
+<script src="js/pages/webgame.js?v=48"></script>
 </body>
 </html>
