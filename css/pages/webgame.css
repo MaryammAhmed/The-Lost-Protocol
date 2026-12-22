@@ -3737,3 +3737,17 @@ html.reduce-fx .track .chip,html.reduce-fx .dmi.just-claimed,html.reduce-fx .dai
 .track:not(.maze) .chip .goal-marker { font-size: 26px !important; line-height: 1 !important; margin-bottom: -2px !important; display: block !important; }
 .track:not(.maze) .chip small { font-size: 9px !important; letter-spacing: .06em !important; }
 .track:not(.maze) .bot { top: 50% !important; transform: translateY(-50%) !important; }
+
+/* Hide memory box card */
+#mem {
+  display: none !important;
+}
+.col.mid .card:has(#mem) {
+  display: none !important;
+}
+
+/* Make avatar stage bigger and prominent */
+.game-stage { min-height: 220px !important; padding: 24px !important; }
+.track:not(.maze) { height: 120px !important; }
+.track:not(.maze) i { height: 90px !important; border-radius: 18px !important; }
+.track:not(.maze) .bot .bd { width: 62px !important; height: 52px !important; }
