@@ -322,7 +322,7 @@ function leave() {
     } catch (e) {
     }
     $('#intro').classList.add('out');
-    setTimeout(() => $('#intro').remove(), 1000);
+    setTimeout(() => $('#intro')?.remove(), 1000);
 }
 
 $('#enter').onclick = leave;
@@ -416,21 +416,18 @@ if (installBtn && !alreadyInstalled) {
         });
     }
 }
-/* ==== About us page data ==== */
-// The three-person team behind the #/about route. Kept inline because the page
-// is a single static document with no build step. The team photo is used as the
-// animated backdrop by css/pages/about-us.css (assets/team/about-us.jpg).
-const US={
-  names:['Joumana','Raghad','Maryam'],
-  lines:[
-    'We met on the very first day of university, in a <em>Python lecture</em>, when none of us knew a single soul and all of us were quietly pretending we did.',
-    'One shared screen, a hundred tiny questions, and a compiler that refused to cooperate - somehow that was all it took. Between indentation errors and late-night study sessions, three strangers became the people we could not imagine the semester without.',
-    'Three different minds, one stubborn love for code. Studying together made the hard parts easier, debugging became funnier, and the long days turned into stories we still laugh about.',
-    'Looking back, meeting each other was one of the greatest <em>blessings</em> of our university years. This project is a little piece of everything we learned together - and a thank you to the friendship that made it all lighter.'
-  ]
-};
-// Renders the animated About us view into #aboutme.
-function usView(){
+/* ==== About page data ==== */
+// Author profile used by the #/about route. Kept inline because the page is a
+// single static document with no build step.
+const ME={photo:"assets/Screenshot_20261013_112542.jpg",name:"Joumana Amir Eldeeb",lines:[
+"I'm Joumana, a final-year student at the Faculty of Computer Studies. The Lost Protocol is my final-year project, supervised by Dr. Ramadan Babers.",
+"I picked this idea because programming can feel abstract when you are just starting out. Loops, variables and logic are much easier to understand when you can watch a little robot do exactly what your code says.",
+"I built The Lost Protocol as a web game so anyone can play it in a browser with nothing to install. It has five sections, twenty chapters and five guardians to defeat, plus optional Bonus sections: four Mastery missions and a sixth guardian.",
+"If you are new to coding, I hope this makes it feel a lot less scary. Thanks for stopping by."]};
+// Renders the animated about view into #aboutme and wires the portrait picker.
+// A chosen photo is downscaled to at most 900px and stored as a JPEG data URL
+// so it survives reloads without needing a server.
+function meView(){
 const el=$('#aboutme');
 el.innerHTML=`<div class="au-scene">
   <div class="au-bg" aria-hidden="true"></div>
@@ -438,31 +435,41 @@ el.innerHTML=`<div class="au-scene">
   <div class="wrap au-wrap">
     <article class="au-card">
       <div class="au-hero">
-        <figure class="au-photo"><img src="assets/team/about-us.png" alt="Joumana, Raghad and Maryam smiling together at university" width="432" height="250"></figure>
+        <figure class="au-photo">
+          <label class="photo empty" id="ph" tabindex="0" aria-label="Add your picture">
+            <img id="phimg" alt="Portrait of ${ME.name}" hidden>
+            <span id="phtxt">Click to add your picture<small>JPG or PNG</small></span>
+            <input id="phin" type="file" accept="image/*" hidden>
+          </label>
+        </figure>
         <div class="au-hero-copy">
-          <span class="au-kick">the story behind the protocol</span>
-          <h1 class="au-title" aria-label="About us"><span class="au-word" style="--i:0">About</span> <span class="au-word au-word-accent" style="--i:1">us</span></h1>
-          <div class="au-names" aria-label="Joumana, Raghad and Maryam">
-            <span class="au-name" style="--i:0">Joumana</span>
-            <span class="au-name" style="--i:1">Raghad</span>
-            <span class="au-name" style="--i:2">Maryam</span>
-          </div>
-          <p class="au-team">Team <b>The Divine Protocol</b></p>
+          <span class="au-kick">about me</span>
+          <h1 class="au-title am-title" aria-label="Hi, I'm Joumana"><span class="au-word" style="--i:0">Hi,</span> <span class="au-word" style="--i:1">I'm</span> <span class="au-word au-word-accent" style="--i:2">Joumana</span></h1>
+          <p class="au-team">Final-year project &middot; The Lost Protocol</p>
         </div>
       </div>
-      <div class="au-trail" aria-hidden="true"><span style="--i:0">first day</span><i>&#8594;</i><span style="--i:1">Python lectures</span><i>&#8594;</i><span style="--i:2">late nights</span><i>&#8594;</i><span style="--i:3">this game</span></div>
-      <div class="au-copy">${US.lines.map((t,i)=>`<p style="--i:${i}">${t}</p>`).join('')}</div>
-      <div class="au-foot"><span class="au-heart" aria-hidden="true">&#9829;</span> Team The Divine Protocol &middot; three friends, one protocol, and a lot of Python.</div>
+      <div class="au-copy">${ME.lines.map((t,i)=>`<p style="--i:${i}">${t}</p>`).join('')}</div>
+      <div class="au-foot"><span class="au-heart" aria-hidden="true">&#9829;</span> Supervised by Dr. Ramadan Babers &middot; Faculty of Computer Studies</div>
       <a class="au-back" href="#/"><span class="au-back-ico" aria-hidden="true">&#8592;</span><span>Back to the game</span></a>
     </article>
   </div>
 </div>`;
-}
+const img=$('#phimg'),txt=$('#phtxt');
+const show=src=>{img.onerror=()=>{img.hidden=true;txt.hidden=false;$('#ph').classList.add('empty')};img.src=src;img.hidden=false;txt.hidden=true;$('#ph').classList.remove('empty')};
+let saved='';try{saved=localStorage.getItem('tlp-photo')||''}catch(e){}
+if(ME.photo||saved)show(ME.photo||saved);
+$('#ph').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('#phin').click()}});
+$('#phin').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();
+r.onload=()=>{const im=new Image();im.onload=()=>{const m=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*m);c.height=Math.round(im.height*m);c.getContext('2d').drawImage(im,0,0,c.width,c.height);const d=c.toDataURL('image/jpeg',.85);show(d);try{localStorage.setItem('tlp-photo',d)}catch(x){}};im.src=r.result};
+r.readAsDataURL(f)}}
 
 
-/* ==== Hash router ==== */
-// Only two views exist, so the router toggles hidden instead of swapping pages.
-// The document title and nav state are updated for accessibility and history.
+
+
+
+
+
+
 function route() {
     const ab = location.hash.replace('#/', '') === 'about';
     $('#home').hidden = ab;

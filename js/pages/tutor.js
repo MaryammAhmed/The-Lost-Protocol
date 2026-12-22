@@ -1227,8 +1227,10 @@
     var body = document.createElement('div');
     body.className = 'tmsg-body';
 
-    var whoHtml = '<div class="tmsg-who"><b>' + esc(role === 'user' ? ctx.name : 'RoboUnison') + '</b>' +
-      (payload.tag ? '<span class="tmsg-tag">' + esc(payload.tag) + '</span>' : '') + '</div>';
+    var canCopy = role === 'bot' && payload.tag !== 'Welcome' && payload.tag !== 'RoboUnison is thinking';
+    var whoHtml = '<div class="tmsg-who"><span class="tmsg-who-main"><b>' + esc(role === 'user' ? ctx.name : 'RoboUnison') + '</b>' +
+      (payload.tag ? '<span class="tmsg-tag">' + esc(payload.tag) + '</span>' : '') + '</span>' +
+      (canCopy ? '<button type="button" class="tmsg-copy-answer" aria-label="Copy answer" title="Copy answer">Copy</button>' : '') + '</div>';
 
     var actsHtml = '';
     if (role === 'bot' && payload.actions) {
@@ -1262,7 +1264,7 @@
     wireQuizHandlers(body);
     wireActionButtons(body);
     wireSuggestions(body);
-    wireHintLadder(body);
+    wireAnswerCopy(body);
     return row;
   }
 
@@ -1292,12 +1294,55 @@
     });
   }
 
-  // Builds a fenced code block with a language label and a copy button. Both
-  // the language and the source are escaped because they come from model output.
+  // Keyword sets for the lightweight chat code highlighter.
+  var CODE_KEYWORDS = {
+    javascript: 'const let var function return if else for while do switch case break continue new class extends super import export from default async await try catch finally throw typeof instanceof this null undefined true false',
+    python: 'def return if elif else for while in not and or import from as class try except finally raise with lambda None True False yield global nonlocal pass break continue',
+    java: 'public private protected class interface extends implements static final void int long double float boolean char String new return if else for while do switch case break continue try catch finally throw throws import package this super null true false',
+    sql: 'select from where join inner left right outer on group by order having limit insert into values update set delete create table primary key foreign references and or not null as distinct count sum avg min max'
+  };
+
+  // Maps a fence language label to one of the supported highlight groups.
+  function codeLangKey(language) {
+    var l = String(language || '').toLowerCase();
+    if (/javascript|\bjs\b|node|typescript|\bts\b/.test(l)) return 'javascript';
+    if (/python|\bpy\b/.test(l)) return 'python';
+    if (/java(?!script)/.test(l)) return 'java';
+    if (/sql|postgres/.test(l)) return 'sql';
+    return '';
+  }
+
+  // Tokenizes code into comments, strings, numbers and keywords, escaping every
+  // piece before it is inserted. Unknown languages still get strings/comments.
+  function highlightCode(source, language) {
+    var lang = codeLangKey(language);
+    var keywords = (CODE_KEYWORDS[lang] || '').split(' ').filter(Boolean);
+    var comments = lang === 'python' || lang === 'sql'
+      ? '(?:#[^\\n]*|\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/)'
+      : '(?:\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/)';
+    var pattern = comments +
+      '|("(?:\\\\.|[^"\\\\\\n])*"|\'(?:\\\\.|[^\'\\\\\\n])*\'|`(?:\\\\.|[^`\\\\])*`)' +
+      '|\\b(\\d+(?:\\.\\d+)?)\\b' +
+      (keywords.length ? '|\\b(' + keywords.join('|') + ')\\b' : '');
+    var re = new RegExp(pattern, 'g');
+    var out = [];
+    var last = 0;
+    var match;
+    while ((match = re.exec(source))) {
+      if (match.index > last) out.push(esc(source.slice(last, match.index)));
+      var cls = match[1] ? 'str' : match[2] ? 'num' : 'kw';
+      out.push('<span class="tok-' + cls + '">' + esc(match[0]) + '</span>');
+      last = re.lastIndex;
+      if (!match[0].length) re.lastIndex++;
+    }
+    if (last < source.length) out.push(esc(source.slice(last)));
+    return out.join('');
+  }
+
   function renderCodeBlock(language, source) {
     return '<div class="tmsg-code"><div class="tmsg-code-head"><span>' + esc(language || 'Code') + '</span>' +
       '<button type="button" class="tmsg-copy" aria-label="Copy code">Copy</button></div>' +
-      '<pre><code>' + esc(source) + '</code></pre></div>';
+      '<pre><code>' + highlightCode(source, language) + '</code></pre></div>';
   }
 
   // Converts limited Markdown to semantic, escaped chat content.
@@ -1414,9 +1459,27 @@
     return html;
   }
 
-  // Wires the Copy button on every rendered code block. Clipboard access can be
-  // unavailable in insecure contexts, so the button reports that state instead
-  // of throwing.
+  // Copies the visible answer text of a bot message.
+  function wireAnswerCopy(container) {
+    container.querySelectorAll('.tmsg-copy-answer').forEach(function (button) {
+      button.onclick = async function () {
+        var textEl = button.closest('.tmsg-body').querySelector('.tmsg-text');
+        var text = textEl ? textEl.innerText : '';
+        if (!text || !navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') {
+          button.textContent = 'Unavailable';
+          return;
+        }
+        try {
+          await navigator.clipboard.writeText(text);
+          button.textContent = 'Copied';
+        } catch (error) {
+          button.textContent = 'Copy failed';
+        }
+        window.setTimeout(function () { button.textContent = 'Copy'; }, 1600);
+      };
+    });
+  }
+
   function wireCopyButtons(container) {
     container.querySelectorAll('.tmsg-copy').forEach(function (button) {
       button.onclick = async function () {
@@ -1602,31 +1665,6 @@
           askTutor(labels[mode] || 'Explain the previous concept again', { preserveTopic: true });
         };
       });
-    });
-  }
-
-  // Wires the three-step hint ladder: a nudge, then a clue, then a partial
-  // worked answer, each one a separate, increasingly specific AI request.
-  function wireHintLadder(container) {
-    container.querySelectorAll('.thint').forEach(function (box) {
-      var level = 0;
-      var btn = box.querySelector('.thint-btn');
-      var dots = box.querySelectorAll('.thint-dots i');
-      if (!btn) return;
-      btn.onclick = function () {
-        if (level >= 3) return;
-        level++;
-        box.dataset.level = String(level);
-        dots.forEach(function (dot, i) { dot.classList.toggle('on', i < level); });
-        var prompts = {
-          1: 'Give me a small nudge about the previous answer. One sentence, a question or a direction. No code, and do not reveal the answer.',
-          2: 'Give me a stronger clue about the previous answer. Two short sentences, still do not give the full answer.',
-          3: 'Walk me halfway through the previous answer with a worked start, then let me finish it myself.'
-        };
-        btn.textContent = level >= 3 ? 'Ladder complete' : 'Need another hint?';
-        if (level >= 3) btn.disabled = true;
-        askTutor(prompts[level], { preserveTopic: true, displayText: 'Hint ' + level + ' of 3: ' + (level === 1 ? 'a nudge' : level === 2 ? 'a stronger clue' : 'half the answer') + '.' });
-      };
     });
   }
 
@@ -1829,8 +1867,64 @@
   }
 
   // Initializes event listeners, syncs learner profile and avatar, and opens welcome message.
+  // ---- Header toolbar: mood swatches and the day/night switch ----
+  var MOODS = [['Ocean', 200], ['Dusk', 265], ['Rose', 340], ['Amber', 32], ['Moss', 145]];
+
+  // Fills the mood swatches, wires the theme switch, and keeps both in sync
+  // with the rest of the site through localStorage.
+  function initToolbar() {
+    var root = document.documentElement;
+    var host = document.getElementById('themes');
+    if (host && !host.querySelector('.sw')) {
+      var hue = 200;
+      var auto = false;
+      var drift = null;
+      try {
+        var saved = localStorage.getItem('tlp-mood');
+        if (saved === 'auto') auto = true;
+        else if (saved != null && !isNaN(+saved)) hue = +saved;
+      } catch (e) {}
+      var setHue = function (h) { hue = h; root.style.setProperty('--h', h.toFixed(1)); };
+      var mark = function () {
+        host.querySelectorAll('.sw').forEach(function (s) {
+          s.classList.toggle('on', auto ? s.dataset.v === 'auto' : s.dataset.v === String(hue));
+        });
+      };
+      var stopDrift = function () { auto = false; if (drift) { clearInterval(drift); drift = null; } };
+      var startDrift = function () {
+        auto = true;
+        if (drift) return;
+        drift = setInterval(function () { if (!auto) return; setHue((hue + .6) % 360); mark(); }, 120);
+      };
+      host.insertAdjacentHTML('beforeend', MOODS.map(function (m) {
+        return '<button type="button" class="sw" data-v="' + m[1] + '" title="' + m[0] + '" aria-label="' + m[0] + '" style="background:hsl(' + m[1] + ' 75% 58%)"></button>';
+      }).join('') + '<button type="button" class="sw auto" data-v="auto" title="Drift between moods" aria-label="Drift between moods"></button>');
+      host.addEventListener('click', function (e) {
+        var sw = e.target.closest('.sw');
+        if (!sw) return;
+        var v = sw.dataset.v;
+        if (v === 'auto') startDrift();
+        else { stopDrift(); setHue(+v); }
+        try { localStorage.setItem('tlp-mood', v); } catch (e) {}
+        mark();
+      });
+      setHue(hue);
+      if (auto) startDrift();
+      mark();
+    }
+
+    var themeBtn = document.querySelector('.themetog');
+    if (themeBtn) {
+      themeBtn.addEventListener('click', function () {
+        var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        if (window.TLP_THEME && TLP_THEME.set) TLP_THEME.set(next);
+      });
+    }
+  }
+
   function boot() {
     wireGameChrome();
+    initToolbar();
     syncProfileUI();
     showWelcome();
 
@@ -1871,6 +1965,7 @@
         scrollBtn.hidden = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 120;
       };
       feed.addEventListener('scroll', syncScroll, { passive: true });
+      window.addEventListener('resize', syncScroll);
       if (window.MutationObserver) {
         new MutationObserver(function () { window.setTimeout(syncScroll, 40); }).observe(feed, { childList: true, subtree: true });
       }

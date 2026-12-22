@@ -98,7 +98,9 @@
       var tools = top.querySelector('.tools');
       var logo = top.querySelector('.logo');
       var entry = top.querySelector('.ui-entry') || top.querySelector('#topMenuToggle');
-      if (tools && tools.parentNode === top) top.insertBefore(b, tools.nextSibling);
+      var prefs = top.querySelector('.top-prefs');
+      if (prefs) prefs.insertBefore(b, prefs.firstChild);
+      else if (tools && tools.parentNode === top) top.insertBefore(b, tools.nextSibling);
       else if (entry && entry.parentNode === top) top.insertBefore(b, entry);
       else if (logo && logo.parentNode === top) top.insertBefore(b, logo.nextSibling);
       else top.appendChild(b);

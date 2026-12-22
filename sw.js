@@ -1,11 +1,4 @@
-/*
- * Module: Progressive Web App Service Worker
- * Caches the static application shell during install, deletes outdated cache
- * generations on activation, serves HTML navigations network first with
- * offline fallback, and serves cached scripts and styles with revalidation.
- */
-
-const CACHE = 'tlp-2026-12-22-ui-v9';
+const CACHE = 'tlp-2026-12-22-ui-refresh-v1';
 const CDN = /^https:\/\/(fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net)\//;
 const SHELL = [
   'index.html', 'webgame.html', 'bonus.html', 'auth.html', 'parent.html',

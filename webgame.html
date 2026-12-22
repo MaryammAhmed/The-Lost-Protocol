@@ -11,61 +11,63 @@
 <meta name="theme-color" content="#080d16">
 <title>The Lost Protocol · Play</title>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,800;1,9..144,800&family=DM+Sans:wght@400;500;700&family=Caveat:wght@600&display=swap" rel="stylesheet">
-<script src="js/theme.js?v=15"></script>
+<script src="js/theme.js?v=16"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/config.js?v=15"></script>
 <script src="js/tlp-auth.js?v=22"></script>
 <script src="js/story.js?v=13"></script>
-<script src="js/tlp-common.js?v=22"></script>
-<script src="js/tlp-presence.js?v=26"></script>
+<script src="js/tlp-common.js?v=24"></script>
+<script src="js/tlp-presence.js?v=21"></script>
 <script src="js/streak.js?v=14"></script>
 <script src="js/music.js?v=13"></script>
-<link rel="stylesheet" href="css/style.css?v=35">
-<link rel="stylesheet" href="css/pages/wheel.css?v=10">
-<link rel="stylesheet" href="css/pages/webgame.css?v=32">
-<link rel="stylesheet" href="css/pages/explainers.css?v=15">
-<link rel="stylesheet" href="css/premium.css?v=13">
-<link rel="stylesheet" href="css/pages/protocol-plus.css?v=40">
-<link rel="stylesheet" href="css/facility.css?v=2">
+<link rel="stylesheet" href="css/style.css?v=36">
+<link rel="stylesheet" href="css/pages/wheel.css?v=9">
+  <link rel="stylesheet" href="css/pages/webgame.css?v=33">
+  <link rel="stylesheet" href="css/pages/explainers.css?v=14">
+  <link rel="stylesheet" href="css/premium.css?v=13">
 </head>
 <body data-music="g710" data-activity="Playing the game">
+<canvas id="ambientCanvas" aria-hidden="true"></canvas>
 <div id="dim"></div><div id="achs"></div>
 <div class="wrap">
-  <div class="top"><div class="top-brand"><a class="logo" href="index.html">The Lost Protocol</a><span class="top-edition">Play · learn by doing</span></div>
-    <div class="tools" id="themes"><small>mood:</small></div>
-    <div class="ui-entry"><button class="btn ghost sm ui-open" id="uiOpen" type="button" aria-haspopup="dialog" aria-controls="uiModal" title="Customize your avatar and backgrounds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18h1.2a1.8 1.8 0 0 0 1.3-3.1 1.8 1.8 0 0 1 1.3-3.1H18a3 3 0 0 0 3-3c0-4.4-4-8.8-9-8.8Z"/><circle cx="7.5" cy="10" r=".8" fill="currentColor" stroke="none"/><circle cx="10" cy="6.8" r=".8" fill="currentColor" stroke="none"/><circle cx="14.5" cy="7" r=".8" fill="currentColor" stroke="none"/></svg><span>Customize</span></button></div>
-    <button class="btn ghost sm" id="topMenuToggle" type="button" title="Hide menu" aria-label="Toggle menu" aria-controls="hud">☰</button>
+  <div class="top gamebar">
+    <a class="logo" href="index.html">The Lost Protocol</a>
     <div class="hud" id="hud">
-      <div class="hud-who"><span class="hud-eyebrow">Playing as</span><span id="avSlot" class="av-slot"></span><b id="pn">Player</b><span id="pathBadge" class="diff">Grades 7-10</span></div>
-      <nav class="hud-nav" aria-label="Game pages">
-        <a class="btn ghost sm" href="tutor.html" title="Ask RoboUnison programming questions">RoboUnison</a>
-        <a class="btn ghost sm" href="leaderboard.html">Leaderboards</a>
-        <a class="btn ghost sm" href="friends.html">Friends</a>
-        <a class="btn ghost sm" id="bonusLink" href="bonus.html">Bonus</a>
-        <a class="btn ghost sm" id="accountLink" href="auth.html" title="Account and sync">Account</a>
-      </nav>
-      <div class="hud-tools">
-        <button class="btn ghost sm" id="moreBtn" type="button" aria-expanded="false" aria-controls="hudMore">More</button>
-        <div class="hud-more" id="hudMore" hidden>
-          <a class="hm" href="auth.html">Account</a>
-          <a class="hm" href="progress.html">Progress</a>
-          <a class="hm" href="friends.html">Friends</a>
-          <button class="hm" id="avOpen" type="button">Avatar &amp; style</button>
-          <button class="hm" id="setOpen" type="button">Settings</button>
-          <button class="hm" id="libb" type="button">Library</button>
-          <a class="hm" href="history.html">History Lab</a>
-          <a class="hm" href="archives.html">The Archives</a>
-          <button class="hm" id="bugOpen" type="button">Report a bug</button>
-          <a class="hm" href="privacy.html">Privacy notice</a>
-          <button class="hm" id="fx" type="button" aria-pressed="false">Reduce visual effects: off</button>
-          <button class="hm" id="conBtn" type="button" aria-expanded="false" aria-controls="tcon" title="Command console (backtick)">Console</button>
-        </div>
-        <button class="btn ghost sm" id="sndg" type="button" title="Sound and music on or off" aria-label="Sound and music on or off"><i class=ic-volume></i></button>
-        <button class="btn ghost sm" id="adminPrev" type="button" hidden>Admin preview</button>
+      <div class="hud-who"><span id="avSlot" class="av-slot"></span><b id="pn">Player</b><span id="pathBadge" class="diff">Grades 7-10</span></div>
+      <div id="gamerHud" class="gamer-hud">
+        <span class="gh-rank" id="ghRank"><b>Lv 1</b><small>Rookie</small></span>
+        <span class="gh-xp" title="Experience"><i id="ghXpFill"></i><em id="ghXpLabel">0 / 120 XP</em></span>
+        <span class="gh-combo" id="ghCombo" title="Combo chain"><b>x0</b><small>combo</small></span>
+        <span class="gh-grade" id="ghGrade" title="Last mission grade"></span>
       </div>
       <div class="hud-score" title="Your score"><span>Score</span><b id="sc">0</b></div>
-      <button class="btn sm" id="exit" type="button" hidden>Exit to menu</button>
-      <button class="btn ghost sm" id="menuToggle" type="button" title="Hide menu" aria-label="Toggle menu" aria-controls="hud"><</button>
+      <div class="hud-tools">
+        <span id="econSlot"></span>
+        <button class="btn ghost sm" id="sndg" type="button" title="Sound and music on or off" aria-label="Sound and music on or off"><i class=ic-volume></i></button>
+        <button class="btn ghost sm" id="moreBtn" type="button" aria-expanded="false" aria-controls="hudMore">Menu</button>
+        <div class="hud-more" id="hudMore" hidden>
+          <nav class="hud-nav" aria-label="Game pages">
+            <a class="hm" id="accountLink" href="auth.html" title="Account and sync">Account</a>
+            <a class="hm" href="tutor.html" title="Ask RoboUnison programming questions">RoboUnison</a>
+            <a class="hm" href="leaderboard.html">Leaderboards</a>
+            <a class="hm" id="bonusLink" href="bonus.html">Bonus</a>
+            <button class="hm" id="friendsBtn" type="button">Friends</button>
+            <button class="hm" id="libb" type="button">Library</button>
+          </nav>
+          <div class="hud-set">
+            <button class="hm" id="avOpen" type="button">Avatar &amp; style</button>
+            <button class="hm ui-open" id="uiOpen" type="button" aria-haspopup="dialog" aria-controls="uiModal" title="Customize your avatar and backgrounds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18h1.2a1.8 1.8 0 0 0 1.3-3.1 1.8 1.8 0 0 1 1.3-3.1H18a3 3 0 0 0 3-3c0-4.4-4-8.8-9-8.8Z"/><circle cx="7.5" cy="10" r=".8" fill="currentColor" stroke="none"/><circle cx="10" cy="6.8" r=".8" fill="currentColor" stroke="none"/><circle cx="14.5" cy="7" r=".8" fill="currentColor" stroke="none"/></svg><span>Customize</span></button>
+            <button class="hm" id="setOpen" type="button">Settings</button>
+            <button class="hm" id="fx" type="button" aria-pressed="false">Reduce visual effects: off</button>
+            <button class="hm" id="conBtn" type="button" aria-expanded="false" aria-controls="tcon" title="Command console (backtick)">Console</button>
+            <button class="hm" id="bugOpen" type="button">Report a bug</button>
+            <a class="hm" href="privacy.html">Privacy notice</a>
+          </div>
+          <div class="top-prefs"><div class="tools" id="themes"><small>mood:</small></div></div>
+        </div>
+        <button class="btn ghost sm" id="adminPrev" type="button" hidden>Admin preview</button>
+      </div>
+      <button class="btn sm" id="exit" hidden>Exit to menu</button>
     </div>
   </div>
 
@@ -77,100 +79,16 @@
   </div>
 
   <div id="menu">
-    <div class="hub-tabs" role="tablist" aria-label="Game areas">
-      <span class="hub-tab-glow" aria-hidden="true"></span>
-      <button class="hub-tab on" id="tabHome" type="button" role="tab" aria-selected="true" aria-controls="homeView">Home</button>
-      <button class="hub-tab" id="tabCampaign" type="button" role="tab" aria-selected="false" aria-controls="campaignView">Campaign</button>
-      <button class="hub-tab" id="tabArcade" type="button" role="tab" aria-selected="false" aria-controls="arcadeView">Arcade</button>
-      <button class="hub-tab" id="tabMulti" type="button" role="tab" aria-selected="false" aria-controls="multiView">Multiplayer</button>
-      <button class="hub-tab" id="tabProfile" type="button" role="tab" aria-selected="false" aria-controls="profileView">Profile</button>
-      <button class="hub-tab" id="tabCollections" type="button" role="tab" aria-selected="false" aria-controls="collectionsView">Collections</button>
-      <button class="hub-tab" id="tabRewards" type="button" role="tab" aria-selected="false" aria-controls="rewardsView">Rewards</button>
-    </div>
-    <div id="homeView" class="menu-view" role="tabpanel" aria-labelledby="tabHome">
-    <div class="hero hero-cinematic">
-      <div class="hero-stage" aria-hidden="true">
-        <div class="hero-grid"></div>
-        <div class="hero-bot" id="heroAvatar">
-          <svg viewBox="0 0 220 250" class="hb-svg">
-            <ellipse class="hb-shadow" cx="110" cy="232" rx="62" ry="10"/>
-            <line class="hb-stalk" x1="110" y1="40" x2="110" y2="18"/>
-            <circle class="hb-lamp" cx="110" cy="13" r="7"/>
-            <rect class="hb-head" x="52" y="40" width="116" height="84" rx="28"/>
-            <ellipse class="hb-eye" cx="86" cy="80" rx="11" ry="14"/>
-            <ellipse class="hb-eye" cx="134" cy="80" rx="11" ry="14"/>
-            <circle class="hb-pupil" cx="86" cy="83" r="5"/>
-            <circle class="hb-pupil" cx="134" cy="83" r="5"/>
-            <path class="hb-mouth" d="M92 102c11 8 25 8 36 0"/>
-            <rect class="hb-body" x="66" y="132" width="88" height="72" rx="22"/>
-            <circle class="hb-core" cx="110" cy="164" r="13"/>
-            <rect class="hb-arm l" x="42" y="140" width="18" height="42" rx="9"/>
-            <rect class="hb-arm r" x="160" y="140" width="18" height="42" rx="9"/>
-          </svg>
-        </div>
-        <span class="hero-spark s1"></span><span class="hero-spark s2"></span><span class="hero-spark s3"></span>
-        <span class="hero-scan"></span>
-      </div>
-      <div class="hero-copy">
-        <span class="hand">RoboUnison facility &middot; web edition</span>
-        <h1>The Lost <em>Protocol</em></h1>
-        <p class="hero-alert"><i aria-hidden="true"></i>The protocol is collapsing.</p>
-        <p>Every mission restores a fragment of the facility. Program R-067, outsmart the guardians and bring the light back.</p>
-        <div class="hero-rank" id="heroRank"><span class="hr-level">Lv 1</span><span class="hr-name">Rookie</span><span class="hr-league">Bronze</span><span class="hr-bar"><i id="heroXpFill"></i></span></div>
-        <div class="hero-actions">
-          <button class="btn big enter-facility" id="enterFacility" type="button"><span>Continue campaign</span><i aria-hidden="true">&#9654;</i></button>
-          <button class="btn ghost" id="enterCampaign" type="button">Enter campaign</button>
-        </div>
-      </div>
-    </div>
-      <div class="arcade-cta"><button class="btn big" id="quickPlay" type="button">Quick play</button><button class="btn ghost" id="quickDaily" type="button">Daily Protocol</button><a class="btn ghost" href="archives.html">The Archives</a></div>
-    <div class="how"><span>1. Read the short lesson</span><span>2. Drag blocks into your script</span><span>3. Press Run and watch the robot</span></div>
-    <div class="home-features">
-      <section class="home-feat hf-continue" aria-labelledby="hfContTitle">
-        <span class="hf-kicker">Continue playing</span>
-        <h2 id="hfContTitle">Next mission</h2>
-        <p id="hfContText">Loading your next mission...</p>
-        <button class="btn" id="hfContinue" type="button">Continue &#8594;</button>
-      </section>
-      <section class="home-feat" aria-labelledby="hfCampTitle">
-        <span class="hf-kicker">Campaign progress</span>
-        <h2 id="hfCampTitle">Restore the facility</h2>
-        <div class="hf-meter"><i id="hfCampFill"></i></div>
-        <p id="hfCampText">0 stars</p>
-        <button class="btn ghost" id="hfCampaign" type="button">Open campaign</button>
-      </section>
-      <section class="home-feat" aria-labelledby="hfChalTitle">
-        <span class="hf-kicker">Featured challenge</span>
-        <h2 id="hfChalTitle">Daily Protocol</h2>
-        <p id="hfChalText">A new seeded run every UTC day.</p>
-        <button class="btn ghost" id="hfDaily" type="button">Play today's run</button>
-      </section>
-      <section class="home-feat" aria-labelledby="hfMultiTitle">
-        <span class="hf-kicker">Multiplayer</span>
-        <h2 id="hfMultiTitle">Grab a friend</h2>
-        <p>Co-op or duel on one device.</p>
-        <div class="hf-row"><button class="btn ghost sm" id="hfCoop" type="button">Co-op</button><button class="btn ghost sm" id="hfDuel" type="button">Duel</button></div>
-      </section>
-      <section class="home-feat" aria-labelledby="hfRewTitle">
-        <span class="hf-kicker">Rewards</span>
-        <h2 id="hfRewTitle">Your next prize</h2>
-        <p id="hfRewText">Sparks and the weekly wheel.</p>
-        <button class="btn ghost" id="hfRewards" type="button">Open rewards</button>
-      </section>
-    </div>
-    <div class="dashrow"><div id="streak"></div><div id="daily"></div></div>
-    <div id="statusStrip" class="statusstrip" hidden></div>
-    <div id="wotd"></div>
-    </div>
-    <div id="campaignView" class="menu-view" role="tabpanel" aria-labelledby="tabCampaign" hidden>
+    <div class="hero"><h1>Restore the protocol.</h1>
+      <p>Drag blocks together to give your robot instructions. Each chapter teaches one idea, and each mission is a small puzzle only your logic can solve.</p>
     <div class="cont" id="cont" hidden>
       <button class="btn" id="contBtn" type="button">Continue</button>
       <span id="contName"></span>
     </div>
-      <div id="pick"></div>
-<div class="chs" id="chs"></div>
     </div>
-    <div id="arcadeView" class="menu-view" role="tabpanel" aria-labelledby="tabArcade" hidden>
+    <div class="how"><span>1. Read the short lesson</span><span>2. Drag blocks into your script</span><span>3. Press Run and watch the robot</span></div>
+<div class="chs" id="chs"></div>
+    <div class="dashrow"><div id="streak"></div><div id="daily"></div></div>
     <section class="mode-hall" aria-labelledby="modeHallTitle">
       <div class="mode-hall-head"><div><span class="hand">Fresh ways to play</span><h2 id="modeHallTitle">Challenge modes</h2><p>Short programming challenges. Your campaign record stays separate.</p></div><span class="mode-reset" id="modeResetLabel"></span></div>
       <div class="arcade-marquee" aria-hidden="true"><span class="am-lights"></span><b>Robo Arcade</b><small>9 machines &middot; endless rematches</small></div>
@@ -187,72 +105,17 @@
       </div>
       <div class="mode-best" id="modeBestLine" aria-live="polite"></div>
     </section>
-    <section class="mini-hall" aria-labelledby="miniTitle">
-      <div class="mini-head"><span class="hand">unplug the curriculum</span><h2 id="miniTitle">Mini-games</h2><p>Short, pure games. No programming required.</p></div>
-      <div class="mini-grid">
-        <button class="mini-card mini-memory" data-mini="memory" type="button"><span class="mini-ico" aria-hidden="true">&#127183;</span><b>Memory Grid</b><small>Flip pairs, clear the board.</small><span class="mini-best" id="bestMemory"></span></button>
-        <button class="mini-card mini-reaction" data-mini="reaction" type="button"><span class="mini-ico" aria-hidden="true">&#9889;</span><b>Reflex Circuit</b><small>Tap the second the signal turns green.</small><span class="mini-best" id="bestReaction"></span></button>
-        <button class="mini-card mini-sequence" data-mini="sequence" type="button"><span class="mini-ico" aria-hidden="true">&#127911;</span><b>Signal Echo</b><small>Watch the pattern, repeat it back.</small><span class="mini-best" id="bestSequence"></span></button>
-        <button class="mini-card mini-whack" data-mini="whack" type="button"><span class="mini-ico" aria-hidden="true">&#128027;</span><b>Bug Blaster</b><small>Tap the bugs before they vanish.</small><span class="mini-best" id="bestWhack"></span></button>
-        <button class="mini-card mini-xo" data-mini="xo" type="button"><span class="mini-ico" aria-hidden="true">&#11093;</span><b>Tic-Tac-Toe</b><small>Beat the bot, or play a friend.</small><span class="mini-best" id="bestXo"></span></button>
-        <button class="mini-card mini-rps" data-mini="rps" type="button"><span class="mini-ico" aria-hidden="true">&#9986;</span><b>Rock Paper Scissors</b><small>Best of five against R-067.</small><span class="mini-best" id="bestRps"></span></button>
-        <button class="mini-card mini-guess" data-mini="guess" type="button"><span class="mini-ico" aria-hidden="true">&#128290;</span><b>Number Hunt</b><small>Find the secret number in as few tries as you can.</small><span class="mini-best" id="bestGuess"></span></button>
-        <button class="mini-card mini-odd" data-mini="odd" type="button"><span class="mini-ico" aria-hidden="true">&#127912;</span><b>Odd One Out</b><small>Spot the different shade before it gets subtle.</small><span class="mini-best" id="bestOdd"></span></button>
-      </div>
+    <section class="setup">
+      <div class="who"><span class="hand">Your name:</span><input id="name" maxlength="14" value="Player" aria-label="Your name"></div>
+      <div id="pick"></div>
     </section>
-    </div>
-    <div id="multiView" class="menu-view" role="tabpanel" aria-labelledby="tabMulti" hidden>
-    <section class="multi-hub" aria-labelledby="multiTitle">
-      <div class="multi-head"><span class="hand">shared protocol</span><h2 id="multiTitle">Multiplayer</h2><p>Play together on one device, then jump into the social hub.</p></div>
-      <div class="multi-grid">
-        <button class="multi-card" id="multiCoop" type="button"><span class="mc-ico" aria-hidden="true">&#129309;</span><b>Co-op Protocol</b><small>Pass and play, three rounds, shared hearts.</small><span class="mc-go">Start co-op &#8594;</span></button>
-        <button class="multi-card" id="multiDuel" type="button"><span class="mc-ico" aria-hidden="true">&#9876;</span><b>Duel Protocol</b><small>Same puzzle, two players, highest score wins.</small><span class="mc-go">Challenge a friend &#8594;</span></button>
-        <a class="multi-card" href="friends.html"><span class="mc-ico" aria-hidden="true">&#128101;</span><b>Friends</b><small>Requests, presence, chat and co-op invites.</small><span class="mc-go">Open friends &#8594;</span></a>
-        <a class="multi-card" href="leaderboard.html"><span class="mc-ico" aria-hidden="true">&#127942;</span><b>Leaderboards</b><small>Individual and co-op rankings.</small><span class="mc-go">View boards &#8594;</span></a>
-        <button class="multi-card" id="multiComms" type="button"><span class="mc-ico" aria-hidden="true">&#127908;</span><b>Live Comms</b><small>Team-only voice with friends on other devices.</small><span class="mc-go">Open voice &#8594;</span></button>
-      </div>
-    </section>
-    </div>
-    <div id="profileView" class="menu-view" role="tabpanel" aria-labelledby="tabProfile" hidden>
-    <section class="profile-card" id="profileCard" aria-labelledby="profileName">
-      <div class="pf-showcase">
-        <div class="pf-avatar" id="profileAvatar" aria-hidden="true"></div>
-        <button class="btn sm pf-customize" id="profileCustomize" type="button">Customize R-067</button>
-      </div>
-      <div class="pf-id">
-        <span class="pf-kicker">Operative card</span>
-        <h2 id="profileName">Player</h2>
-        <div class="pf-chips" id="profileChips"></div>
-        <div class="pf-loadout" id="profileLoadout"></div>
-      </div>
-      <div class="pf-stats" id="profileStats"></div>
-    </section>
-    <div id="masteryMap" class="mastery-map" aria-live="polite"></div>
-    <section class="skill-tree" id="skillTree" aria-live="polite"></section>
-    <div class="who"><span class="hand">Your name:</span><input id="name" maxlength="14" value="Player" aria-label="Your name"></div>
     <div id="life"></div>
-      <div id="tally"></div>
-    </div>
-    <div id="collectionsView" class="menu-view" role="tabpanel" aria-labelledby="tabCollections" hidden>
-      <section class="collection-hub" id="collectionsHub" aria-live="polite"></section>
-      <section class="trophy-room" id="trophyRoom" aria-live="polite"></section>
-    </div>
-    <div id="rewardsView" class="menu-view" role="tabpanel" aria-labelledby="tabRewards" hidden>
-      <section class="rewards-hub" id="rewardsHub" aria-live="polite"></section>
-    </div>
+    <div id="wotd"></div>
+    <div id="statusStrip" class="statusstrip" hidden></div>
+    <div id="tally"></div>
   </div>
 
-  <div id="lessonBack" class="lesson-back" hidden></div>
-  <div id="modeBar" class="mode-bar" hidden></div>
-  <div id="coopPass" class="coop-pass" hidden>
-    <div class="cp-card" role="dialog" aria-modal="true" aria-labelledby="cpTitle">
-      <span class="cp-kicker" id="cpKicker">Co-op Protocol</span>
-      <div class="cp-players" id="cpPlayers"></div>
-      <h2 id="cpTitle">Pass the device</h2>
-      <p id="cpSub"></p>
-      <button type="button" class="btn cp-ready" id="cpReady">Ready</button>
-    </div>
-  </div>
+  <div class="card" id="boss" hidden></div>
   <div id="game" class="game" hidden>
     <div class="col">
       <div class="card learn" id="learn"></div>
@@ -260,7 +123,7 @@
     <div class="col mid">
       <div class="card game-stage"><div class="trk-ctl"><span class="trk-lab">Manual step</span><button class="btn ghost sm" id="stepB" type="button" title="Step back one cell" aria-label="Step back one cell"><</button><button class="btn ghost sm" id="stepF" type="button" title="Step forward one cell" aria-label="Step forward one cell">></button></div><div class="track" id="track" data-cell="1" data-cell="2" data-cell="3" data-cell="4" data-cell="5" data-cell="6" data-cell="7" data-cell="8" data-cell="9"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><div class="chip"><span class="goal-marker" aria-hidden="true">&#10022;</span><small>GOAL</small></div><div class="bot" id="bot"><div class="bd"></div></div></div></div>
       <div class="card"><div class="lab">Memory boxes (variables)</div><div class="mem" id="mem"></div></div>
-      <div class="card" id="boss" hidden></div>
+      <div id="msg"></div>
     </div>
     <div class="col"><div class="card">
       <div class="work">
@@ -268,7 +131,6 @@
         <div><div class="lab">Your script</div><div class="zone" id="area" data-z="root"></div></div>
       </div>
       <p class="touchnote">Tap a block to add it. Hold a block to move it, and drop it on the block list to remove it.</p>
-      <canvas id="ambientCanvas" style="position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:0"></canvas>
     </div></div>
     <div class="command-deck">
       <div class="deck-buddy" id="deckBuddy" aria-live="polite">
@@ -368,13 +230,12 @@
 </div></div>
 
 <script src="js/explainers.js?v=15"></script>
-<script src="js/tlp-wotd.js?v=16"></script>
+<script src="js/tlp-wotd.js?v=14"></script>
 <script src="js/tlp-arabic.js?v=53"></script>
-<script src="js/tlp-avatar.js?v=33"></script>
-<script src="js/tlp-economy.js?v=20"></script>
+<script src="js/tlp-avatar.js?v=32"></script>
+<script src="js/tlp-economy.js?v=22"></script>
 <script src="js/tlp-lifeline.js?v=13"></script>
 <script src="js/tlp-extras.js?v=13"></script>
-<script src="js/tlp-seeded.js?v=1"></script>
-<script src="js/pages/webgame.js?v=77"></script>
+<script src="js/pages/webgame.js?v=36"></script>
 </body>
 </html>

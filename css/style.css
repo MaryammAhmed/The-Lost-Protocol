@@ -1236,79 +1236,6 @@ body.zap header {
   animation: zapj .24s steps(2) 1;
 }
 
-.playcard {
-  position: relative;
-  display: flex;
-  gap: 28px;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  padding: 34px 38px;
-  border-radius: 26px;
-  isolation: isolate;
-  overflow: hidden;
-  color: inherit;
-  text-decoration: none;
-  background: color-mix(in srgb, var(--bg) 84%, transparent);
-  backdrop-filter: blur(8px);
-  transition: transform .3s cubic-bezier(.3, 1.4, .5, 1), box-shadow .3s;
-}
-
-.playcard::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  padding: 2px;
-  background: conic-gradient(from var(--ang), var(--a), var(--b), #ff2bd6, var(--a));
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  animation: navspin 6s linear infinite;
-}
-
-.playcard:hover {
-  transform: translateY(-4px) scale(1.01);
-  box-shadow: 0 18px 50px color-mix(in srgb, var(--a) 35%, transparent);
-  animation: pcjit .5s steps(3) 1;
-}
-
-.pc-main {
-  flex: 1 1 340px;
-}
-
-.pc-main h3 {
-  font: italic 800 clamp(30px, 4.4vw, 50px)/1.05 var(--serif);
-  margin: 12px 0 10px;
-}
-
-.pc-main p {
-  color: var(--mut);
-  max-width: 52ch;
-}
-
-.pc-cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  padding: 16px 30px;
-  border-radius: 999px;
-  font: 800 18px var(--sans);
-  color: var(--ink);
-  background: linear-gradient(120deg, var(--a), var(--b));
-  box-shadow: 0 8px 26px color-mix(in srgb, var(--a) 40%, transparent);
-}
-
-.pc-cta i {
-  font-style: normal;
-  transition: transform .25s;
-}
-
-.playcard:hover .pc-cta i {
-  transform: translateX(6px);
-}
-
 .guards {
   display: flex;
   gap: 30px;
@@ -1785,7 +1712,6 @@ select option, select optgroup, .fbp select option {
 .kv div,
 .stsec,
 .todaycard,
-.playcard,
 .hero,
 .guards,
 .gbot,
@@ -1857,8 +1783,6 @@ select option, select optgroup, .fbp select option {
   0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--a) 40%, transparent); }
   50%      { box-shadow: 0 0 24px 4px color-mix(in srgb, var(--a) 30%, transparent); }
 }
-
-.playcard,
 .btn.big,
 .tc-go {
   animation: pulseGlow 3s ease-in-out infinite;
@@ -1941,7 +1865,6 @@ select option, select optgroup, .fbp select option {
   .kv div,
   .stsec,
   .todaycard,
-  .playcard,
   .hero,
   .guards,
   .gbot,
@@ -1951,7 +1874,6 @@ select option, select optgroup, .fbp select option {
   .logo,
   .hero h1,
   .phero h1,
-  .playcard,
   .btn.big,
   .tc-go,
   .cchip,
@@ -2144,12 +2066,12 @@ body.sbg-none #ambOrbs,body.sbg-none #bgGrid,body.sbg-none #siteBgCanvas{display
 html.reduce-fx #siteBgCanvas,html.reduce-fx body.sbg-aurora #ambOrbs{display:none!important}
 @media (prefers-reduced-motion:reduce){#siteBgCanvas{display:none!important}}
 
-#siteBgBtn{position:fixed;left:12px;bottom:calc(56px + env(safe-area-inset-bottom,0px));z-index:40;min-height:34px;padding:6px 14px;border-radius:999px;border:1px solid var(--line,rgba(255,255,255,.2));background:color-mix(in srgb,var(--bg,#0b0f14) 80%,transparent);color:var(--fg,#f3efe8);font:600 12px var(--sans,system-ui,sans-serif);cursor:pointer;backdrop-filter:blur(8px)}
-body:has(#game:not([hidden])) #siteBgBtn,
-body:has(#game:not([hidden])) #siteBgMenu { display: none !important; }
+#siteBgBtn.floating{position:fixed;left:12px;bottom:calc(56px + env(safe-area-inset-bottom,0px));z-index:40}
+#siteBgBtn{min-height:34px;padding:6px 14px;border-radius:999px;border:1px solid var(--line,rgba(255,255,255,.2));background:color-mix(in srgb,var(--bg,#0b0f14) 80%,transparent);color:var(--fg,#f3efe8);font:600 12px var(--sans,system-ui,sans-serif);cursor:pointer;backdrop-filter:blur(8px)}
 #siteBgBtn:hover{border-color:var(--a,#35c9e8);color:var(--a,#35c9e8)}
 #siteBgBtn:focus-visible{outline:2px solid var(--a,#35c9e8);outline-offset:2px}
-#siteBgMenu{position:fixed;left:12px;bottom:calc(96px + env(safe-area-inset-bottom,0px));z-index:41;width:210px;padding:8px;border-radius:14px;border:1px solid var(--line,rgba(255,255,255,.16));background:color-mix(in srgb,var(--bg,#0b0f14) 88%,transparent);backdrop-filter:blur(14px);box-shadow:0 12px 40px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:2px}
+#siteBgMenu.floating{position:fixed;left:12px;bottom:calc(96px + env(safe-area-inset-bottom,0px));z-index:41;width:210px}
+#siteBgMenu{margin-top:8px;padding:8px;border-radius:14px;border:1px solid var(--line,rgba(255,255,255,.16));background:color-mix(in srgb,var(--bg,#0b0f14) 88%,transparent);backdrop-filter:blur(14px);box-shadow:0 12px 40px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:2px}
 #siteBgMenu[hidden]{display:none}
 .sbgi{display:flex;align-items:center;gap:9px;width:100%;padding:8px 10px;border:0;border-radius:9px;background:transparent;color:var(--fg,#f3efe8);font:600 12.5px var(--sans,system-ui,sans-serif);text-align:left;cursor:pointer}
 .sbgi i{width:9px;height:9px;border-radius:50%;background:var(--a,#35c9e8);opacity:.35;flex:none}
@@ -2157,10 +2079,10 @@ body:has(#game:not([hidden])) #siteBgMenu { display: none !important; }
 .sbgi.on{color:var(--a,#35c9e8)}
 .sbgi.on i{opacity:1;box-shadow:0 0 8px var(--a,#35c9e8)}
 .sbgi.locked{opacity:.45}
-.sbgi.locked::after{content:'ðŸ”’';font-size:10px;margin-left:auto}
+.sbgi.locked::after{content:'\1F512';font-size:10px;margin-left:auto}
 .sbgi.shake{animation:sbgiShake .4s}
 @keyframes sbgiShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
-@media (max-width:640px){#siteBgBtn{bottom:calc(52px + env(safe-area-inset-bottom,0px))}#siteBgMenu{bottom:calc(92px + env(safe-area-inset-bottom,0px))}}
+@media (max-width:640px){#siteBgBtn.floating{bottom:calc(52px + env(safe-area-inset-bottom,0px))}#siteBgMenu.floating{bottom:calc(92px + env(safe-area-inset-bottom,0px))}}
 
 
 
@@ -2174,11 +2096,11 @@ body:has(#game:not([hidden])) #siteBgMenu { display: none !important; }
 
 
 
-.card, .panel, .todaycard, .playcard, .pvcard, .lc2, .ch, .stsec {
+.card, .panel, .todaycard, .pvcard, .lc2, .ch, .stsec {
   border-color: color-mix(in srgb, var(--line) 80%, var(--a) 20%);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--a) 6%, transparent), 0 14px 34px -18px rgba(0,0,0,.55);
 }
-.card:hover, .panel:hover, .todaycard:hover, .playcard:hover, .pvcard:hover, .lc2:hover, .ch:hover {
+.card:hover, .panel:hover, .todaycard:hover, .pvcard:hover, .lc2:hover, .ch:hover {
   border-color: color-mix(in srgb, var(--a) 45%, var(--line));
 }
 
@@ -2374,8 +2296,8 @@ body.uiz-sm .pn, body.uiz-sm .card, body.uiz-sm .panel { padding: 14px 16px; }
 body.uiz-lg .pn, body.uiz-lg .card, body.uiz-lg .panel { padding: 22px 26px; }
 
 
+.lookbtn.floating { position: fixed; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom,0px)); z-index: 40; }
 .lookbtn {
-  position: fixed; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom,0px)); z-index: 40;
   display: inline-flex; align-items: center; gap: 7px;
   padding: 9px 14px; border-radius: 999px; cursor: pointer;
   border: 1px solid color-mix(in srgb, var(--a) 40%, var(--line));
@@ -2384,6 +2306,8 @@ body.uiz-lg .pn, body.uiz-lg .card, body.uiz-lg .panel { padding: 22px 26px; }
   backdrop-filter: blur(10px); transition: box-shadow .2s, transform .2s;
 }
 .lookbtn:hover { transform: translateY(-2px); box-shadow: 0 8px 22px -10px color-mix(in srgb, var(--a) 55%, transparent); }
+.navpanel-tools > .lookbtn, .navpanel-tools > #siteBgBtn { min-height: 40px; margin: 10px 8px 0 0; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; background: none; font: 600 13px var(--sans); box-shadow: none; }
+.navpanel-tools > .lookbtn:hover, .navpanel-tools > #siteBgBtn:hover { transform: none; border-color: var(--a); }
 .look-pan { width: min(560px, 94vw); }
 .look-rows { display: grid; gap: 12px; margin: 6px 0 16px; }
 .look-row { display: grid; grid-template-columns: 130px 1fr; align-items: center; gap: 12px; font-size: 14px; color: var(--mut); }
@@ -2396,8 +2320,9 @@ body.uiz-lg .pn, body.uiz-lg .card, body.uiz-lg .panel { padding: 22px 26px; }
 
 
 
+.econbtn.floating { position: fixed; right: 14px; bottom: calc(56px + env(safe-area-inset-bottom,0px)); z-index: 40; }
 .econbtn {
-  position: fixed; right: 14px; bottom: calc(56px + env(safe-area-inset-bottom,0px)); z-index: 40;
+  flex: none; min-height: 40px;
   display: inline-flex; align-items: center; gap: 7px;
   padding: 9px 14px; border-radius: 999px; cursor: pointer;
   border: 1px solid color-mix(in srgb, #ffd36a 45%, var(--line));
@@ -2904,10 +2829,102 @@ html[data-theme="light"] body.page-home::before {
 body.page-home #rain,
 body.page-home #scan { display: none !important; }
 
-/* Touch-friendly mood swatches */
-.sw { width: 26px; height: 26px; }
-@media (max-width: 620px) { .sw { width: 30px; height: 30px; } }
+/* ==========================================================================
+   Shared UI polish
+   Small, safe refinements to the components every page reuses: buttons,
+   focus rings, form fields, cards, footer links and scrollbars.
+   ========================================================================== */
 
-/* The header mood row uses its own selector; keep it touch friendly too. */
-.top .sw { width: 26px; height: 26px; }
-@media (max-width: 620px) { .top .sw { width: 30px; height: 30px; } }
+/* Primary buttons get a soft gradient and a lift instead of a flat fill. */
+.btn:not(.ghost):not(.danger) {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--a), color-mix(in srgb, var(--b) 55%, var(--a)));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .22),
+    0 10px 26px -14px color-mix(in srgb, var(--a) 70%, transparent);
+  transition: transform .16s, box-shadow .16s, filter .16s;
+}
+
+.btn:not(.ghost):not(.danger):hover {
+  transform: translateY(-1px);
+  filter: saturate(1.06) brightness(1.03);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .25),
+    0 16px 32px -14px color-mix(in srgb, var(--a) 80%, transparent);
+}
+
+.btn:not(.ghost):not(.danger):active {
+  transform: translateY(0) scale(.985);
+}
+
+/* One consistent keyboard focus ring across the whole site. */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--a);
+  outline-offset: 2px;
+}
+
+/* Form fields glow in the theme colour while focused. */
+input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+  transition: border-color .16s, box-shadow .16s, background .16s;
+}
+
+input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):focus,
+select:focus,
+textarea:focus {
+  border-color: var(--a);
+  outline: none;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--a) 16%, transparent);
+}
+
+/* Selection and footer links. */
+::selection {
+  background: color-mix(in srgb, var(--a) 45%, transparent);
+  color: var(--fg);
+}
+
+.fnav a {
+  transition: color .15s, transform .15s;
+}
+
+.fnav a:hover {
+  transform: translateY(-1px);
+  color: var(--fg);
+}
+
+/* Cards get depth without changing their palette. */
+.card {
+  box-shadow: 0 22px 54px -48px #000;
+}
+
+/* Slim themed scrollbars. */
+* {
+  scrollbar-color: color-mix(in srgb, var(--a) 45%, transparent) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 11px;
+  height: 11px;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--a) 45%, transparent) padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--a) padding-box;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .fnav a {
+    transition: none !important;
+  }
+}
