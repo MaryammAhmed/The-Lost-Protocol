@@ -45,8 +45,10 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 0;
+  gap: 14px;
 }
+#home .home-cta > * { margin: 0; }
+#home .hero-play { margin-top: 26px; min-width: 200px; font-size: 17px; }
 
 #home .home-cta .label {
   margin: 0 0 14px;
@@ -150,25 +152,6 @@
   outline-offset: 3px;
 }
 
-#home .home-cta .playcard {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 22px;
-  padding: 28px 26px;
-}
-
-#home .home-cta .pc-main {
-  flex: none;
-}
-
-#home .home-cta .pc-main h3 {
-  font-size: clamp(27px, 3.2vw, 38px);
-}
-
-#home .home-cta .pc-cta {
-  justify-content: center;
-}
-
 
 
 
@@ -225,48 +208,6 @@
   flex: 1;
   height: 1px;
   background: var(--line);
-}
-
-
-
-
-
-
-
-
-#home .playcard {
-
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06);
-}
-
-#home .playcard:focus-visible {
-  outline: 2px solid var(--a);
-  outline-offset: 6px;
-}
-
-#home .playcard:active {
-  transform: translateY(-1px) scale(.997);
-}
-
-
-#home .pc-cta {
-  box-shadow:
-    0 8px 26px color-mix(in srgb, var(--a) 40%, transparent),
-    inset 0 0 0 1px rgba(255, 255, 255, .22);
-}
-
-
-#home .playcard:focus-visible .pc-cta i {
-  transform: translateX(6px);
-}
-
-
-#home .pc-main h3 {
-  margin-top: 10px;
-}
-
-#home .pc-main p {
-  line-height: 1.62;
 }
 
 
@@ -507,7 +448,7 @@ html.reduce-fx #home .guards { animation: none; }
 
 #home .facts {
   gap: 14px 26px;
-  margin-top: 42px;
+  margin-top: 30px;
 }
 
 #home .facts span {
@@ -547,14 +488,6 @@ html.reduce-fx #home .guards { animation: none; }
   #home .guards {
     animation: none;
   }
-  #home .playcard:hover,
-  #home .playcard:active {
-    transform: none;
-  }
-  #home .playcard:hover .pc-cta i,
-  #home .playcard:focus-visible .pc-cta i {
-    transform: none;
-  }
 }
 
 
@@ -591,16 +524,6 @@ html.reduce-fx #home .guards { animation: none; }
   #home .home-top {
     padding-top: clamp(28px, 7vh, 48px);
     gap: 24px;
-  }
-
-  #home .playcard {
-    padding: 26px 22px;
-    gap: 20px;
-  }
-
-  #home .pc-cta {
-    width: 100%;
-    justify-content: center;
   }
 
   #home .guards {
@@ -663,8 +586,7 @@ html.reduce-fx #home .guards { animation: none; }
 }
 .home-who b { color: var(--fg); }
 .home-who a { color: var(--a); }
-#homeLife { margin-bottom: 14px; }
-#homeLife .lifeline { max-width: 420px; }
+#homeLife .lifeline { margin: 0; }
 
 
 
@@ -674,15 +596,7 @@ html.reduce-fx #home .guards { animation: none; }
   background: linear-gradient(92deg, var(--a), #9b5cf0 55%, #ff8ba7);
   -webkit-background-clip: text; background-clip: text; color: transparent; font-style: italic;
 }
-#home .playcard {
-  background: linear-gradient(160deg, color-mix(in srgb, var(--a) 14%, transparent), color-mix(in srgb, #9b5cf0 10%, transparent)),
-    color-mix(in srgb, var(--bg) 72%, #fff 2%);
-  border: 1px solid color-mix(in srgb, var(--a) 45%, var(--line));
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 24px 50px -28px color-mix(in srgb, var(--a) 55%, #000);
-}
-#home .playcard:hover { border-color: color-mix(in srgb, var(--a) 70%, var(--line)); transform: translateY(-3px); }
 #home .pvcard { background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.015)); border: 1px solid color-mix(in srgb, var(--a) 28%, var(--line)); box-shadow: 0 10px 24px -18px rgba(0,0,0,.6); }
 #home .pvcard:hover { border-color: color-mix(in srgb, var(--a) 55%, var(--line)); }
 #home .todaycard { background: linear-gradient(160deg, color-mix(in srgb, var(--a) 14%, transparent), rgba(255,255,255,.02)); border: 1px solid color-mix(in srgb, var(--a) 40%, var(--line)); }
 #home .cchip { border: 1px solid color-mix(in srgb, var(--a) 28%, var(--line)); background: color-mix(in srgb, var(--a) 7%, transparent); }
-html.reduce-fx #home .playcard:hover { transform: none; }

@@ -288,7 +288,7 @@ function renderGamerHud(){
   const pct=next?Math.max(0,Math.min(100,(GAMER.xp-prev)/(next.xp-prev)*100)):100;
   const rk=$('#ghRank');if(rk)rk.innerHTML='<b>Lv '+lvl+'</b><small>'+rank.name+'</small>';
   const fill=$('#ghXpFill');if(fill)fill.style.width=pct.toFixed(1)+'%';
-  const lab=$('#ghXpLabel');if(lab)lab.textContent=next?(GAMER.xp+' / '+next.xp+' XP'):(GAMER.xp+' XP &middot; max');
+  const lab=$('#ghXpLabel');if(lab)lab.textContent=next?(GAMER.xp+' / '+next.xp+' XP'):(GAMER.xp+' XP · max');
   const cb=$('#ghCombo');
   if(cb){cb.innerHTML='<b>x'+(GAMER.combo||0)+'</b><small>combo</small>';cb.classList.toggle('hot',(GAMER.combo||0)>=2)}
   const gr=$('#ghGrade');if(gr&&S.lastGrade)gr.textContent=S.lastGrade;
@@ -480,7 +480,7 @@ function syncUIChoices(){
 function syncUIDraft(){uiChoices.forEach(([k])=>{const el=$('#ui-'+k,uiModal);if(el)el.value=String(uiDraft[k]??'')});['ambient','goal','robot'].forEach(k=>{const c=$('#ui-'+k+'Check',uiModal);if(c)c.checked=!!uiDraft[k]});syncUIChoices()}
 function applyUIDraft(){uiClasses(uiDraft,uiModal);syncUIChoices()}
 function openUI(){
- if(!uiModal){uiModal=document.createElement('div');uiModal.id='uiModal';uiModal.className='tlpm ui-modal';uiModal.hidden=true;uiModal.innerHTML='<div class="tlpm-pan ui-pan"><header class="ui-head"><div><span class="lab">YOUR SPACE</span><h2>Make it yours</h2><p>Try a look here first. Nothing changes until you save.</p></div><button class="tlpm-x" id="uiClose" type="button" aria-label="Close customization"><i class=ic-close></i></button></header><div class="ui-adminrow" id="uiAdminRow" hidden><label class="setrow"><span><b>Admin preview</b><small>See the menu locked like a brand-new player</small></span><input type="checkbox" id="uiViewPlayer" aria-label="View appearance menu as a player"></label></div><div class="ui-presets" aria-label="Appearance presets">'+Object.entries(UI_PRESETS).map(([n,v])=>'<button class="ui-preset" type="button" data-preset="'+n+'" aria-label="Preview '+n+' preset"><span class="ui-preset-art" aria-hidden="true"></span><b>'+n+'</b><small>Preview</small></button>').join('')+'</div><div class="ui-stage" aria-label="Live appearance preview"><div class="ui-preview-label">PREVIEW · SAMPLE LEVEL</div><div class="ui-preview-top"><i></i><span>PLAY</span><b>R-067</b><em>Mood</em></div><div class="ui-preview-track"><div class="ui-preview-cell"></div><div class="ui-preview-cell"></div><div class="ui-preview-cell"></div><div class="ui-preview-cell goal"></div><div class="ui-preview-bot">'+(window.TLP_AVATAR?TLP_AVATAR.svg(TLP_AVATAR.get(),60):'')+'</div></div><div class="ui-preview-floor"></div><div class="ui-preview-goals"><span>✦ Reach cell 4</span><span>♥ 3 tries</span></div><div class="ui-preview-mem"><i>pos</i><b>0</b><i>steps</i><b>2</b></div><div class="ui-preview-text">R-067 is ready.<br>Drag a block. Press Run.</div><div class="ui-preview-script"><span>Move 2</span><span>Say hello</span></div></div>'+uiBackgroundPicker()+uiRow('textfx','Heading effects',UI_EFFECTS,'Gentle glow or color motion; no flashing.')+'<div class="setlab">Typography & color</div>'+uiRow('font','Typeface',UI_FONTS,'Applied to the game and menus.')+uiRow('fontcolor','Text color',UI_COLORS,'Main text tint in light and dark themes.')+uiRow('uiscale','Text size',UI_SCALES,'Base text size across the game.')+'<div class="setlab">Panels & blocks</div>'+uiRow('surface','Panel style',[['glass','Glass'],['solid','Solid'],['outlined','Outlined'],['neon','Neon']],'Surface treatment across game panels.')+uiRow('blocks','Block style',[['soft','Rounded'],['sharp','Angular'],['outline','Outlined'],['neon','Neon glow'],['ghost','Ghost'],['glow','Idle glow']],'Shape of code blocks.')+'<div class="setlab">Motion</div>'+['ambient','goal','robot'].map(k=>'<label class="setrow"><span><b>'+({ambient:'Ambient motion',goal:'Goal pulse',robot:'Robot idle motion'})[k]+'</b><small>'+({ambient:'Move memory boxes, goal and scene details gently.',goal:'Highlight the destination throughout a run.',robot:'Your selected avatar animation while waiting.'})[k]+'</small></span><input type="checkbox" id="ui-'+k+'Check" aria-label="'+({ambient:'Ambient motion',goal:'Goal pulse',robot:'Robot idle motion'})[k]+'"></label>').join('')+'<small class="ui-note">Reduced effects and your device’s motion preference always take priority. For stronger backgrounds, use Ambient motion and keep Reduce visual effects off.</small><div class="tlpm-row ui-actions"><button class="tlpm-btn" id="uiReset" type="button">Reset preview</button><button class="tlpm-btn pri" id="uiApply" type="button">Apply appearance</button></div></div>';document.body.appendChild(uiModal);const uiRevert=()=>{uiModal.hidden=true};uiModal.addEventListener('click',e=>{if(e.target===uiModal)uiRevert()});uiModal.querySelector('#uiClose').onclick=uiRevert;uiModal.querySelector('#uiReset').onclick=()=>{uiDraft=uiSnapshot();syncUIDraft();applyUIDraft()};uiModal.querySelector('#uiApply').onclick=()=>{uiChoices.forEach(([k])=>{const el=$('#ui-'+k,uiModal);if(el&&typeof uiDraft[k]==='string'&&uiPremiumOK(k,el.value,uiStats()))setPref(k,el.value)});['ambient','goal','robot'].forEach(k=>{const c=$('#ui-'+k+'Check',uiModal);setPref(k==='ambient'?'ambientfx':k==='goal'?'goalfx':'robotfx',c.checked)});uiModal.hidden=true;applyPrefs();snd('chime')};uiChoices.forEach(([k])=>{const el=$('#ui-'+k,uiModal);if(el)el.onchange=()=>{uiDraft[k]=el.value;applyUIDraft()}});uiModal.querySelectorAll('.ui-bg-choice').forEach(b=>b.onclick=()=>{uiDraft[b.dataset.uiKey]=b.dataset.uiValue;syncUIDraft();applyUIDraft()});['ambient','goal','robot'].forEach(k=>{const c=$('#ui-'+k+'Check',uiModal);if(c)c.onchange=()=>{uiDraft[k]=c.checked;applyUIDraft()}});uiModal.querySelectorAll('.ui-preset').forEach(b=>b.onclick=()=>{const p=UI_PRESETS[b.dataset.preset];if(p){uiDraft.bgfx=p[0];uiDraft.font=p[1];uiDraft.fontcolor=p[2];uiDraft.textfx=p[3];syncUIDraft();applyUIDraft()}})}
+ if(!uiModal){uiModal=document.createElement('div');uiModal.id='uiModal';uiModal.className='tlpm ui-modal';uiModal.hidden=true;uiModal.innerHTML='<div class="tlpm-pan ui-pan"><header class="ui-head"><div><span class="lab">YOUR SPACE</span><h2>Make it yours</h2><p>Try a look here first. Nothing changes until you save.</p></div><button class="tlpm-x" id="uiClose" type="button" aria-label="Close customization"><i class=ic-close></i></button></header><div class="ui-adminrow" id="uiAdminRow" hidden><label class="setrow"><span><b>Admin preview</b><small>See the menu locked like a brand-new player</small></span><input type="checkbox" id="uiViewPlayer" aria-label="View appearance menu as a player"></label></div><div class="ui-presets" aria-label="Appearance presets">'+Object.entries(UI_PRESETS).map(([n,v])=>'<button class="ui-preset" type="button" data-preset="'+n+'" aria-label="Preview '+n+' preset"><span class="ui-preset-art" aria-hidden="true"></span><b>'+n+'</b><small>Preview</small></button>').join('')+'</div><div class="ui-stage" aria-label="Live appearance preview"><div class="ui-preview-label">PREVIEW · SAMPLE LEVEL</div><div class="ui-preview-top"><i></i><span>PLAY</span><b>R-067</b><em>Mood</em></div><div class="ui-preview-track"><div class="ui-preview-cell"></div><div class="ui-preview-cell"></div><div class="ui-preview-cell"></div><div class="ui-preview-cell goal"></div><div class="ui-preview-bot">'+(window.TLP_AVATAR?TLP_AVATAR.svg(TLP_AVATAR.get(),60):'')+'</div></div><div class="ui-preview-floor"></div><div class="ui-preview-goals"><span>✦ Reach cell 4</span><span>♥ 3 tries</span></div><div class="ui-preview-mem"><i>pos</i><b>0</b><i>steps</i><b>2</b></div><div class="ui-preview-text">R-067 is ready.<br>Drag a block. Press Run.</div><div class="ui-preview-script"><span>Move 2</span><span>Say hello</span></div></div>'+uiBackgroundPicker()+uiRow('textfx','Heading effects',UI_EFFECTS,'Gentle glow or color motion; no flashing.')+'<div class="setlab">Typography & color</div>'+uiRow('font','Typeface',UI_FONTS,'Applied to the game and menus.')+uiRow('fontcolor','Text color',UI_COLORS,'Main text tint in light and dark themes.')+uiRow('uiscale','Text size',UI_SCALES,'Base text size across the game.')+'<div class="setlab">Panels & blocks</div>'+uiRow('surface','Panel style',[['glass','Glass'],['solid','Solid'],['outlined','Outlined'],['neon','Neon']],'Surface treatment across game panels.')+uiRow('blocks','Block style',[['soft','Rounded'],['sharp','Angular'],['outline','Outlined'],['neon','Neon glow'],['ghost','Ghost'],['glow','Idle glow']],'Shape of code blocks.')+'<div class="setlab">Motion</div>'+['ambient','goal','robot'].map(k=>'<label class="setrow"><span><b>'+({ambient:'Ambient motion',goal:'Goal pulse',robot:'Robot idle motion'})[k]+'</b><small>'+({ambient:'Move memory boxes, goal and scene details gently.',goal:'Highlight the destination throughout a run.',robot:'Your selected avatar animation while waiting.'})[k]+'</small></span><input type="checkbox" id="ui-'+k+'Check" aria-label="'+({ambient:'Ambient motion',goal:'Goal pulse',robot:'Robot idle motion'})[k]+'"></label>').join('')+'<small class="ui-note">Reduced effects and your device’s motion preference always take priority. For stronger backgrounds, use Ambient motion and keep Reduce visual effects off.</small><div class="tlpm-row ui-actions"><button class="tlpm-btn" id="uiReset" type="button">Reset preview</button><button class="tlpm-btn pri" id="uiApply" type="button">Apply appearance</button></div></div>';document.body.appendChild(uiModal);const uiRevert=()=>{uiModal.hidden=true};uiModal.addEventListener('click',e=>{if(e.target===uiModal)uiRevert()});uiModal.querySelector('#uiClose').onclick=uiRevert;document.addEventListener('keydown',e=>{if(e.key==='Escape'&&uiModal&&!uiModal.hidden)uiRevert()});uiModal.querySelector('#uiReset').onclick=()=>{uiDraft=uiSnapshot();syncUIDraft();applyUIDraft()};uiModal.querySelector('#uiApply').onclick=()=>{uiChoices.forEach(([k])=>{const el=$('#ui-'+k,uiModal);if(el&&typeof uiDraft[k]==='string'&&uiPremiumOK(k,el.value,uiStats()))setPref(k,el.value)});['ambient','goal','robot'].forEach(k=>{const c=$('#ui-'+k+'Check',uiModal);setPref(k==='ambient'?'ambientfx':k==='goal'?'goalfx':'robotfx',c.checked)});uiModal.hidden=true;applyPrefs();snd('chime')};uiChoices.forEach(([k])=>{const el=$('#ui-'+k,uiModal);if(el)el.onchange=()=>{uiDraft[k]=el.value;applyUIDraft()}});uiModal.querySelectorAll('.ui-bg-choice').forEach(b=>b.onclick=()=>{uiDraft[b.dataset.uiKey]=b.dataset.uiValue;syncUIDraft();applyUIDraft()});['ambient','goal','robot'].forEach(k=>{const c=$('#ui-'+k+'Check',uiModal);if(c)c.onchange=()=>{uiDraft[k]=c.checked;applyUIDraft()}});uiModal.querySelectorAll('.ui-preset').forEach(b=>b.onclick=()=>{const p=UI_PRESETS[b.dataset.preset];if(p){uiDraft.bgfx=p[0];uiDraft.font=p[1];uiDraft.fontcolor=p[2];uiDraft.textfx=p[3];syncUIDraft();applyUIDraft()}})}
  uiDraft=uiSnapshot();syncUIDraft();applyUIDraft();uiModal.hidden=false;uiModal.querySelector('.tlpm-pan').scrollTop=0;
  const _ar=$('#uiAdminRow');if(_ar&&uiIsAdmin()){_ar.hidden=false;if(!_ar.dataset.wired){_ar.dataset.wired='1';const _vp=$('#uiViewPlayer');_vp.checked=uiViewPlayer;_vp.onchange=()=>{uiViewPlayer=_vp.checked;uiModal.remove();uiModal=null;openUI()}}}
 }
@@ -515,29 +515,7 @@ setInterval(()=>{if(auto&&!still&&!tweening)setHue((hue+.6)%360)},50);
 
 
 
-(function(){
 
-
- const panel=$('#hudMore'),themes=$('#themes'),logo=$('.top .logo');
-
- if(!panel||!themes||!logo)return;
-
- const mq=matchMedia('(max-width:520px)');
-
- const place=()=>{
-
-  if(mq.matches){if(themes.parentElement!==panel)panel.insertBefore(themes,panel.firstChild)}
-
-  else if(themes.parentElement===panel)logo.insertAdjacentElement('afterend',themes);
- };
-
- place();
-
-
- if(mq.addEventListener)mq.addEventListener('change',place);else mq.addListener(place);
-
- window.addEventListener('resize',place);
-})();
 
 
 
@@ -778,10 +756,7 @@ document.addEventListener('touchend',e=>{
  const st=TDRAG;clearTimeout(st.timer);
  if(st.live){dropGhost(t.clientX,t.clientY);return}
  TDRAG=null;
-
- if(st.pal&&Math.hypot(t.clientX-st.x0,t.clientY-st.y0)<12){
-  const b=mk(st.el.dataset.new);S.script.push(b);render();focusBlock(b.id);snd('tick');
- }
+ /* A tap on a palette block is added by its click handler. */
 },{passive:true});
 document.addEventListener('touchcancel',()=>cleanupDrag(),{passive:true});
 
@@ -807,9 +782,7 @@ document.addEventListener('pointerup',e=>{
  const st=TDRAG;clearTimeout(st.timer);
  if(st.live){dropGhost(e.clientX,e.clientY);return}
  TDRAG=null;
- if(st.pal&&Math.hypot(e.clientX-st.x0,e.clientY-st.y0)<12){
-  const b=mk(st.el.dataset.new);S.script.push(b);render();focusBlock(b.id);snd('tick');
- }
+ /* A tap on a palette block is added by its click handler. */
 },{passive:true});
 document.addEventListener('pointercancel',e=>{if(TDRAG&&e.pointerId===TDRAG.id){clearTimeout(TDRAG.timer);cleanupDrag()}},{passive:true});
 
@@ -989,7 +962,6 @@ function failMission(reason) {
     document.querySelectorAll('.coach').forEach(x=>x.remove());
     $('#menu').hidden=false;
     $('#game').hidden=true;
-    hudFit();
     $('#exit').hidden=true;
     $('#name').value=S.name;
     delete document.body.dataset.sec;
@@ -1278,7 +1250,7 @@ function initBinaryLab(){
   if(example)example.onclick=()=>{const values={'+':[7,3],'<<':[64,1],'>>':[13,1],'&':[5,3],'|':[5,2],'^':[5,3]};[a.value,b.value]=values[op.value];draw()};
   binaryArabicDraw=draw;draw();
 }
-function lessonCard(L,c){const ex=(!L.boss&&window.TLP_EXPLAIN)?TLP_EXPLAIN.html(c):'';return `${S.li===0?sectionArt(c):''}<span class="hand">${CH[c].n} · ${CH[c].t}</span><span class="diff">${L.df}</span><h2>${L.t}</h2>${ex}<p>${L.learn}</p>${binaryLab(c)}<div class="mis"><b>Mission:</b> ${L.mis}</div><button class="btn ghost sm" id="nar">Narrate lesson</button><ul class="goals" id="goals"></ul>`}
+function lessonCard(L,c){const ex=(!L.boss&&window.TLP_EXPLAIN)?TLP_EXPLAIN.html(c):'';return `${S.li===0?sectionArt(c):''}<span class="hand">${CH[c].n} · ${CH[c].t}</span><span class="diff">${L.df}</span><h2>${L.t}</h2><div class="mis"><b>Mission:</b> ${L.mis}</div>${ex}<p>${L.learn}</p>${binaryLab(c)}<button class="btn ghost sm" id="nar">Narrate lesson</button><ul class="goals" id="goals"></ul>`}
 function mountLesson(c){const f=$('#ex');if(f&&window.TLP_EXPLAIN)TLP_EXPLAIN.mount(f,c);initBinaryLab()}
 function narrationLabel(){const b=$('#nar');if(!b)return;b.textContent=narrating?'Stop narration':'Narrate lesson';b.setAttribute('aria-pressed',narrating?'true':'false');b.classList.toggle('on',narrating)}
 function stopNarration(){narrating=false;try{TLP.Voice.stop()}catch(e){}if(au){try{au.pause()}catch(e){}au=null}try{if(window.TLP_EXPLAIN)TLP_EXPLAIN.stop()}catch(e){}narrationLabel()}
@@ -1315,8 +1287,6 @@ $('#adminPrev').onclick=openAdminPreview;
 $('#bugOpen').onclick=()=>TLP.openBugReport('Game');
 $('#exit').onclick=()=>{S.run=false;menu()};
 $('#friendsBtn').onclick=()=>{location.href='friends.html'};
-$('#menuToggle').onclick=toggleMenu;
-$('#topMenuToggle').onclick=toggleMenu;
 $('#hint').onclick=()=>{if(hardMode()){msg('Hardcore mode has no hints. Trust your own logic.','bad');return}const h=lv().hints,mx=Math.max(1,Math.min(DIFF==='pro'?1:h.length,{g16:99,g710:99,g1112:2,adult:1}[PATH]||99,h.length));if(S.hint<mx){S.hint++;const hintBtn = $('#hint');if(hintBtn){pulse(hintBtn,1.1,200);const rect=hintBtn.getBoundingClientRect();burst(rect.left+rect.width/2,rect.top+rect.height/2,10,['var(--b)','var(--a)','#ffd36a']);ringBurst(rect.left+rect.width/2,rect.top+rect.height/2,'var(--b)',2)}msg(`<b>Hint ${S.hint}/${mx}:</b> ${h[S.hint-1]}`,'hint')}};
 $('#chs').onclick=e=>{const b=e.target.closest('.lb');if(b&&!b.disabled){if(b){pulse(b,1.1,150);const rect=b.getBoundingClientRect();burst(rect.left+rect.width/2,rect.top+rect.height/2,10,['var(--a)','var(--b)','var(--ok)'])}play(+b.dataset.c,+b.dataset.l)}};
 $('#name').oninput=e=>{S.name=e.target.value.trim()||'Player';save();hud()};
@@ -1472,8 +1442,6 @@ function vig(){                                                             }
 function taunt(t){tauntT=t;const e=$('#tnt');if(e)e.textContent=t;clearTimeout(tauntX);tauntX=setTimeout(()=>{tauntT='';const e=$('#tnt');if(e)e.textContent=''},4200)}
 const bossBot=(cls,st,id)=>`<div${id?` id="${id}"`:''} class="bb ${cls||''}"${st?` style="${st}"`:''}><i class="ant"></i><i class="ant r"></i><div class="bh2"><i class="eye"></i><i class="eye"></i><i class="mouth"></i></div></div>`;
 const hearts=(n,brk)=>Array.from({length:B.max||3},(_,i)=>i).map(i=>`<span class="h ${i<n?'':(i===n&&brk?'brk':'empty')}"><i>♥</i><i>♥</i></span>`).join('');
-function hudFit(){const b=$('#boss'),h=(b.hidden||$('#game').hidden)?0:b.offsetHeight;document.body.style.paddingTop=h?h+'px':'';document.documentElement.style.setProperty('--hudh',h+'px')}
-addEventListener('resize',hudFit);
 function cine(html,cls){uncine();const c=document.createElement('div');c.id='cine';c.className=cls||'';c.innerHTML=html;document.body.appendChild(c);return c}
 function uncine(){const c=$('#cine');if(c)c.remove()}
 function bossRepeat(){const old=B.mem.find(m=>m.g===sig(S.script));if(!old)return false;bossWait=true;B.me--;B.lost=(B.lost||0)+1;bossAttack(old);return true}
@@ -1684,7 +1652,8 @@ function goalFx(){
  setTimeout(()=>{c.classList.remove('hit');track.classList.remove('goal-found');bot.classList.remove('celebrate')},animate?1100:650)
 }
 function setLight(){try{const k=mainSecs().filter(s=>done(s.boss)).length;document.documentElement.style.setProperty('--dim',[.5,.42,.34,.26,.18,0][k])}catch(e){}}
-function chCard(ci){const c=CH[ci],open=isOpen(ci);return `<div class="card ch ${c.L[0].boss?'bossc ':''}${open?'':'lock'}"><span class="hand">${c.n}${open?'':' · locked'}</span><h3>${c.t}</h3><p>${c.d}</p><div class="lvls">${c.L.map((l,li)=>`<button class="lb" data-c="${ci}" data-l="${li}" ${open&&(window.__adminPreview||li===0||S.prog[key(ci,li-1)])?'':'disabled'}>${li+1}. ${l.t}<small>${'★'.repeat(S.prog[key(ci,li)]||0)||l.df}</small></button>`).join('')}</div></div>`}
+function chGrid(ids){const o=ids.filter(isOpen),l=ids.filter(c=>!isOpen(c));return (o.length?`<div class="chs">${o.map(chCard).join('')}</div>`:'')+(l.length?`<div class="chs chs-locked">${l.map(chCard).join('')}</div>`:'')}
+function chCard(ci){const c=CH[ci],open=isOpen(ci);return `<div class="card ch ${c.L[0].boss?'bossc ':''}${open?'':'lock'}"><span class="hand">${c.n}${open?'':' · locked'}</span><h3>${c.t}</h3><p>${c.d}</p>${open?`<div class="lvls">${c.L.map((l,li)=>`<button class="lb" data-c="${ci}" data-l="${li}" ${open&&(window.__adminPreview||li===0||S.prog[key(ci,li-1)])?'':'disabled'}>${li+1}. ${l.t}<small>${'★'.repeat(S.prog[key(ci,li)]||0)||l.df}</small></button>`).join('')}</div>`:''}</div>`}
 
 
 function renderStreak(){const el=$('#streak');if(!el||!window.TLP_STREAK)return;try{el.innerHTML=TLP_STREAK.cardHtml()}catch(e){}}
@@ -1835,7 +1804,6 @@ function renderDaily(){
 }
 (function(){const el=$('#daily');if(!el)return;el.addEventListener('click',e=>{const b=e.target.closest('[data-claim]');if(b)claimDaily(b.dataset.claim)})})();
 
-function toggleMenu(){const h=$('#hud'),b1=$('#menuToggle'),b2=$('#topMenuToggle');if(!h)return;if(h.hidden){h.hidden=false;[b1,b2].forEach(b=>{if(b){b.textContent=b===b1?'◀':'☰';b.title='Hide HUD';b.setAttribute('aria-label','Hide HUD')}});}else{h.hidden=true;[b1,b2].forEach(b=>{if(b){b.textContent=b===b1?'▶':'☰';b.title='Display HUD';b.setAttribute('aria-label','Display HUD')}});}}
 function modeMonth(){const d=new Date();return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')}
 function modeShuffle(list,seed){let h=0;for(let i=0;i<seed.length;i++)h=(h*31+seed.charCodeAt(i))>>>0;const a=list.slice();for(let i=a.length-1;i>0;i--){h=(h*1664525+1013904223)>>>0;const j=h%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
 function modeCandidates(kind){const all=[];CH.forEach((chapter,c)=>chapter.L.forEach((level,l)=>{if(level.boss||!Array.isArray(level.allow))return;if(kind==='debug'&&!level.start)return;if(kind==='loop'&&!(level.needs||level.allow.includes('rep')||level.allow.includes('while')))return;if(kind==='monthly'&&level.start)return;all.push({c:c,l:l,allow:level.allow.slice()})}));return all}
@@ -1846,11 +1814,11 @@ function renderModeHall(){const defs=[['debug','modeDebug','modeDebugCommands'],
 function startMode(kind,replay){try{sessionStorage.removeItem('tlp-resume')}catch(e){}const saved=replay?readModeBest(kind):null;const queue=replay&&saved&&Array.isArray(saved.levels)?saved.levels:modeLevels(kind);if(!queue.length){msg('This challenge set is not available yet.','bad');return}modeRun={kind:kind,title:{debug:'Debug Rush',loop:'Loop Lab',monthly:'Monthly Protocol'}[kind]||'Challenge',queue:queue,index:0,points:0,scripts:[],replay:!!replay,saved:saved,returnSpot:{c:S.ci,l:S.li}};showModeStage()}
 function showModeStage(){if(!modeRun)return;const item=modeRun.queue[modeRun.index];S.ci=item.c;S.li=item.l;play(item.c,item.l,true);if(modeRun.replay&&modeRun.saved&&modeRun.saved.scripts&&modeRun.saved.scripts[modeRun.index]){S.script=JSON.parse(JSON.stringify(modeRun.saved.scripts[modeRun.index]));const ids=(function walk(a){return a.flatMap(b=>[b.id,...walk(b.c||[]),...walk(b.e||[])])})(S.script);S.id=Math.max(S.id,...ids,0);render()}}
 function completeModeStage(st,n){if(!modeRun)return;const current=modeRun;current.scripts.push(JSON.parse(JSON.stringify(S.script)));current.points+=Math.max(50,500-n*25+st*50);if(++current.index<current.queue.length){showModeStage();return}if(current.replay){S.ci=current.returnSpot.c;S.li=current.returnSpot.l;modeRun=null;menu();toast('Best-run replay complete. No campaign score changed.');return}const old=readModeBest(current.kind),record={points:current.points,month:modeMonth(),path:PATH,diff:DIFF,levels:current.queue,scripts:current.scripts},newBest=!old||record.points>old.points;if(newBest){try{localStorage.setItem(modeRecordKey(current.kind),JSON.stringify(record))}catch(e){}}const best=readModeBest(current.kind);S.ci=current.returnSpot.c;S.li=current.returnSpot.l;modeRun=null;const replayButton=best&&best.scripts?'<button type="button" id="modeReplayBest">Replay best run</button>':'';$('#pan').innerHTML='<span class="hand">'+current.title+' - '+current.queue.length+' puzzles</span><h2>'+(newBest?'New personal best':'Challenge complete')+'</h2><div class="payoff"><span><small>This run</small><b>'+record.points+' points</b></span><span><small>Personal best</small><b>'+(best?best.points:record.points)+' points</b></span><span><small>Season</small><b>'+modeMonth()+'</b></span></div><p>Every puzzle is solved. Campaign stars, scores, and chapter unlocks were left unchanged.</p><div class="mode-result"><button class="primary" id="modeAgain">Play this mode again</button>'+replayButton+'<button id="modeMap">Chapter map</button></div>';$('#pan').classList.add('big');$('#res').hidden=false;document.getElementById('modeAgain').onclick=()=>{document.getElementById('res').hidden=true;startMode(current.kind,false)};document.getElementById('modeMap').onclick=()=>{document.getElementById('res').hidden=true;menu()};const replay=document.getElementById('modeReplayBest');if(replay)replay.onclick=()=>{document.getElementById('res').hidden=true;startMode(current.kind,true)};renderModeHall()}
-function menu(){if(modeRun){S.ci=modeRun.returnSpot.c;S.li=modeRun.returnSpot.l}modeRun=null;try{sessionStorage.removeItem('tlp-resume')}catch(e){}try{localStorage.removeItem('tlp-bossend'+S.ci)}catch(e){}stopBossClock();stopNarration();stopMissionTimer();document.querySelectorAll('.coach').forEach(x=>x.remove());try{window.TLP_MUSIC&&TLP_MUSIC.setTheme(PATH)}catch(e){};const hudEl=$('#hud');if(hudEl)hudEl.hidden=false;$('#menu').hidden=false;$('#game').hidden=true;window.scrollTo({top:0,left:0,behavior:'instant'});hudFit();$('#exit').hidden=true;$('#name').value=S.name;delete document.body.dataset.sec;hud();renderPick();renderModeHall();renderContinue();renderTally();renderStreak();renderDaily();renderStatusStrip();mountAvatarLife();if(window.TLP_PRESENCE)TLP_PRESENCE.setActivity('On the chapter map · '+(PATHS_CFG[PATH]?PATHS_CFG[PATH].n:''));
+function menu(){if(modeRun){S.ci=modeRun.returnSpot.c;S.li=modeRun.returnSpot.l}modeRun=null;try{sessionStorage.removeItem('tlp-resume')}catch(e){}try{localStorage.removeItem('tlp-bossend'+S.ci)}catch(e){}stopBossClock();stopNarration();stopMissionTimer();document.querySelectorAll('.coach').forEach(x=>x.remove());try{window.TLP_MUSIC&&TLP_MUSIC.setTheme(PATH)}catch(e){};const hudEl=$('#hud');if(hudEl)hudEl.hidden=false;$('#menu').hidden=false;$('#game').hidden=true;window.scrollTo({top:0,left:0,behavior:'instant'});$('#exit').hidden=true;$('#name').value=S.name;delete document.body.dataset.sec;{const how=$('#menu .how');if(how)how.hidden=!!Object.keys(S.prog).length}hud();renderPick();renderModeHall();renderContinue();renderTally();renderStreak();renderDaily();renderStatusStrip();mountAvatarLife();if(window.TLP_PRESENCE)TLP_PRESENCE.setActivity('On the chapter map · '+(PATHS_CFG[PATH]?PATHS_CFG[PATH].n:''));
 
 
   const MS=mainSecs(),kd=MS.filter(s=>done(s.boss)).length;
-  $('#chs').innerHTML=`<div class="guard">${MS.map(s=>`<div class="gd ${done(s.boss)?'dead':''}">${bossBot(done(s.boss)?'dead k'+s.id:'sil','--s:5px;--ec:'+BC[s.id])}<small>${done(s.boss)?'defeated':'watching'}</small></div>`).join('')}<div class="gtxt"><b>${MS.length-kd} of ${MS.length} guardians alive</b><span>Light restored: ${kd} of ${MS.length}</span></div></div>`+MS.map((s,si)=>`<section class="sec"><h2><span class="hand">Section ${si+1}</span> ${s.t}</h2><p class="sd">${s.d}</p><div class="chs">${[...s.ch,s.boss].map(chCard).join('')}</div></section>`).join('')}
+  $('#chs').innerHTML=`<div class="guard">${MS.map(s=>`<div class="gd ${done(s.boss)?'dead':''}">${bossBot(done(s.boss)?'dead k'+s.id:'sil','--s:5px;--ec:'+BC[s.id])}<small>${done(s.boss)?'defeated':'watching'}</small></div>`).join('')}<div class="gtxt"><b>${MS.length-kd} of ${MS.length} guardians alive</b><span>Light restored: ${kd} of ${MS.length}</span></div></div>`+MS.map((s,si)=>`<section class="sec"><h2><span class="hand">Section ${si+1}</span> ${s.t}</h2><p class="sd">${s.d}</p>${chGrid([...s.ch,s.boss])}</section>`).join('')}
 const bi=()=>BOSSES[S.ci],bkey=()=>S.ci===3?'tlp-boss':'tlp-boss'+S.ci;
 
 
@@ -1890,8 +1858,8 @@ function startBossClock(){
 function bossRound(k){if(!k){let o=null;try{o=JSON.parse(localStorage.getItem(bkey())||'null')}catch(e){}B=o&&o.hp>0&&o.me>0?o:(introPending=true,{r:0,hp:100,me:DH(),max:DH(),mem:[],lost:0});try{const se=+localStorage.getItem('tlp-bossend'+S.ci)||0;if(se>Date.now())B._end=se}catch(e){}}Object.assign(lv(),bi().rounds[B.r])}
 function bossDraw(brk,pre){try{if(B.hp<=0||B.me<=0){localStorage.removeItem(bkey());localStorage.removeItem('tlp-bossend'+S.ci)}else localStorage.setItem(bkey(),JSON.stringify(B))}catch(e){}
  $('#boss').innerHTML=`${bossBot('k'+bi().k,'--s:7px','bb')}<div class="nm"><b>${bi().name}</b><small>Round ${Math.min(B.r+1,4)} of 4 · ${Math.max(B.hp,0)} / 100 HP</small>${bossTimerOn()?'<span class="btime" id="btime"></span>':''}<div class="hpb"><i style="width:${Math.max(B.hp,0)}%"></i></div><div class="tnt" id="tnt">${tauntT}</div></div><div><div class="lab" style="margin:0 0 4px">Your HP</div><span class="hrt" id="hearts">${hearts(B.me+(pre?1:0),brk)}</span></div><div class="mw"><div class="lab" style="margin:0 0 4px">${nice(bi().name)} remembers</div><div class="mcs">${B.mem.length?B.mem.map(m=>`<span class="mc" title="Round ${m.r}: ${m.t}"><b>R${m.r}</b> ${m.t}</span>`).join(''):'<span class="mc">nothing yet</span>'}</div></div><button class="btn sm ghost" id="snd">Sound: ${mute?'off':'on'}</button>`;
- $('#snd').onclick=toggleMute;hudFit()}
-function bossUI(){const on=!!lv().boss;$('#boss').hidden=!on;try{window.TLP_MUSIC&&TLP_MUSIC.setTheme(on?'boss':PATH)}catch(e){}if(on){tauntT=bi().taunts[B.r]||'';bossDraw();if(introPending){introPending=false;bossIntro()}}else hudFit()}
+ $('#snd').onclick=toggleMute}
+function bossUI(){const on=!!lv().boss;$('#boss').hidden=!on;try{window.TLP_MUSIC&&TLP_MUSIC.setTheme(on?'boss':PATH)}catch(e){}if(on){tauntT=bi().taunts[B.r]||'';bossDraw();if(introPending){introPending=false;bossIntro()}}}
 function bossIntro(){snd('intro');cine(`<div class="stage"><div class="intro-bot">${bossBot('k'+bi().k,'--s:16px')}</div><h2 class="ctitle">${bi().name}</h2><p class="csub">${bi().intro} It has 100 HP and it <b>remembers every attack that lands</b>. Use the same attack twice and it strikes back and breaks one of your hearts. There are 4 rounds, so be creative and use everything you have learned.</p><button class="btn" id="cgo">Fight!</button></div>`,'c-intro');$('#cgo').onclick=()=>{snd('hit');uncine()}}
 async function bossHit(){bossWait=true;const left=bossRemaining();stopBossClock();try{const n=count(S.script);B.mem.push({r:B.r+1,g:sig(S.script),t:S.script.map(tx).join('; ')});try{localStorage.removeItem('tlp-draft')}catch(e){}
   await fly(bot,$('#bb'),'#6ae8ff',460);snd('hit');dmg('−25',$('#bb'));B.hp-=25;bot.classList.add('win');sparks();bossDraw();$('#bb').classList.add('hurt');
@@ -2439,7 +2407,7 @@ function setDiff(d){
   syncCurrentToCloud();
 }
 function coachInit(){if(!pref('guide',true)||hardMode())return;const L0=$('#learn');if(!L0||document.querySelector('.coach'))return;const h=lv().hints||[];let n=1;
- const box=document.createElement('div');box.className='coach';box.innerHTML='<div class="cface"><span class="bface" data-m="ok"><i class="ant"></i><i class="eye"></i><i class="eye"></i></span></div><div class="cbody"><b>Coach says:</b><ol class="csteps"></ol><button class="btn sm" id="cnext">Show me the next step</button><button class="coach-off" id="coff" type="button">Don\'t show tips</button></div>';document.body.appendChild(box);
+ const box=document.createElement('div');box.className='coach';box.innerHTML='<div class="cface"><span class="bface" data-m="ok"><i class="ant"></i><i class="eye"></i><i class="eye"></i></span></div><div class="cbody"><b>Coach says:</b><ol class="csteps"></ol><button class="btn sm" id="cnext">Show me the next step</button><button class="coach-off" id="coff" type="button">Don\'t show tips</button></div>';L0.after(box);
  const ol=box.querySelector('.csteps'),nx=box.querySelector('#cnext'),add=()=>{if(n>h.length)return;const li=document.createElement('li');li.textContent=h[n-1];ol.appendChild(li);n++;if(n>h.length)nx.hidden=true;snd('tick')};
  const intro=document.createElement('li');intro.innerHTML='Read the mission above. Then drag the <b>glowing</b> blocks into your script and press Run.';ol.appendChild(intro);add();nx.onclick=add;
  const off=box.querySelector('#coff');if(off)off.onclick=()=>{setPref('guide',false);document.querySelectorAll('.coach').forEach(x=>x.remove());msg('Guided steps are off. You can turn them back on in Settings.','hint')};

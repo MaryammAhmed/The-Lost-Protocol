@@ -1089,7 +1089,10 @@
     b.setAttribute('aria-label', 'Open sparks shop, quests and wheel');
     b.innerHTML = '⚡ <span class="econbtn-n" id="econBtnN">0</span>';
     b.onclick = function () { open(); };
-    document.body.appendChild(b);
+    var slot = document.getElementById('econSlot'), nav = document.querySelector('header nav .wrap');
+    if (slot) slot.appendChild(b);
+    else if (nav) nav.insertBefore(b, nav.querySelector(':scope > .themetog, :scope > #navMenuBtn'));
+    else { b.classList.add('floating'); document.body.appendChild(b); }
     updateBadge();
   }
   function updateBadge() {

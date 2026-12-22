@@ -258,7 +258,7 @@ function leave() {
     } catch (e) {
     }
     $('#intro').classList.add('out');
-    setTimeout(() => $('#intro').remove(), 1000);
+    setTimeout(() => $('#intro')?.remove(), 1000);
 }
 
 $('#enter').onclick = leave;
