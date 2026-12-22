@@ -591,8 +591,15 @@
     grid-template-columns: 1fr;
   }
 
+  .seg {
+    flex-wrap: nowrap;
+    border-radius: 24px;
+  }
+
   .seg button {
-    flex-basis: 100%;
+    flex: 1 1 0;
+    padding: 0 8px;
+    line-height: 1.25;
   }
 }
 
@@ -1157,8 +1164,15 @@
     grid-template-columns: 1fr;
   }
 
+  .seg {
+    flex-wrap: nowrap;
+    border-radius: 24px;
+  }
+
   .seg button {
-    flex-basis: 100%;
+    flex: 1 1 0;
+    padding: 0 8px;
+    line-height: 1.25;
   }
 }
 

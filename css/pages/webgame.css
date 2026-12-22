@@ -599,7 +599,6 @@ html, body {
   max-height: none !important;
   overflow: visible !important;
   display: grid !important;
-  grid-template-columns: minmax(280px, .9fr) minmax(320px, 1.2fr) minmax(280px, 1fr) !important;
   gap: 16px !important;
   align-items: start !important;
   padding-bottom: 60px !important;
@@ -639,11 +638,6 @@ html, body {
 }
 
 /* Responsive collapse for smaller window heights/widths */
-@media (max-width: 1180px) {
-  #game {
-    grid-template-columns: 1fr !important;
-  }
-}
 
 
 
@@ -3487,7 +3481,6 @@ html.reduce-fx .ui-bg-choice,html.reduce-fx .ui-preset{transition:none}
   body:has(#game:not([hidden])) #game.game {
     flex: 1 1 auto !important;
     display: grid !important;
-    grid-template-columns: minmax(300px, 0.9fr) minmax(420px, 1.4fr) minmax(360px, 1.3fr) !important;
     gap: 16px !important;
     align-items: stretch !important;
     height: auto !important;

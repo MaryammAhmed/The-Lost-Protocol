@@ -87,6 +87,13 @@ header nav .logo {
   text-shadow: none;
 }
 header nav .logo::first-letter { color: var(--a); }
+header nav .wrap.has-menu > .themetog { margin-left: 0; }
+@media (max-width: 520px) {
+  header nav #arToggle > span { display: none; }
+  header nav .wrap.has-menu { gap: 5px; padding-inline: 12px; }
+  header nav .wrap.has-menu > .logo { font-size: 17px; }
+  header nav .econbtn { gap: 4px; padding: 0 8px; }
+}
 header .navlink {
   height: 42px;
   min-height: 42px;
