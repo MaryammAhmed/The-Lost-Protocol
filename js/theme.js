@@ -119,7 +119,7 @@
   function resolved() {
     var p = pref();
     if (p === 'light' || p === 'dark') return p;
-    return mq && mq.matches ? 'light' : 'dark';
+    return 'dark';
   }
   /*
  * Applies the resolved theme to the document and keeps everything else in * sync. Side effects: sets data theme on <html> (all CSS keys off it), sets * color scheme so native form controls match, updates the browser toolbar * colour, repaints the switch, and broadcasts a tlp theme change event so * canvas/background code can restyle itself. */
