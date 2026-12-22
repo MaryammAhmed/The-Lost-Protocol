@@ -3555,3 +3555,80 @@ body:has(#game:not([hidden])) #game > .col {
   .trk-ctl .mission-timer { width: 100%; margin-left: 0; justify-content: space-between; }
   .mt-bar { flex: 1; width: auto; }
 }
+
+/* ==========================================================================
+   Tic-Tac-Toe, Rock Paper Scissors, Number Hunt and Odd One Out
+   ========================================================================== */
+.xo-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: min(320px, 100%); margin-bottom: 8px; }
+#xoMsg { color: var(--fg); font: 800 12px var(--sans); }
+
+.xo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: min(300px, 100%); }
+
+.xo-cell {
+  display: grid;
+  aspect-ratio: 1;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+  color: var(--fg);
+  font: 800 34px var(--serif);
+  cursor: pointer;
+  transition: background .15s, border-color .15s, transform .15s;
+}
+
+.xo-cell:hover:not(:disabled) { border-color: var(--a); background: color-mix(in srgb, var(--a) 8%, transparent); }
+.xo-cell.x { color: var(--a); }
+.xo-cell.o { color: var(--b); }
+.xo-cell:disabled { cursor: default; }
+
+.rps-score { display: flex; gap: 22px; margin-bottom: 6px; color: var(--mut); font: 700 11px var(--sans); }
+.rps-score b { margin-left: 4px; color: var(--fg); font: 800 18px var(--serif); }
+.rps-face { margin: 6px 0 10px; font-size: 56px; line-height: 1; }
+.rps-face.pop { animation: rpsPop .35s cubic-bezier(.2, 1.5, .4, 1); }
+@keyframes rpsPop { 0% { transform: scale(.7); } 60% { transform: scale(1.15); } 100% { transform: scale(1); } }
+
+.rps-btns { display: flex; gap: 8px; }
+
+.rps-btn {
+  display: grid;
+  width: 64px;
+  height: 64px;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+  color: var(--fg);
+  font-size: 28px;
+  cursor: pointer;
+  transition: transform .15s, border-color .15s, background .15s;
+}
+
+.rps-btn:hover { transform: translateY(-3px); border-color: var(--a); background: color-mix(in srgb, var(--a) 10%, transparent); }
+.rps-msg { min-height: 2.6em; margin: 10px 0 0; color: var(--mut); font: 600 11px var(--sans); text-align: center; }
+
+.guess-wrap { display: grid; justify-items: center; gap: 10px; width: min(300px, 100%); }
+.guess-hint { margin: 0; color: var(--fg); font: 800 15px var(--serif); text-align: center; }
+.guess-row { display: flex; gap: 6px; width: 100%; }
+
+.guess-row input {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg) 70%, #fff 3%);
+  color: var(--fg);
+  font: 800 18px var(--sans);
+  text-align: center;
+}
+
+.guess-row input:focus { border-color: var(--a); outline: none; }
+.guess-log { margin: 0; color: var(--mut); font: 700 10px var(--sans); letter-spacing: .06em; text-transform: uppercase; }
+
+.odd-hint { margin: 0 0 10px; color: var(--mut); font: 700 11px var(--sans); text-align: center; }
+.odd-grid { display: grid; gap: 5px; width: min(300px, 100%); }
+.odd-cell { aspect-ratio: 1; border: 0; border-radius: 8px; background: var(--c); cursor: pointer; transition: transform .15s, box-shadow .15s; }
+.odd-cell:hover { transform: scale(1.05); box-shadow: 0 0 0 2px color-mix(in srgb, #fff 35%, transparent); }
+.odd-cell.wrong { animation: comboBreak .4s; }

@@ -4317,7 +4317,11 @@ const MINI_META={
   memory:{title:'Memory Grid',help:'Flip two cards at a time. Matching pairs stay face up. Fewer flips is better.',bestLabel:v=>v?v+' moves':'-',better:(a,b)=>a<b},
   reaction:{title:'Reflex Circuit',help:'Five rounds. Tap the pad the instant it turns green - not before.',bestLabel:v=>v?v+' ms':'-',better:(a,b)=>a<b},
   sequence:{title:'Signal Echo',help:'Watch the pads light up, then repeat the pattern. It grows by one every round.',bestLabel:v=>v?'Level '+v:'-',better:(a,b)=>a>b},
-  whack:{title:'Bug Blaster',help:'Bugs crawl out of the grid. Tap as many as you can before the timer runs out.',bestLabel:v=>v?v+' hits':'-',better:(a,b)=>a>b}
+  whack:{title:'Bug Blaster',help:'Bugs crawl out of the grid. Tap as many as you can before the timer runs out.',bestLabel:v=>v?v+' hits':'-',better:(a,b)=>a>b},
+  xo:{title:'Tic-Tac-Toe',help:'Get three in a row. Beat the bot, or switch to two players on one device. Fewest moves wins the best score.',bestLabel:v=>v?v+' moves':'-',better:(a,b)=>a<b},
+  rps:{title:'Rock Paper Scissors',help:'Best of five against R-067. Rock beats scissors, scissors beats paper, paper beats rock.',bestLabel:v=>v?v+' rounds won':'-',better:(a,b)=>a>b},
+  guess:{title:'Number Hunt',help:'The robot picked a number from 1 to 100. Find it in as few guesses as possible.',bestLabel:v=>v?v+' tries':'-',better:(a,b)=>a<b},
+  odd:{title:'Odd One Out',help:'One tile has a different shade. Find it - every round gets harder.',bestLabel:v=>v?'Round '+v:'-',better:(a,b)=>a>b}
 };
 let MINI_BEST={},miniKind=null,miniTimers=[];
 try{MINI_BEST=JSON.parse(localStorage.getItem(MINI_KEY)||'{}')||{}}catch(e){}
@@ -4325,7 +4329,7 @@ function miniLater(fn,ms){const t=setTimeout(fn,ms);miniTimers.push(t);return t}
 function miniClear(){miniTimers.forEach(clearTimeout);miniTimers=[]}
 function miniBestValue(kind){return Number(MINI_BEST[kind])||0}
 function renderMiniBests(){
-  const map={memory:'bestMemory',reaction:'bestReaction',sequence:'bestSequence',whack:'bestWhack'};
+  const map={memory:'bestMemory',reaction:'bestReaction',sequence:'bestSequence',whack:'bestWhack',xo:'bestXo',rps:'bestRps',guess:'bestGuess',odd:'bestOdd'};
   Object.keys(map).forEach(function(kind){
     const el=document.getElementById(map[kind]);
     if(el)el.textContent=MINI_META[kind].bestLabel(miniBestValue(kind));
@@ -4376,6 +4380,10 @@ function restartMini(){
   else if(miniKind==='reaction')startReaction();
   else if(miniKind==='sequence')startSequence();
   else if(miniKind==='whack')startWhack();
+  else if(miniKind==='xo')startXO();
+  else if(miniKind==='rps')startRPS();
+  else if(miniKind==='guess')startGuess();
+  else if(miniKind==='odd')startOdd();
 }
 function startMemory(){
   const stage=$('#miniStage');
@@ -4527,6 +4535,151 @@ function startWhack(){
   };
   spawn();
   miniLater(tick,1000);
+}
+function startXO(){
+  const stage=$('#miniStage');
+  stage.innerHTML='<div class="xo-head"><span id="xoMsg">X to move</span><button class="btn ghost sm" id="xo2p" type="button" aria-pressed="false">2 players</button></div><div class="xo-grid">'+Array.from({length:9},function(_,i){return '<button type="button" class="xo-cell" data-i="'+i+'" aria-label="Cell '+(i+1)+'"></button>'}).join('')+'</div>';
+  let board=Array(9).fill(''),turn='X',over=false,two=false,xMoves=0;
+  const lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  const winner=function(){
+    for(const ln of lines){const a=board[ln[0]],b=board[ln[1]],d=board[ln[2]];if(a&&a===b&&b===d)return a}
+    return board.every(Boolean)?'tie':null;
+  };
+  const paint=function(){
+    stage.querySelectorAll('.xo-cell').forEach(function(el,i){
+      el.textContent=board[i];
+      el.className='xo-cell'+(board[i]?' '+board[i].toLowerCase():'');
+      el.disabled=!!board[i]||over;
+    });
+    const msg=$('#xoMsg');
+    if(!over&&msg)msg.textContent=(two?turn:(turn==='X'?'You (X)':'Bot (O)'))+' to move';
+  };
+  const end=function(w){
+    over=true;
+    const msg=$('#xoMsg');
+    if(msg)msg.textContent=w==='tie'?'Draw. Nobody wins.':(two?w+' wins!':(w==='X'?'You win!':'The bot wins.'));
+    if(w==='X'&&!two)miniFinish('xo',xMoves);
+    paint();
+  };
+  const bot=function(){
+    const empty=board.map(function(v,i){return v?null:i}).filter(function(v){return v!=null});
+    const pick=function(p){
+      for(const ln of lines){
+        const vals=[board[ln[0]],board[ln[1]],board[ln[2]]];
+        if(vals.filter(function(x){return x===p}).length===2&&vals.indexOf('')>=0)return ln[vals.indexOf('')];
+      }
+      return -1;
+    };
+    let m=pick('O');
+    if(m<0)m=pick('X');
+    if(m<0&&!board[4])m=4;
+    if(m<0)m=empty[Math.floor(Math.random()*empty.length)];
+    if(m!=null){
+      board[m]='O';
+      const w=winner();
+      if(w)end(w);else{turn='X';paint()}
+    }
+  };
+  stage.querySelectorAll('.xo-cell').forEach(function(el){
+    el.onclick=function(){
+      const i=+el.dataset.i;
+      if(over||board[i])return;
+      board[i]=turn;
+      if(turn==='X')xMoves++;
+      snd('tick');
+      const w=winner();
+      if(w){end(w);return}
+      turn=turn==='X'?'O':'X';
+      paint();
+      if(!two&&turn==='O')setTimeout(bot,320);
+    };
+  });
+  const t=$('#xo2p');
+  if(t)t.onclick=function(){
+    two=!two;
+    t.setAttribute('aria-pressed',String(two));
+    t.textContent=two?'vs bot':'2 players';
+    board=Array(9).fill('');turn='X';over=false;xMoves=0;
+    paint();
+  };
+  paint();
+}
+function startRPS(){
+  const stage=$('#miniStage');
+  const moves=[['rock','&#9994;'],['paper','&#9995;'],['scissors','&#9996;']];
+  stage.innerHTML='<div class="rps-score"><span>You <b id="rpsYou">0</b></span><span>R-067 <b id="rpsBot">0</b></span></div><div class="rps-face" id="rpsFace" aria-hidden="true">&#129302;</div><div class="rps-btns">'+moves.map(function(m){return '<button type="button" class="rps-btn" data-m="'+m[0]+'" aria-label="'+m[0]+'">'+m[1]+'</button>'}).join('')+'</div><p class="rps-msg" id="rpsMsg">Best of five - pick a move.</p>';
+  let you=0,bot=0,round=0;
+  stage.querySelectorAll('.rps-btn').forEach(function(b){
+    b.onclick=function(){
+      if(round>=5)return;
+      const mv=b.dataset.m,bv=moves[Math.floor(Math.random()*3)][0];
+      round++;
+      const win=(mv==='rock'&&bv==='scissors')||(mv==='paper'&&bv==='rock')||(mv==='scissors'&&bv==='paper');
+      if(mv===bv){}else if(win)you++;else bot++;
+      $('#rpsYou').textContent=you;$('#rpsBot').textContent=bot;
+      const face=$('#rpsFace');
+      if(face){face.innerHTML=mv===bv?'&#129302;':win?'&#128512;':'&#128128;';face.classList.remove('pop');void face.offsetWidth;face.classList.add('pop')}
+      $('#rpsMsg').textContent=(mv===bv?'Tie - both chose '+bv+'.':(win?'You win the round! ':'R-067 wins the round. ')+bv+' vs '+mv+'.')+(round>=5?(you>bot?' You win the match!':you<bot?' R-067 takes it.':' A perfect tie.'):'');
+      snd(win?'chime':'tick');
+      if(round>=5&&you>bot)miniFinish('rps',you);
+    };
+  });
+}
+function startGuess(){
+  const target=Math.floor(Math.random()*100)+1;
+  const stage=$('#miniStage');
+  stage.innerHTML='<div class="guess-wrap"><p class="guess-hint" id="guessHint">Pick a number from 1 to 100.</p><div class="guess-row"><input id="guessIn" type="number" min="1" max="100" inputmode="numeric" aria-label="Your guess"><button class="btn sm" id="guessGo" type="button">Guess</button></div><p class="guess-log" id="guessLog">No guesses yet.</p></div>';
+  let tries=0;
+  const go=function(){
+    const inp=$('#guessIn');
+    const hint=$('#guessHint');
+    const v=Math.round(Number(inp&&inp.value));
+    if(!v||v<1||v>100||!inp){if(hint)hint.textContent='Type a number from 1 to 100.';return}
+    tries++;
+    if(v===target){
+      if(hint)hint.textContent='Got it in '+tries+' tries!';
+      const g=$('#guessGo');if(g)g.disabled=true;
+      inp.disabled=true;
+      miniFinish('guess',tries);
+    }else if(hint)hint.textContent=v<target?'Higher than '+v+'.':'Lower than '+v+'.';
+    const log=$('#guessLog');if(log)log.textContent='Guesses: '+tries;
+    inp.value='';
+    inp.focus();
+  };
+  const b=$('#guessGo');if(b)b.onclick=go;
+  const inp=$('#guessIn');
+  if(inp)inp.addEventListener('keydown',function(e){if(e.key==='Enter')go()});
+}
+function startOdd(){
+  const stage=$('#miniStage');
+  let round=0;
+  const next=function(){
+    round++;
+    const n=3+Math.min(4,Math.floor((round-1)/2));
+    const size=n*n;
+    const odd=Math.floor(Math.random()*size);
+    const hue=Math.floor(Math.random()*360);
+    const diff=Math.max(5,20-round*2);
+    const baseL=52;
+    stage.innerHTML='<p class="odd-hint" id="oddHint">Round '+round+' - find the different shade.</p><div class="odd-grid" style="grid-template-columns:repeat('+n+',1fr)">'+Array.from({length:size},function(_,i){return '<button type="button" class="odd-cell" data-i="'+i+'" style="--c:hsl('+hue+' 62% '+(i===odd?baseL+diff:baseL)+'%)" aria-label="Tile '+(i+1)+'"></button>'}).join('')+'</div>';
+    stage.querySelectorAll('.odd-cell').forEach(function(b){
+      b.onclick=function(){
+        const hint=$('#oddHint');
+        if(+b.dataset.i===odd){
+          if(hint)hint.textContent='Correct! Round '+round+' cleared.';
+          miniFinish('odd',round);
+          snd('chime');
+          setTimeout(next,650);
+        }else{
+          b.classList.add('wrong');
+          if(hint)hint.textContent='Not that one - look again.';
+          snd('err');
+          setTimeout(function(){b.classList.remove('wrong')},400);
+        }
+      };
+    });
+  };
+  next();
 }
 function initMini(){  document.querySelectorAll('[data-mini]').forEach(function(b){b.onclick=()=>openMini(b.dataset.mini)});
   const close=$('#miniClose'),done=$('#miniDone'),again=$('#miniRestart');
