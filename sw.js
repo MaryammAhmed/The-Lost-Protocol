@@ -5,7 +5,7 @@
  * offline fallback, and serves cached scripts and styles with revalidation.
  */
 
-const CACHE = 'tlp-2026-12-09-robo-unison-v4';
+const CACHE = 'tlp-2026-12-22-ui-v9';
 const CDN = /^https:\/\/(fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net)\//;
 const SHELL = [
   'index.html', 'webgame.html', 'bonus.html', 'auth.html', 'parent.html',

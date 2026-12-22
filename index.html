@@ -15,7 +15,7 @@
 <meta property="og:description" content="Learn programming by playing. Play it in your browser, nothing to install.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,800;1,9..144,500;1,9..144,800&family=DM+Sans:wght@400;500;700&family=Caveat:wght@600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,800;1,9..144,500;1,9..144,800&family=DM+Sans:wght@400;500;700&family=Caveat:wght@600&display=swap" rel="stylesheet">
 <script src="js/theme.js?v=15"></script>
 <link rel="stylesheet" href="css/style.css?v=35">
 <link rel="stylesheet" href="css/pages/wheel.css?v=9">
@@ -30,16 +30,28 @@
 <div class="aurora"></div><div id="prog"></div>
 
 <div id="intro">
-  <button id="skip">skip intro</button>
+  <button id="skip" type="button">skip intro</button>
   <div id="s1">
     <p>A protocol went missing.</p>
     <p>Only logic can bring it back.</p>
     <p class="small">This is the home of The Lost Protocol. Play it right in your browser, nothing to install.</p>
   </div>
   <div id="s2">
+    <div class="intro-crest" aria-hidden="true">
+      <svg viewBox="0 0 120 120" class="ic-svg">
+        <circle class="ic-ring" cx="60" cy="60" r="52"/>
+        <circle class="ic-ring ic-ring-2" cx="60" cy="60" r="42"/>
+        <rect class="ic-head" x="34" y="36" width="52" height="40" rx="14"/>
+        <circle class="ic-eye" cx="49" cy="55" r="5.5"/>
+        <circle class="ic-eye" cx="71" cy="55" r="5.5"/>
+        <rect class="ic-visor" x="45" y="65" width="30" height="4" rx="2"/>
+        <line class="ic-stalk" x1="60" y1="36" x2="60" y2="23"/>
+        <circle class="ic-lamp" cx="60" cy="19" r="5"/>
+      </svg>
+    </div>
     <h1 id="ttl" aria-label="The Lost Protocol"></h1>
     <span class="hand">a puzzle game that teaches you to think like a programmer</span>
-    <button class="btn big" id="enter">Begin</button>
+    <button class="btn big" id="enter" type="button">Begin Mission</button>
   </div>
 </div>
 
@@ -50,7 +62,7 @@
   <a class="navlink" href="leaderboard.html"><span class="sp" aria-hidden="true"></span>Leaderboards</a>
   <span id="avSlot" class="av-slot"></span>
   <a class="navlink" href="auth.html" id="navAccount"><span class="sp" aria-hidden="true"></span>Account</a>
-  <div class="tools" id="themes"><button id="install" class="fxb" type="button" hidden>install app</button><button id="volBtn" class="fxb" type="button">volume</button><button id="fx" class="fxb" aria-pressed="true">effects: on</button><small>mood:</small></div>
+  <div class="tools" id="themes"><button id="install" class="fxb" type="button" hidden>install app</button><button id="volBtn" class="fxb" type="button">volume</button><button id="fx" class="fxb" type="button" aria-pressed="true">effects: on</button><small>mood:</small></div>
 </div></nav></header>
 
 <main>
@@ -82,7 +94,16 @@
       </a>
     </div>
   </div>
-  <div class="guards" aria-hidden="true"><div class="gbot"><b></b><b></b></div><div class="gbot"><b></b><b></b></div><div class="gbot"><b></b><b></b></div><div class="gbot"><b></b><b></b></div><div class="gbot"><b></b><b></b></div></div>
+  <div class="guards-stage" aria-hidden="true">
+    <div class="guards-beam"></div>
+    <div class="guards">
+      <div class="gnode"><div class="gbot"><b></b><b></b></div><span>01 · Basics</span></div>
+      <div class="gnode"><div class="gbot"><b></b><b></b></div><span>02 · Data</span></div>
+      <div class="gnode"><div class="gbot"><b></b><b></b></div><span>03 · Tools</span></div>
+      <div class="gnode"><div class="gbot"><b></b><b></b></div><span>04 · Structure</span></div>
+      <div class="gnode"><div class="gbot"><b></b><b></b></div><span>05 · Bits &amp; Bytes</span></div>
+    </div>
+  </div>
   <p class="gcap">Five guardians wait in the dark. Beat them to bring the light back, then meet the sixth in the Bonus sections.</p>
   <div class="label">See how it plays</div>
   <div class="pvrow">
