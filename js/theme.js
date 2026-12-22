@@ -204,4 +204,66 @@
   // is often still parsing when this executes.
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', place);
   else place();
+
+  /*
+   * Moods. Each one is a soft, fixed accent pair. The chosen mood is stored once
+   * and applied here, so every page shows it before the first paint. The hue
+   * also colours the code blocks. Nothing drifts or cycles on its own.
+   */
+  var MOODS = [
+    { id: 'protocol', name: 'Protocol', h: 200, dot: 'linear-gradient(135deg,#E94B5A 50%,#27C9D8 50%)' },
+    { id: 'ocean', name: 'Ocean', h: 205 }, { id: 'dusk', name: 'Dusk', h: 262 },
+    { id: 'rose', name: 'Rose', h: 335 }, { id: 'amber', name: 'Amber', h: 34 }, { id: 'moss', name: 'Moss', h: 150 }
+  ];
+  // Older versions stored a bare hue, or "auto" for the drifting mode.
+  var OLD_MOODS = { '200': 'ocean', '265': 'dusk', '340': 'rose', '32': 'amber', '145': 'moss' };
+  function moodId() {
+    var v = null;
+    try { v = localStorage.getItem('tlp-mood'); } catch (e) {}
+    v = OLD_MOODS[v] || v;
+    return MOODS.some(function (m) { return m.id === v; }) ? v : 'protocol';
+  }
+  function applyMood() {
+    var id = moodId(), m = MOODS.filter(function (x) { return x.id === id; })[0];
+    root.setAttribute('data-mood', id);
+    root.style.setProperty('--h', String(m.h));
+    document.querySelectorAll('.sw[data-mood-id]').forEach(function (b) {
+      var on = b.getAttribute('data-mood-id') === id;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+    try { window.dispatchEvent(new CustomEvent('tlp-mood-change', { detail: { id: id, hue: m.h } })); } catch (e) {}
+  }
+  function setMood(id) {
+    try { localStorage.setItem('tlp-mood', id); } catch (e) {}
+    applyMood();
+  }
+  // Fills the page's mood row, or adds one to the shared menu.
+  function mountMoods() {
+    if (document.querySelector('.sw[data-mood-id]')) return;
+    var host = document.getElementById('themes');
+    if (!host) {
+      var tools = document.querySelector('#navPanel .navpanel-tools');
+      if (!tools) return;
+      host = document.createElement('div');
+      host.className = 'mood-row';
+      host.innerHTML = '<small>Mood</small>';
+      tools.appendChild(host);
+    }
+    MOODS.forEach(function (m) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'sw'; b.title = m.name;
+      b.setAttribute('aria-label', m.name + ' mood');
+      b.setAttribute('data-mood-id', m.id);
+      b.style.setProperty('--sw', m.dot || 'hsl(' + m.h + ' 58% 62%)');
+      b.onclick = function () { setMood(m.id); };
+      host.appendChild(b);
+    });
+    applyMood();
+  }
+  window.TLP_MOOD = { list: MOODS, get: moodId, set: setMood };
+  applyMood();
+  window.addEventListener('tlp-nav-ready', mountMoods);
+  window.addEventListener('storage', function (e) { if (e.key === 'tlp-mood') applyMood(); });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountMoods); else mountMoods();
 })();

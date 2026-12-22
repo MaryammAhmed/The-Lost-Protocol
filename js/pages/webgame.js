@@ -501,7 +501,7 @@ const done=c=>{const req=CH[c].L.filter(l=>!isBonus(l));return req.length?req.ev
 
 
 
-const MOODS=[["Ocean",200],["Dusk",265],["Rose",340],["Amber",32],["Moss",145]];let still=matchMedia('(prefers-reduced-motion:reduce)').matches||(window.TLP?TLP.FX.get():false);window.addEventListener('tlp-fx-change',e=>{still=e.detail.on||matchMedia('(prefers-reduced-motion:reduce)').matches});
+let still=matchMedia('(prefers-reduced-motion:reduce)').matches||(window.TLP?TLP.FX.get():false);window.addEventListener('tlp-fx-change',e=>{still=e.detail.on||matchMedia('(prefers-reduced-motion:reduce)').matches});
 const UI_BGS=[['auto','Node field'],['orbs','Soft orbs'],['grid','Blueprint grid'],['griddrift','Grid drift'],['stars','Starfield'],['rain','Code rain'],['aurora','Aurora'],['sunset','Sunset'],['circuit','Circuit board'],['nebula','Nebula'],['bokeh','Bokeh drift'],['none','No background']];
 const UI_SITEBGS=[['auto','Classic orbs + grid'],['stars','Starfield'],['aurora','Aurora sky'],['waves','Wave lines'],['nebula','Nebula drift'],['matrix','Digital rain'],['bokeh','Bokeh'],['orbit','Orbit nodes'],['comets','Comet shower'],['fireflies','Fireflies'],['prism','Prism'],['none','Clean flat']];
 const UI_FONTS=[['','Default'],['mono','Monospace'],['serif','Classic serif'],['round','Rounded'],['hand','Handwriting'],['cond','Condensed'],['type','Typewriter'],['eleg','Elegant'],['tech','Tech'],['play','Playful'],['gothic','Gothic'],['script','Script']];
@@ -627,24 +627,7 @@ const uiChoiceCards=(key,label,options,note)=>{
 };
 const uiBackgroundPicker=()=>'<div class="setlab">Background &amp; atmosphere</div><div class="ui-background-layout"><div class="ui-background-picker">'+uiChoiceCards('bgfx','Game background',UI_BGS,'Scenery inside missions.')+uiChoiceCards('sitebg','Site background',UI_SITEBGS,'Backdrop across menus and lessons.')+'</div><aside class="ui-site-card" aria-label="Site background preview"><div class="ui-site-art" id="uiSitePreview" data-site-bg="auto"><div class="ui-site-window"><div class="ui-site-window-top"><i></i><i></i><i></i></div><div class="ui-site-window-body"><b></b><span></span><span></span><em>PLAY</em></div></div><small>BACKDROP PREVIEW</small></div><div class="ui-site-caption"><b>One backdrop, every page</b><p>Preview the atmosphere here, then apply it to the whole site.</p></div></aside></div>';
 
-let hue=200,auto=true,tw,tweening=false,saved=null;
-try{saved=localStorage.getItem('tlp-mood')}catch(e){}
-if(saved&&saved!=='auto'){auto=false;hue=+saved}
-const setHue=h=>{hue=h;document.documentElement.style.setProperty('--h',h.toFixed(1))};
-$('#themes').insertAdjacentHTML('beforeend',MOODS.map(([n,h])=>`<button class="sw" data-v="${h}" title="${n}" aria-label="${n}" style="background:hsl(${h} 75% 58%)"></button>`).join('')+'<button class="sw auto" data-v="auto" title="Drift between moods" aria-label="Drift between moods"></button>');
-// Handle mark logic.
-function mark(){document.querySelectorAll('.sw').forEach(s=>s.classList.toggle('on',auto?s.dataset.v==='auto':s.dataset.v==String(hue)))}
-// Handle go hue logic.
-function goHue(t){cancelAnimationFrame(tw);tweening=true;const s0=hue,d=((t-s0+540)%360)-180,t0=performance.now();(function f(n){const k=Math.min(1,(n-t0)/700),e=1-Math.pow(1-k,3);setHue((s0+d*e+360)%360);if(k<1)tw=requestAnimationFrame(f);else tweening=false})(t0)}
-document.querySelectorAll('.sw').forEach(s=>s.onclick=()=>{const v=s.dataset.v;auto=v==='auto';goHue(auto?(hue+90+Math.random()*120)%360:+v);try{localStorage.setItem('tlp-mood',v)}catch(e){}mark();
-
-  pulse(s, 1.3, 200);
-  const rect = s.getBoundingClientRect();
-  burst(rect.left + rect.width/2, rect.top + rect.height/2, 10, ['var(--a)', 'var(--b)', 'var(--ok)', '#ffd36a']);
-  ringBurst(rect.left + rect.width/2, rect.top + rect.height/2, s.style.backgroundColor || 'var(--a)', 3);
-});
-setHue(hue);mark();
-setInterval(()=>{if(auto&&!still&&!tweening)setHue((hue+.6)%360)},50);
+// Mood colours live in theme.js so every page shares them.
 
 
 

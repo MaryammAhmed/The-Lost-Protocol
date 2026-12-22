@@ -52,6 +52,30 @@ body:not(.page-archives):not(.page-history) {
   --ink: #FFFFFF;
 }
 
+/* Moods: a soft accent pair replaces the crimson and cyan one. Saturation and
+   lightness stay fixed so no mood is harsher or harder to read than another. */
+:root[data-mood]:not([data-mood="protocol"]) body:not(.page-archives):not(.page-history) {
+  --a: hsl(var(--h) 62% 68%);
+  --b: hsl(calc(var(--h) + 42) 48% 70%);
+}
+:root[data-theme="light"][data-mood]:not([data-mood="protocol"]) body:not(.page-archives):not(.page-history) {
+  --a: hsl(var(--h) 58% 29%);
+  --b: hsl(calc(var(--h) + 42) 50% 31%);
+}
+.sw[data-mood-id][data-mood-id] {
+  flex: none; width: 26px !important; min-width: 26px !important; height: 26px !important; min-height: 26px !important;
+  padding: 0 !important; border: 2px solid var(--panel) !important; border-radius: 50% !important;
+  outline: 1px solid var(--line); background: var(--sw) !important; box-shadow: none !important; transform: none !important;
+}
+.sw[data-mood-id][data-mood-id].on { outline: 2px solid var(--fg); }
+.sw[data-mood-id]:focus-visible { outline: 3px solid var(--b); outline-offset: 2px; }
+.mood-row { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-top: 12px; }
+.mood-row small { margin-right: 4px; color: var(--mut); font: 600 13px var(--sans); }
+
+/* A chosen site backdrop replaces the default node field inside missions. */
+body[data-sitebg]:not([data-sitebg="auto"]):not([data-bgfx]) #ambientCanvas,
+body[data-sitebg]:not([data-sitebg="auto"])[data-bgfx="auto"] #ambientCanvas { display: none !important; }
+
 /* Technical text uses the monospaced face. */
 body:not(.page-archives):not(.page-history) code,
 body:not(.page-archives):not(.page-history) pre,

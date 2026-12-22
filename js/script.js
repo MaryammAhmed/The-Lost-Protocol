@@ -13,87 +13,9 @@ const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
  * Home page controller. * * The page is mostly atmosphere: a mood hue system that recolours the whole * site through the CSS custom property h, a code rain canvas, pointer * effects, and scroll reveals. On top of that sit the functional pieces: the * intro sequence, a tiny hash router, the today card backed by saved progress, * the install prompt, and the feedback modal (which posts to a Google Apps * Script endpoint and queues failures locally). */
 
 /* ==== Mood / appearance state ==== */
-// Each mood is a name plus a hue in degrees. The hue drives every accent colour.
-const MOODS = [["Ocean", 200], ["Dusk", 265], ["Rose", 340], ["Amber", 32], ["Moss", 145]];
-let hue = 200;
-let auto = true;
-let saved = null;
-
-// Restore the previously chosen mood. Storage can throw in private browsing,
-// so a failed read simply falls back to the drifting "auto" mode.
-try {
-    saved = localStorage.getItem('tlp-mood');
-} catch (e) {
-}
-
-if (saved && saved !== 'auto') {
-    auto = false;
-    hue = +saved;
-}
-
-// Applies a hue to the document and keeps the module level value in sync.
-// Everything visual reads h, so one write repaints the theme.
-const setHue = h => {
-    hue = h;
-    root.style.setProperty('--h', h.toFixed(1));
-};
-
-$('#themes').insertAdjacentHTML('beforeend', MOODS.map(([n, h]) => `<button class="sw" data-v="${h}" title="${n}" aria-label="${n}" style="background:hsl(${h} 75% 58%)"></button>`).join('') + '<button class="sw auto" data-v="auto" title="Drift between moods" aria-label="Drift between moods"></button>');
-
-// Reflects the current selection on the swatch buttons: in auto mode only the
-// "drift" swatch is active, otherwise the matching hue swatch is highlighted.
-function mark() {
-    $$('.sw').forEach(s => s.classList.toggle('on', auto ? s.dataset.v === 'auto' : s.dataset.v == String(hue)));
-}
-
-let tw;
-let tweening = false;
-
-// Animates the hue to a target over 700ms. The delta is wrapped into the
-// shortest arc ( 180..180) so a jump from 340 to 20 does not spin the long way
-// round the colour wheel; the cubic ease out makes the change feel soft.
-function goHue(t) {
-    cancelAnimationFrame(tw);
-    tweening = true;
-    const s0 = hue;
-    const d = ((t - s0 + 540) % 360) - 180;
-    const t0 = performance.now();
-    (function f(n) {
-        const k = Math.min(1, (n - t0) / 700);
-        const e = 1 - Math.pow(1 - k, 3);
-        setHue((s0 + d * e + 360) % 360);
-        if (k < 1) {
-            tw = requestAnimationFrame(f);
-        } else {
-            tweening = false;
-        }
-    })(t0);
-}
-
-// Wire each swatch: pick a random drift target for auto, otherwise go to the
-// swatch's hue, persist the choice, and refresh the active indicator.
-$$('.sw').forEach(s => s.onclick = () => {
-    const v = s.dataset.v;
-    auto = v === 'auto';
-    goHue(auto ? (hue + 90 + Math.random() * 120) % 360 : +v);
-    try {
-        localStorage.setItem('tlp-mood', v);
-    } catch (e) {
-    }
-    mark();
-});
-
-setHue(hue);
-mark();
-
-// Slow automatic colour drift. 50ms ticks with a 0.6 degree step give a calm,
-// continuous shift without touching layout; disabled for reduced motion or
-// while a manual tween is already running.
-setInterval(() => {
-    if (auto && !still && !tweening) {
-        setHue((hue + .6) % 360);
-    }
-}, 50);
+// Moods live in theme.js. The code rain reads the current hue.
+let hue = window.TLP_MOOD ? TLP_MOOD.list.find(m => m.id === TLP_MOOD.get()).h : 200;
+window.addEventListener('tlp-mood-change', e => { hue = e.detail.hue; });
 
 /* ==== Code rain canvas ==== */
 // One falling character per column. Columns remember their vertical position
