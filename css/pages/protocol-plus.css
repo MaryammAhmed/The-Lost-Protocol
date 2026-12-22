@@ -3260,3 +3260,106 @@ body.ly-mode #game > .col > .card.ly-resizable {
 /* Touch-friendly header mood swatches (loaded after webgame.css). */
 .top .sw { width: 26px; height: 26px; }
 @media (max-width: 620px) { .top .sw { width: 30px; height: 30px; } }
+
+/* ==========================================================================
+   Gameplay workspace: let the programming area fill its panel
+   ========================================================================== */
+body:has(#game:not([hidden])) #game > .col > .card .work {
+  display: grid;
+  grid-template-columns: minmax(130px, .72fr) minmax(0, 1.28fr);
+  align-items: stretch;
+  height: 100%;
+  min-height: 0;
+}
+
+body:has(#game:not([hidden])) .work > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+body:has(#game:not([hidden])) #pal,
+body:has(#game:not([hidden])) #area {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+body:has(#game:not([hidden])) #area { min-height: 150px; }
+
+@media (max-width: 900px) {
+  /* Leave room so the sticky command deck never hides the end of the page. */
+  body:has(#game:not([hidden])) #game { padding-bottom: 150px; }
+}
+
+/* Clear legacy named-area/sticky placement on the in-game columns. */
+body:has(#game:not([hidden])) #game > .col {
+  position: static !important;
+  grid-row: auto !important;
+  grid-column: auto !important;
+  max-height: none !important;
+}
+
+/* ==========================================================================
+   Tablet and phone play: natural flow instead of squeezed viewport rows
+   ========================================================================== */
+@media (max-width: 900px) {
+  body:has(#game:not([hidden])) .wrap {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+
+  body:has(#game:not([hidden])) #game {
+    flex: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    grid-template-rows: none !important;
+    align-content: start;
+    overflow: visible !important;
+    padding-bottom: 215px;
+  }
+
+  body:has(#game:not([hidden])) #game > .col {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  body:has(#game:not([hidden])) #game > .col > .card {
+    min-height: 170px;
+    overflow: auto;
+  }
+
+  body:has(#game:not([hidden])) #game > .col > .game-stage {
+    min-height: 270px;
+  }
+
+  body:has(#game:not([hidden])) .command-deck {
+    position: sticky;
+    bottom: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .command-deck .bar-top {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .command-deck .bar-top .btn {
+    width: 100%;
+    min-width: 0 !important;
+    min-height: 34px;
+    padding: 0 4px;
+    font-size: 10px;
+  }
+
+  .command-deck #msg {
+    max-height: 20px;
+    overflow: hidden;
+    font-size: 10px;
+  }
+}

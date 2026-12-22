@@ -3743,7 +3743,7 @@ initGameSession();
 function lyKey(){let id='guest';try{id=localStorage.getItem('tlp-avatar-owner')||'guest'}catch(e){}return 'tlp-layout-v2:'+id}
 const LY_PANELS=['learn','stage','memory','workspace'];
 const LY_PANEL_NAMES={learn:'Lesson',stage:'Stage',memory:'Memory boxes',workspace:'Blocks & script'};
-const LY_DEFAULT={order:[0,1,2],cols:[.95,1.35,1.15],panels:{learn:{col:0,pos:0,h:'m',hidden:false},stage:{col:1,pos:0,h:'m',hidden:false},memory:{col:1,pos:1,h:'s',hidden:false},workspace:{col:2,pos:0,h:'m',hidden:false}}};
+const LY_DEFAULT={order:[0,1,2],cols:[.85,1.2,1.45],panels:{learn:{col:0,pos:0,h:'m',hidden:false},stage:{col:1,pos:0,h:'m',hidden:false},memory:{col:1,pos:1,h:'s',hidden:false},workspace:{col:2,pos:0,h:'m',hidden:false}}};
 let LY=null,LY_COLS=[],LY_CARDS={},lyDrag=null,lyDragged=null,lyApplying=false,lyResizeObs=null;
 function lyLoad(){
   const out=JSON.parse(JSON.stringify(LY_DEFAULT));
