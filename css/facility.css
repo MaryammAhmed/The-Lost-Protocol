@@ -59,3 +59,7 @@ body:not(.page-archives):not(.page-history) kbd,
 body:not(.page-archives):not(.page-history) samp {
   font-family: var(--mono);
 }
+
+/* Action buttons keep their full label instead of being squeezed narrower
+   than their content. Layouts that need wrapping already allow it. */
+.btn { min-width: max-content; }

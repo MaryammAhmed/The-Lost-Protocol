@@ -1339,7 +1339,25 @@ function victoryAvatar(){
     return '<div class="victory-avatar" aria-hidden="true"><span class="'+cls+'">'+TLP_AVATAR.svg(cfg,96)+'</span></div>';
   }catch(e){return ''}
 }
-function finish(st,n){hideToast();try{localStorage.removeItem('tlp-draft')}catch(e){}try{sessionStorage.removeItem('tlp-resume')}catch(e){}try{localStorage.removeItem('tlp-bossend'+S.ci)}catch(e){}const L=CH[S.ci].L,last=S.li===L.length-1,all=CH.every(c=>!c.L||done(CH.indexOf(c)));
+// Brief, non-blocking victory flourish with a two-stage fanfare.
+function victoryFx(st){
+  try{
+    if(document.documentElement.classList.contains('reduce-fx'))return;
+    if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    const cfg=window.TLP_AVATAR?TLP_AVATAR.get():null;
+    const av=(window.TLP_AVATAR&&cfg)?TLP_AVATAR.svg(cfg,92):'';
+    const ov=document.createElement('div');
+    ov.className='victory-fx';
+    ov.setAttribute('aria-hidden','true');
+    ov.innerHTML='<div class="vf-rays"></div><div class="vf-card"><span class="vf-kick">mission clear</span><div class="vf-avatar">'+av+'</div><div class="vf-stars">'+'&#9733;'.repeat(Math.max(1,Math.min(3,st||1)))+'</div><h2>Protocol restored</h2></div>';
+    document.body.appendChild(ov);
+    snd('win');
+    setTimeout(()=>{try{snd('ach')}catch(e){}},420);
+    setTimeout(()=>ov.classList.add('out'),1200);
+    setTimeout(()=>ov.remove(),1750);
+  }catch(e){}
+}
+function finish(st,n){hideToast();victoryFx(st);try{localStorage.removeItem('tlp-draft')}catch(e){}try{sessionStorage.removeItem('tlp-resume')}catch(e){}try{localStorage.removeItem('tlp-bossend'+S.ci)}catch(e){}const L=CH[S.ci].L,last=S.li===L.length-1,all=CH.every(c=>!c.L||done(CH.indexOf(c)));
   let title='Mission complete',txt=`You used ${n} block${n>1?'s':''}. ${st===3?'Perfect, that is the tidiest solution.':'Can you solve it with fewer blocks for three stars?'}`,go='Next mission',nx=()=>play(S.ci,S.li+1);
   const curBonus=isBonus(lv()),nextIsBonus=!last&&isBonus(L[S.li+1]);
   if(last&&lv().boss){
@@ -4275,6 +4293,17 @@ function renderMiniBests(){
     if(el)el.textContent=MINI_META[kind].bestLabel(miniBestValue(kind));
   });
 }
+function miniCelebrate(text){
+  const stage=$('#miniStage');
+  if(!stage)return;
+  const el=document.createElement('div');
+  el.className='mini-clear';
+  el.innerHTML='<b>&#9733; '+seedEsc(text)+' &#9733;</b>';
+  stage.appendChild(el);
+  snd('win');
+  setTimeout(()=>el.classList.add('out'),900);
+  setTimeout(()=>el.remove(),1400);
+}
 function miniFinish(kind,value){
   const meta=MINI_META[kind],old=miniBestValue(kind);
   const better=!old||meta.better(value,old);
@@ -4328,7 +4357,7 @@ function startMemory(){
         miniLater(function(){
           a.classList.add('done');b.classList.add('done');
           up=[];lock=false;matched++;score();
-          if(matched===8){$('#miniStatus').textContent='Board cleared!';miniFinish('memory',moves)}
+          if(matched===8){$('#miniStatus').textContent='Board cleared!';miniFinish('memory',moves);miniCelebrate('Board cleared!')}
         },260);
       }else{
         miniLater(function(){a.classList.remove('up');b.classList.remove('up');up=[];lock=false},700);
@@ -4372,6 +4401,7 @@ function startReaction(){
       $('#miniScore').textContent='avg '+avg+' ms';
       $('#miniStatus').textContent='Average '+avg+' ms';
       miniFinish('reaction',avg);
+      miniCelebrate('Reflex complete!');
     }else{
       timer=miniLater(round,850);
     }
@@ -4454,7 +4484,7 @@ function startWhack(){
     if(over)return;
     left--;
     if(timer)timer.textContent=left+'s';
-    if(left<=0){over=true;holes.forEach(h=>h.classList.remove('up'));$('#miniStatus').textContent='Time!';miniFinish('whack',score);return}
+    if(left<=0){over=true;holes.forEach(h=>h.classList.remove('up'));$('#miniStatus').textContent='Time!';miniFinish('whack',score);miniCelebrate(score+' bugs blasted!');return}
     miniLater(tick,1000);
   };
   spawn();

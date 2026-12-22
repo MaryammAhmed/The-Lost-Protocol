@@ -265,7 +265,7 @@
       if (it.era !== lastEra) {
         var e = ERA_BY_ID[it.era];
         var vibe = ERA_VIBE[it.era] || ERA_VIBE.ai;
-        html += '<div class="he-era"><div class="he-era-top"><span>' + esc(e.range) + '</span><b>' + esc(e.title) + '</b></div>' +
+        html += '<div class="he-era" data-era="' + it.era + '"><div class="he-era-top"><span>' + esc(e.range) + '</span><b>' + esc(e.title) + '</b></div>' +
           '<p class="he-vibe"><b>Then:</b> ' + esc(vibe.fashion) + '. <span>Music: ' + esc(vibe.music) + '.</span></p>' +
           '<button type="button" class="era-sound" data-era-sound="' + it.era + '">&#9654; Era sound</button></div>';
         lastEra = it.era;

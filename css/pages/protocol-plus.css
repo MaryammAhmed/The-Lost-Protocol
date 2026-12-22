@@ -3417,3 +3417,89 @@ body:has(#game:not([hidden])) #game > .col {
 .hub-tab.on:hover { color: var(--ink); }
 
 .hub-tab-glow { display: none; }
+
+/* ==========================================================================
+   Victory flourish and mini-game clear banner
+   ========================================================================== */
+.victory-fx {
+  position: fixed;
+  z-index: 140;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  pointer-events: none;
+  animation: vfIn .2s ease both;
+}
+
+.victory-fx.out { animation: vfOut .5s ease forwards; }
+
+.vf-rays {
+  position: absolute;
+  width: 170vmax;
+  height: 170vmax;
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--a) 16%, transparent) 0 5deg, transparent 5deg 16deg);
+  opacity: .6;
+  -webkit-mask-image: radial-gradient(circle, #000 0 28%, transparent 62%);
+  mask-image: radial-gradient(circle, #000 0 28%, transparent 62%);
+  animation: vfSpin 12s linear infinite;
+}
+
+@keyframes vfSpin { to { transform: rotate(360deg); } }
+
+.vf-card {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  padding: 18px 32px;
+  border: 1px solid color-mix(in srgb, var(--a) 45%, var(--line));
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  box-shadow: 0 40px 100px -50px #000;
+  text-align: center;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  animation: vfPop .55s cubic-bezier(.2, 1.4, .4, 1) both;
+}
+
+.vf-kick { color: var(--a); font: 800 9px var(--sans); letter-spacing: .2em; text-transform: uppercase; }
+.vf-avatar { display: grid; width: 98px; height: 98px; place-items: center; }
+.vf-avatar svg { width: 92px; height: 92px; animation: vfBob 1.6s ease-in-out infinite; }
+.vf-stars { color: #fbbf24; font-size: 22px; letter-spacing: 4px; text-shadow: 0 0 18px #fbbf24; }
+.vf-card h2 { margin: 0; font: 800 clamp(20px, 3vw, 28px) var(--serif); }
+
+@keyframes vfIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes vfOut { to { opacity: 0; } }
+@keyframes vfPop { from { opacity: 0; transform: scale(.7) rotate(-4deg); } to { opacity: 1; transform: none; } }
+@keyframes vfBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+
+.mini-stage { position: relative; }
+
+.mini-clear {
+  position: absolute;
+  inset: auto 0 18% 0;
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+  animation: mcIn .45s cubic-bezier(.2, 1.5, .4, 1) both;
+}
+
+.mini-clear b {
+  padding: 7px 16px;
+  border: 1px solid color-mix(in srgb, #fbbf24 55%, var(--line));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
+  color: #fbbf24;
+  font: 800 14px var(--serif);
+  letter-spacing: .05em;
+  text-shadow: 0 0 20px color-mix(in srgb, #fbbf24 50%, transparent);
+}
+
+.mini-clear.out { animation: mcOut .4s forwards; }
+@keyframes mcIn { from { opacity: 0; transform: translateY(12px) scale(.85); } to { opacity: 1; transform: none; } }
+@keyframes mcOut { to { opacity: 0; transform: translateY(-10px) scale(.96); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .victory-fx, .vf-card, .vf-avatar svg, .vf-rays, .mini-clear { animation: none !important; }
+}
