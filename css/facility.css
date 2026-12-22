@@ -52,6 +52,30 @@ body:not(.page-archives):not(.page-history) {
   --ink: #FFFFFF;
 }
 
+/* Moods: a soft accent pair replaces the crimson and cyan one. Saturation and
+   lightness stay fixed so no mood is harsher or harder to read than another. */
+:root[data-mood]:not([data-mood="protocol"]) body:not(.page-archives):not(.page-history) {
+  --a: hsl(var(--h) 62% 68%);
+  --b: hsl(calc(var(--h) + 42) 48% 70%);
+}
+:root[data-theme="light"][data-mood]:not([data-mood="protocol"]) body:not(.page-archives):not(.page-history) {
+  --a: hsl(var(--h) 58% 29%);
+  --b: hsl(calc(var(--h) + 42) 50% 31%);
+}
+.sw[data-mood-id][data-mood-id] {
+  flex: none; width: 26px !important; min-width: 26px !important; height: 26px !important; min-height: 26px !important;
+  padding: 0 !important; border: 2px solid var(--panel) !important; border-radius: 50% !important;
+  outline: 1px solid var(--line); background: var(--sw) !important; box-shadow: none !important; transform: none !important;
+}
+.sw[data-mood-id][data-mood-id].on { outline: 2px solid var(--fg); }
+.sw[data-mood-id]:focus-visible { outline: 3px solid var(--b); outline-offset: 2px; }
+.mood-row { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-top: 12px; }
+.mood-row small { margin-right: 4px; color: var(--mut); font: 600 13px var(--sans); }
+
+/* A chosen site backdrop replaces the default node field inside missions. */
+body[data-sitebg]:not([data-sitebg="auto"]):not([data-bgfx]) #ambientCanvas,
+body[data-sitebg]:not([data-sitebg="auto"])[data-bgfx="auto"] #ambientCanvas { display: none !important; }
+
 /* Technical text uses the monospaced face. */
 body:not(.page-archives):not(.page-history) code,
 body:not(.page-archives):not(.page-history) pre,
@@ -63,3 +87,41 @@ body:not(.page-archives):not(.page-history) samp {
 /* Action buttons keep their full label instead of being squeezed narrower
    than their content. Layouts that need wrapping already allow it. */
 .btn { min-width: max-content; }
+
+/* Live play: invites, lobby, countdown, partner's blocks and admin challenges. */
+.live-invite {
+  position: fixed; z-index: 2000; right: 16px; bottom: 16px; display: grid; gap: 12px; width: min(340px, calc(100vw - 32px));
+  padding: 16px; border: 1px solid var(--a); border-radius: 14px; background: var(--panel); color: var(--fg); font: 500 15px/1.45 var(--sans);
+  box-shadow: 0 18px 50px -18px #000;
+}
+.li-go, .live-row, .live-friends { display: flex; flex-wrap: wrap; gap: 10px; }
+.live-row, .live-friends { justify-content: center; }
+.live-friends { margin-bottom: 16px; }
+.live-friends:empty { display: none; }
+.live-ov .live-row { margin-top: 14px; }
+.live-ov .cp-player small { font-size: 13px; line-height: 1.4; }
+.live-ov .cp-card p { font-size: 15px; }
+.live-ov { background: color-mix(in srgb, var(--bg) 94%, transparent); }
+.cp-card .live-count { margin: 0; font-size: clamp(56px, 14vw, 104px); }
+.live-peek { margin: 0 0 12px; padding: 10px 14px; font: 500 14px/1.5 var(--sans); }
+.live-peek summary { cursor: pointer; font-weight: 600; }
+.live-peek ol { max-height: 150px; margin: 8px 0 0; padding: 0; overflow: auto; list-style: none; }
+.live-peek li { padding-left: calc(var(--d, 0) * 16px); color: var(--mut); }
+.live-banner {
+  position: fixed; z-index: 1900; top: 158px; left: 50%; display: grid; gap: 2px; width: max-content; max-width: calc(100vw - 32px); padding: 12px 22px;
+  translate: -50% 0; border: 1px solid var(--b); border-radius: 12px; background: var(--panel); color: var(--fg); font: 600 17px/1.35 var(--sans); text-align: center;
+}
+.live-banner small { color: var(--b); font: 600 13px var(--sans); }
+.track .ghost[hidden] { display: none; }
+#pal.mirrored { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+#pal.mirrored .blk { align-self: stretch; }
+html[data-theme="light"] .mb-mod { border-color: var(--line); background: var(--panel); color: var(--fg); }
+.lg-room { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.lg-boards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin: 14px 0; }
+.lg-board { padding: 14px; border: 1px solid var(--line); border-radius: 12px; }
+.lg-track { display: grid; grid-template-columns: repeat(9, 1fr); gap: 3px; margin: 10px 0; }
+.lg-track i { display: grid; aspect-ratio: 1; place-items: center; border: 1px solid var(--line); border-radius: 5px; color: var(--mut); font: 600 12px var(--sans); }
+.lg-track i.on { border-color: var(--a); background: var(--a); color: var(--ink); }
+.lg-board ol { min-height: 120px; max-height: 240px; margin: 0; padding: 0; overflow: auto; font: 500 14px/1.6 var(--mono, monospace); list-style: none; }
+.lg-board li { padding-left: calc(var(--d, 0) * 16px); }
+.lg-cmds { display: flex; flex-wrap: wrap; gap: 8px; }

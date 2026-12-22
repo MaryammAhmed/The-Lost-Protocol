@@ -11,23 +11,24 @@
 <meta name="theme-color" content="#080d16">
 <title>The Lost Protocol · Play</title>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,800;1,9..144,800&family=DM+Sans:wght@400;500;700&family=Caveat:wght@600&display=swap" rel="stylesheet">
-<script src="js/theme.js?v=60"></script>
+<script src="js/theme.js?v=61"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/config.js?v=15"></script>
 <script src="js/tlp-auth.js?v=22"></script>
 <script src="js/story.js?v=13"></script>
-<script src="js/tlp-common.js?v=60"></script>
-<script src="js/tlp-presence.js?v=26"></script>
+<script src="js/tlp-common.js?v=61"></script>
+<script src="js/tlp-presence.js?v=27"></script>
+<script src="js/tlp-live.js?v=61"></script>
 <script src="js/streak.js?v=14"></script>
 <script src="js/music.js?v=13"></script>
-<link rel="stylesheet" href="css/style.css?v=60">
+<link rel="stylesheet" href="css/style.css?v=61">
 <link rel="stylesheet" href="css/pages/wheel.css?v=10">
 <link rel="stylesheet" href="css/pages/webgame.css?v=60">
 <link rel="stylesheet" href="css/pages/explainers.css?v=15">
 <link rel="stylesheet" href="css/premium.css?v=60">
-<link rel="stylesheet" href="css/pages/protocol-plus.css?v=40">
-<link rel="stylesheet" href="css/facility.css?v=2">
-<link rel="stylesheet" href="css/pages/game-layout.css?v=60">
+<link rel="stylesheet" href="css/pages/protocol-plus.css?v=61">
+<link rel="stylesheet" href="css/facility.css?v=61">
+<link rel="stylesheet" href="css/pages/game-layout.css?v=61">
 </head>
 <body data-music="g710" data-activity="Playing the game">
 <canvas id="ambientCanvas" style="position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:0"></canvas>
@@ -149,7 +150,7 @@
       <section class="home-feat" aria-labelledby="hfMultiTitle">
         <span class="hf-kicker">Multiplayer</span>
         <h2 id="hfMultiTitle">Grab a friend</h2>
-        <p>Co-op or duel on one device.</p>
+        <p>Co-op or duel, online or on one device.</p>
         <div class="hf-row"><button class="btn ghost sm" id="hfCoop" type="button">Co-op</button><button class="btn ghost sm" id="hfDuel" type="button">Duel</button></div>
       </section>
       <section class="home-feat" aria-labelledby="hfRewTitle">
@@ -204,10 +205,10 @@
     </div>
     <div id="multiView" class="menu-view" role="tabpanel" aria-labelledby="tabMulti" hidden>
     <section class="multi-hub" aria-labelledby="multiTitle">
-      <div class="multi-head"><span class="hand">shared protocol</span><h2 id="multiTitle">Multiplayer</h2><p>Play together on one device, then jump into the social hub.</p></div>
+      <div class="multi-head"><span class="hand">shared protocol</span><h2 id="multiTitle">Multiplayer</h2><p>Play live with a friend, or share one device.</p></div>
       <div class="multi-grid">
-        <button class="multi-card" id="multiCoop" type="button"><span class="mc-ico" aria-hidden="true">&#129309;</span><b>Co-op Protocol</b><small>Pass and play, three rounds, shared hearts.</small><span class="mc-go">Start co-op &#8594;</span></button>
-        <button class="multi-card" id="multiDuel" type="button"><span class="mc-ico" aria-hidden="true">&#9876;</span><b>Duel Protocol</b><small>Same puzzle, two players, highest score wins.</small><span class="mc-go">Challenge a friend &#8594;</span></button>
+        <button class="multi-card" id="multiCoop" type="button"><span class="mc-ico" aria-hidden="true">&#129309;</span><b>Co-op Protocol</b><small>Solve three rounds together, live, with shared hearts.</small><span class="mc-go">Start co-op &#8594;</span></button>
+        <button class="multi-card" id="multiDuel" type="button"><span class="mc-ico" aria-hidden="true">&#9876;</span><b>Duel Protocol</b><small>Same puzzles, same clock, live. Highest score wins.</small><span class="mc-go">Challenge a friend &#8594;</span></button>
         <a class="multi-card" href="friends.html"><span class="mc-ico" aria-hidden="true">&#128101;</span><b>Friends</b><small>Requests, presence, chat and co-op invites.</small><span class="mc-go">Open friends &#8594;</span></a>
         <a class="multi-card" href="leaderboard.html"><span class="mc-ico" aria-hidden="true">&#127942;</span><b>Leaderboards</b><small>Individual and co-op rankings.</small><span class="mc-go">View boards &#8594;</span></a>
         <button class="multi-card" id="multiComms" type="button"><span class="mc-ico" aria-hidden="true">&#127908;</span><b>Live Comms</b><small>Team-only voice with friends on other devices.</small><span class="mc-go">Open voice &#8594;</span></button>
@@ -327,7 +328,7 @@
   <div class="comms-head"><div><span class="hand">team voice</span><h2 id="commsTitle">Live Comms</h2></div><button type="button" class="tt-close" id="commsClose" aria-label="Close Live Comms">&times;</button></div>
   <p class="comms-note">Team-only voice. Everyone who joins the same room code hears only that room. Nothing is recorded.</p>
   <div class="comms-join">
-    <label class="seed-field"><span>Room code</span><input id="commsRoom" maxlength="8" placeholder="e.g. R067" autocomplete="off" spellcheck="false"></label>
+    <label class="seed-field"><span>Room code</span><input id="commsRoom" maxlength="24" placeholder="e.g. R067" autocomplete="off" spellcheck="false"></label>
     <button class="btn" id="commsJoin" type="button">Join voice</button>
     <button class="btn ghost" id="commsLeave" type="button" hidden>Leave</button>
   </div>
@@ -355,7 +356,6 @@
   <button class="cd-btn" id="commsDockMute" type="button" aria-label="Mute microphone">&#127908;</button>
   <button class="cd-btn cd-leave" id="commsDockLeave" type="button" aria-label="Leave voice">Leave</button>
 </div>
-<div class="call-toast" id="callToast" hidden role="status" aria-live="polite"></div>
 
 <div class="modal" id="briefModal" hidden><div class="pan brief-pan" role="dialog" aria-modal="true" aria-labelledby="briefTitle">
   <span class="hand" id="briefKicker">Mission briefing</span>
@@ -369,12 +369,13 @@
 
 <script src="js/explainers.js?v=15"></script>
 <script src="js/tlp-wotd.js?v=16"></script>
-<script src="js/tlp-arabic.js?v=53"></script>
+<script src="js/tlp-arabic.js?v=61"></script>
 <script src="js/tlp-avatar.js?v=33"></script>
 <script src="js/tlp-economy.js?v=60"></script>
 <script src="js/tlp-lifeline.js?v=13"></script>
 <script src="js/tlp-extras.js?v=13"></script>
 <script src="js/tlp-seeded.js?v=1"></script>
-<script src="js/pages/webgame.js?v=60"></script>
+<script src="js/pages/webgame.js?v=61"></script>
+<script src="js/pages/live-match.js?v=61"></script>
 </body>
 </html>

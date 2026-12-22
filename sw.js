@@ -5,7 +5,7 @@
  * offline fallback, and serves cached scripts and styles with revalidation.
  */
 
-const CACHE = 'tlp-2026-12-22-ui-v12';
+const CACHE = 'tlp-2026-12-22-ui-v13';
 const CDN = /^https:\/\/(fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net)\//;
 const SHELL = [
   'index.html', 'webgame.html', 'bonus.html', 'auth.html', 'parent.html',
@@ -23,12 +23,12 @@ const SHELL = [
   'css/pages/explainers.css', 'css/pages/privacy.css', 'css/pages/progress.css', 'css/pages/wheel.css',
   'js/config.js', 'js/explainers.js', 'js/music.js', 'js/password.js',
   'js/script.js', 'js/story.js', 'js/streak.js', 'js/theme.js', 'js/tlp-auth.js',
-  'js/tlp-common.js', 'js/tlp-presence.js', 'js/tlp-chat.js', 'js/tlp-arabic.js', 'js/tlp-avatar.js', 'js/tlp-economy.js',
+  'js/tlp-common.js', 'js/tlp-presence.js', 'js/tlp-live.js', 'js/tlp-chat.js', 'js/tlp-arabic.js', 'js/tlp-avatar.js', 'js/tlp-economy.js',
   'js/tlp-lifeline.js', 'js/tlp-look.js', 'js/tlp-background.js', 'js/tlp-wotd.js', 'js/tlp-extras.js',
   'js/vendor/qrcode.js',
   'js/pages/admin.js', 'js/pages/auth.js', 'js/pages/bonus.js',
   'js/pages/friends.js', 'js/pages/leaderboard.js',
-  'js/pages/parent.js', 'js/pages/progress.js', 'js/pages/webgame.js',
+  'js/pages/parent.js', 'js/pages/progress.js', 'js/pages/webgame.js', 'js/pages/live-match.js',
   'js/pages/tutor.js', 'js/pages/archives.js', 'js/pages/history.js', 'js/tlp-seeded.js',
   'assets/brand/icon.svg', 'assets/brand/icon-192.png',
   'assets/brand/icon-512.png', 'assets/brand/maskable-512.png',

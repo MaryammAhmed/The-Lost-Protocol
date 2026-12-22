@@ -2137,12 +2137,8 @@ html.reduce-fx .av-moon .av-svg, html.reduce-fx .av-fire .av-svg { animation: no
 
 
 #siteBgCanvas{position:fixed;inset:0;z-index:0;pointer-events:none}
-body.sbg-aurora #ambOrbs i{opacity:.32;filter:blur(95px) saturate(1.5);animation-duration:24s,32s}
-body.sbg-aurora #ambOrbs{filter:hue-rotate(0deg);animation:bgAuroraHueSite 30s linear infinite}
-@keyframes bgAuroraHueSite{0%{filter:hue-rotate(0deg)}50%{filter:hue-rotate(70deg)}100%{filter:hue-rotate(0deg)}}
 body.sbg-none #ambOrbs,body.sbg-none #bgGrid,body.sbg-none #siteBgCanvas{display:none!important}
-html.reduce-fx #siteBgCanvas,html.reduce-fx body.sbg-aurora #ambOrbs{display:none!important}
-@media (prefers-reduced-motion:reduce){#siteBgCanvas{display:none!important}}
+/* With reduced motion the canvas stays, showing one still frame. */
 
 #siteBgBtn.floating{position:fixed;left:12px;bottom:calc(56px + env(safe-area-inset-bottom,0px));z-index:40}
 #siteBgBtn{min-height:34px;padding:6px 14px;border-radius:999px;border:1px solid var(--line,rgba(255,255,255,.2));background:color-mix(in srgb,var(--bg,#0b0f14) 80%,transparent);color:var(--fg,#f3efe8);font:600 12px var(--sans,system-ui,sans-serif);cursor:pointer;backdrop-filter:blur(8px)}
