@@ -3363,3 +3363,46 @@ body:has(#game:not([hidden])) #game > .col {
     font-size: 10px;
   }
 }
+
+/* ==========================================================================
+   Full-screen step-by-step briefing
+   ========================================================================== */
+.lesson-back {
+  position: fixed;
+  inset: 0;
+  z-index: 124;
+  background: rgba(4, 7, 12, .74);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.lesson-back[hidden] { display: none !important; }
+
+#learn.lesson-full {
+  position: fixed;
+  inset: 14px;
+  z-index: 125;
+  width: auto !important;
+  height: auto !important;
+  max-height: none !important;
+  overflow: auto;
+  column-count: 2;
+  column-gap: 30px;
+  padding: 26px 32px 32px;
+  border: 1px solid color-mix(in srgb, var(--a) 40%, var(--line));
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--bg) 97%, #0a111c);
+  box-shadow: 0 50px 120px -50px #000;
+}
+
+#learn.lesson-full > * { break-inside: avoid; }
+#learn.lesson-full h2 { margin: 6px 0 10px; font-size: clamp(22px, 3vw, 34px); column-span: all; }
+#learn.lesson-full .sec-art { max-height: 120px; column-span: all; }
+#learn.lesson-full .ex { max-height: none; overflow: visible; }
+#learn.lesson-full .goals { display: grid; gap: 5px; }
+#learn.lesson-full .lesson-expand { position: sticky; top: 0; z-index: 2; }
+
+@media (max-width: 700px) {
+  #learn.lesson-full { inset: 8px; column-count: 1; padding: 18px 15px 24px; }
+  #learn.lesson-full .sec-art { max-height: 70px; }
+}

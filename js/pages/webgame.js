@@ -649,7 +649,31 @@ setInterval(()=>{if(auto&&!still&&!tweening)setHue((hue+.6)%360)},50);
 // Handle hud logic.
 function hud(){$('#pn').textContent=S.name;$('#sc').textContent=score();setLight()}
 // Loads and starts a specific chapter and mission level.
+// Expands the lesson into a full-screen two-column briefing so every step is
+// visible at once instead of scrolling inside the narrow workspace panel.
+function setLessonFull(open){
+  const card=$('#learn'),back=$('#lessonBack'),btn=$('#lessonExpand');
+  if(!card)return;
+  const isFull=card.classList.contains('lesson-full');
+  if(open&&!isFull){
+    card._home={parent:card.parentElement,next:card.nextSibling};
+    document.body.appendChild(card);
+  }
+  card.classList.toggle('lesson-full',open);
+  if(!open&&card._home&&card._home.parent){
+    card._home.parent.insertBefore(card,card._home.next);
+    card._home=null;
+  }
+  if(back)back.hidden=!open;
+  if(btn){btn.textContent=open?'Close briefing':'Expand briefing';btn.setAttribute('aria-expanded',String(open))}
+  document.body.classList.toggle('lesson-open',open);
+  if(open&&card.scrollTo)card.scrollTo(0,0);
+}
+function toggleLessonFull(){const card=$('#learn');if(card)setLessonFull(!card.classList.contains('lesson-full'))}
+function closeLessonFull(){setLessonFull(false)}
+{const _lb=$('#lessonBack');if(_lb)_lb.addEventListener('click',closeLessonFull);document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('lesson-open')){e.preventDefault();closeLessonFull()}})}
 function play(c,l,k){stopNarration();stopBossClock();stopMissionTimer();lastTrace=[];traceFull=false;S._skipActCine=!!window.__skipActCine;window.__skipActCine=false;try{if(!modeRun)sessionStorage.setItem('tlp-resume',JSON.stringify({c:c,l:l}))}catch(e){}S.ci=c;S.li=l;S.script=[];S.hint=0;S.lastPts=0;S.runT0=0;if(lv().boss)bossRound(k);try{const d=JSON.parse(localStorage.getItem('tlp-draft')||'null');if(!k&&d&&d.k===PATH+'-'+DIFF+'-'+c+'-'+l&&Array.isArray(d.s)){S.script=d.s;S.hint=typeof d.h==='number'?d.h:0;S.id=Math.max(S.id,...(function m(a){return a.flatMap(b=>[b.id,...m(b.c),...m(b.e||[])])})(d.s),0)}}catch(e){}if(!S.script.length&&lv().start)S.script=lv().start();$('#menu').hidden=true;$('#game').hidden=false;$('#game').classList.remove('level-enter');void $('#game').offsetWidth;$('#game').classList.add('level-enter');setTimeout(()=>$('#game').classList.remove('level-enter'),760);document.body.dataset.sec=GENLV?0:Math.max(0,SEC.findIndex(s=>s.ch.includes(c)||s.boss===c));track.dataset.sk=Math.random()*4|0;{const _lg=lv();track.style.setProperty('--p','0');track.style.setProperty('--g',_lg.goal!=null?_lg.goal:-5);}const firstTour=!GENLV&&!lv().boss&&!tourSeen();if(firstTour)setTimeout(()=>runTour(),320);else if(!GENLV&&pref('guide',true)&&!lv().boss)setTimeout(coachInit,0);$('#exit').hidden=false; buddySay(lv().boss?'Guardian ahead. Stay sharp!':'New mission. Let\'s restore the protocol.',lv().boss?'worried':'');$('#res').hidden=true; const L=lv();$('#learn').innerHTML=lessonCard(L,c);mountLesson(c);$('#nar').onclick=narrate;
+  {const _le=$('#lessonExpand');if(_le)_le.onclick=toggleLessonFull}
   $('#learn').style.animation='none';void $('#learn').offsetWidth;$('#learn').style.animation='';storyBrief();
   layout();track.classList.toggle('fog',DIFF==='pro'&&!!mazeP);tp('--g',L.goal?L.goal:-5);
   $('#pal').innerHTML=L.allow.map(t=>`<div class="blk pal ${t}" draggable="true" data-new="${t}" tabindex="0" role="button" aria-label="Add ${NAMES[t]} to the end of the script">${NAMES[t]}</div>`).join('');
@@ -1545,7 +1569,7 @@ function initBinaryLab(){
   binaryArabicDraw=draw;draw();
 }
 // Handle lesson card logic.
-function lessonCard(L,c){const gen=!!(L.gen||GENLV);const ex=(!L.boss&&!gen&&window.TLP_EXPLAIN)?TLP_EXPLAIN.html(c):'';const sub=L.genSub!=null?L.genSub:((window.TLP_SEEDED&&TLP_SEEDED.familyNames[L.family])||'Seeded');const hand=gen?`<span class="hand">${L.genLabel||(modeRun?modeRun.title:'Challenge')} · ${sub}</span>`:`<span class="hand">${CH[c].n} · ${CH[c].t}</span>`;return `${S.li===0&&!gen?sectionArt(c):''}${hand}<span class="diff">${L.df}</span><h2>${L.t}</h2>${ex}<p>${L.learn}</p>${gen?'':binaryLab(c)}<div class="mis"><b>Mission:</b> ${L.mis}</div><button class="btn ghost sm" id="nar">Narrate lesson</button><ul class="goals" id="goals"></ul>`}
+function lessonCard(L,c){const gen=!!(L.gen||GENLV);const ex=(!L.boss&&!gen&&window.TLP_EXPLAIN)?TLP_EXPLAIN.html(c):'';const sub=L.genSub!=null?L.genSub:((window.TLP_SEEDED&&TLP_SEEDED.familyNames[L.family])||'Seeded');const hand=gen?`<span class="hand">${L.genLabel||(modeRun?modeRun.title:'Challenge')} · ${sub}</span>`:`<span class="hand">${CH[c].n} · ${CH[c].t}</span>`;return `${S.li===0&&!gen?sectionArt(c):''}${hand}<span class="diff">${L.df}</span><h2>${L.t}</h2>${ex}<p>${L.learn}</p>${gen?'':binaryLab(c)}<div class="mis"><b>Mission:</b> ${L.mis}</div><button class="btn ghost sm" id="nar">Narrate lesson</button><button class="btn ghost sm lesson-expand" id="lessonExpand" type="button" aria-expanded="false">Expand briefing</button><ul class="goals" id="goals"></ul>`}
 // Handle mount lesson logic.
 function mountLesson(c){const f=$('#ex');if(f&&window.TLP_EXPLAIN)TLP_EXPLAIN.mount(f,c);initBinaryLab()}
 // Handle narration label logic.
