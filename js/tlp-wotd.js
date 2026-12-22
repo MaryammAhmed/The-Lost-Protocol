@@ -1,7 +1,28 @@
+/*
+ * Module: Word of the Day Programming Glossary
+ * Rotates through 150 handcrafted computer science terms by day of year,
+ * rendering phonetic guides, origins, definitions, and code examples, and
+ * rebuilding active cards when the Arabic view state changes.
+ */
+
 (function () {
   'use strict';
   if (window.TLP_WOTD) return;
 
+  /* 
+ WORD TABLE (programming glossary)
+ Each entry is one glossary record:
+ w, the term
+ ph, a plain English pronunciation hint
+ type, part of speech
+ orig, etymology / language of origin
+ who, who coined or popularised it, with a year where known
+ def, a learner friendly definition
+ ex, one example sentence
+ The AR table further down mirrors this array by index rather than by id,
+ so entries must only ever be appended at the end (never reordered or
+ removed) or the Arabic cards would drift out of sync.
+ */
   var WORDS = [
     { w: 'Algorithm',    ph: 'AL-go-rith-um',  type: 'noun',      orig: 'Arabic → Latin',   who: 'Named after 9th-century mathematician Al-Khwarizmi (محمد بن موسى الخوارزمي)',      def: 'A step-by-step set of instructions that solves a problem or completes a task.',                     ex: 'A recipe is an algorithm — follow every step in order and you get the dish.' },
     { w: 'Bug',          ph: 'bug',             type: 'noun',      orig: 'English slang',    who: 'Popularised by Grace Hopper in 1947 when a moth was found in a Harvard relay',       def: 'An error or flaw in a program that causes it to behave in an unexpected way.',                    ex: 'The score counter had a bug — it added points even when you missed.' },
@@ -155,6 +176,13 @@
     { w: 'Enumeration',  ph: 'ih-nyoo-muh-RAY-shun',  type: 'noun',      orig: 'Latin "enumeratio"', who: 'Formalised as the enum type in Pascal by Niklaus Wirth, 1970',              def: 'A named set of related constant values — a fixed list of options.',                                 ex: 'An enum for CardSuit has exactly four values: CLUBS, DIAMONDS, HEARTS, SPADES.' }
   ];
 
+  /* 
+ ARABIC WORD TABLE
+ Index aligned with WORDS above: AR[i] holds the Arabic definition,
+ origin note and example for WORDS[i]. Entries are partial objects so a
+ word can have only a definition, and cardHTML() falls back to English for
+ any missing field. Never reorder this table independently of WORDS.
+ */
   var AR = [
     { d: 'مجموعة تعليمات مرتبة تحل مشكلة أو تنجز مهمة.', o: 'العربية ← اللاتينية — سُمّيت على اسم عالم الرياضيات في القرن التاسع محمد بن موسى الخوارزمي.', e: 'الوصفة خوارزمية: اتبع كل خطوة بالترتيب لتحصل على الطبق.' },
     { d: 'خطأ أو عيب في البرنامج يجعله يتصرف بطريقة غير متوقعة.', o: 'من العامية الإنجليزية — اشتهر المصطلح بفضل Grace Hopper عام 1947 عند العثور على فراشة داخل مرحّل في Harvard.', e: 'كان في عدّاد النقاط خطأ: كان يضيف النقاط حتى عندما أخطأت.' },
@@ -308,8 +336,13 @@
     { d: 'مجموعة مسماة من القيم الثابتة المرتبطة؛ قائمة خيارات ثابتة.', o: 'من اللاتينية enumeratio — رُسّمت كنوع enum في Pascal لدى Niklaus Wirth عام 1970.', e: 'Enum لـCardSuit له أربع قيم فقط: CLUBS وDIAMONDS وHEARTS وSPADES.' }
   ];
 
+  // Selectors whose cards have been mounted. Kept so the Arabic toggle can
+  // re render every visible card without the caller passing selectors again.
   var mounted = [];
 
+  // Index of the current day within the year (1 January = 1). Built from local
+  // midnight instead of Date#getDayOfYear because that API does not exist, and
+  // from local time so the "word of the day" flips at the learner's midnight.
   function dayOfYear() {
     var now = new Date();
     var start = new Date(now.getFullYear(), 0, 0);
@@ -317,10 +350,14 @@
     return Math.floor(diff / 86400000);
   }
 
+  // Picks the word for the current local date. The modulo keeps the rotation
+  // stable for a whole day and wraps safely at the end of the table; the 1
+  // converts day of year (1 based) into the array's 0 based index.
   function today() {
     return WORDS[(dayOfYear() - 1 + WORDS.length) % WORDS.length];
   }
 
+  // Renders the current block script into the workspace drop zone.
   function render(selector) {
     var el = document.querySelector(selector);
     if (!el || el.dataset.wotdDismissed === '1') return;
@@ -331,6 +368,11 @@
     if (btn) btn.onclick = function () { el.style.display = 'none'; el.dataset.wotdDismissed = '1'; try { localStorage.setItem('tlp-wotd-seen', new Date().toDateString()); } catch (e) {} };
   }
 
+  // Builds the full card markup for one glossary entry. When Arabic is active
+  // the definition/origin/example get extra RTL <div>s; those carry dir="rtl"
+  // and lang="ar" so the browser picks correct shaping and punctuation, while
+  // the English fields stay LTR. Arabic is optional per field, so missing
+  // translations simply render the English only card.
   function cardHTML(w) {
     var ar = AR[WORDS.indexOf(w)] || {};
     var on = window.TLP_ARABIC && window.TLP_ARABIC.isActive();
@@ -347,8 +389,12 @@
       '</div>';
   }
 
+  // Re render every mounted card when the Arabic toggle changes, so the extra
+  // RTL blocks appear or disappear without a page reload. mounted holds
+  // selectors (not nodes) because a page can replace its card container.
   window.addEventListener('tlp-arabic-change', function () { mounted.forEach(render); });
 
+  // Escapes HTML special characters to prevent XSS in rendered templates.
   function esc(t) {
     return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) {
       return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
@@ -361,7 +407,7 @@
     '@keyframes wotdIn{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:none}}',
     '.wotd-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}',
     '.wotd-label{font:700 11px var(--sans,system-ui);letter-spacing:.12em;text-transform:uppercase;color:var(--a,#5ac8e8)}',
-    '.wotd-dismiss{border:0;background:none;color:var(--mut,#aab);cursor:pointer;font-size:14px;padding:2px 6px;border-radius:6px;transition:color .15s}',
+    '.wotd-dismiss{border:0;background:none;color:var(--mut,#aab);cursor:pointer;font-size:16px;padding:8px 10px;border-radius:8px;transition:color .15s}',
     '.wotd-dismiss:hover{color:var(--fg,#f3efe8)}',
     '.wotd-word{font:800 clamp(22px,4vw,30px) var(--serif,"Fraunces",Georgia,serif);font-style:italic;color:var(--fg,#f3efe8);line-height:1.1;margin-bottom:4px}',
     '.wotd-ph{font:400 14px var(--sans,system-ui);color:var(--mut,#aab);font-style:normal}',
@@ -380,5 +426,6 @@
     document.head.appendChild(st);
   }
 
+  // Expose the module public API on window.
   window.TLP_WOTD = { today: today, render: render, cardHTML: cardHTML, words: WORDS };
 })();

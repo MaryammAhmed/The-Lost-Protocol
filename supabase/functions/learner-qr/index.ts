@@ -1,4 +1,12 @@
 // deno-lint-ignore-file
+
+/*
+ * Edge Function: Temporary QR Sign In Token Service
+ * Mints single use 32 byte tokens hashed with SHA 256 and a 10 minute
+ * expiration for parent managed learners, and exchanges scanned codes for
+ * one time Supabase magic links with atomic single use claiming.
+ */
+
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const CORS = {
@@ -6,6 +14,7 @@ const CORS = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
+// Construct a JSON HTTP response with CORS headers.
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 
 const TTL_MS = 10 * 60 * 1000;
@@ -15,12 +24,15 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CODE = /^[A-Za-z0-9_-]{40,64}$/;
 
 const enc = new TextEncoder();
+// Encode random token bytes as unpadded URL safe base64.
 const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+// Generate a cryptographically random 32 byte sign in token.
 const newCode = () => {
   const bytes = new Uint8Array(32);
   crypto.getRandomValues(bytes);
   return b64url(bytes);
 };
+// Compute the SHA 256 hex digest of a raw QR sign in token.
 const hashCode = async (code: string) => {
   const digest = await crypto.subtle.digest("SHA-256", enc.encode(code));
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");

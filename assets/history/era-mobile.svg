@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" role="img" aria-label="2000s glossy magazine illustration of a touchscreen phone, headphones and a flip phone">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a1350"/><stop offset=".55" stop-color="#6d2a8f"/><stop offset="1" stop-color="#e1569b"/></linearGradient>
+    <linearGradient id="phone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6f7fb"/><stop offset="1" stop-color="#b9c0d6"/></linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <radialGradient id="haze" cx=".5" cy=".4" r=".7"><stop offset="0" stop-color="#ffd7f2" stop-opacity=".55"/><stop offset="1" stop-color="#ffd7f2" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="800" height="450" fill="url(#bg)"/>
+  <circle cx="410" cy="210" r="200" fill="url(#haze)"/>
+  <g opacity=".6" stroke="#ffd7f2" stroke-width="1.4" fill="none"><circle cx="410" cy="210" r="150"/><circle cx="410" cy="210" r="186"/></g>
+  <g transform="translate(330 66)">
+    <rect x="0" y="0" width="164" height="318" rx="30" fill="url(#phone)" stroke="#2a1350" stroke-width="5"/>
+    <rect x="12" y="26" width="140" height="262" rx="18" fill="#1a1030"/>
+    <rect x="58" y="10" width="48" height="9" rx="5" fill="#7a7f96"/>
+    <rect x="70" y="296" width="24" height="24" rx="12" fill="#7a7f96" stroke="#2a1350" stroke-width="3"/>
+    <g>
+      <rect x="22" y="40" width="34" height="34" rx="9" fill="#ff5ec4"/><rect x="63" y="40" width="34" height="34" rx="9" fill="#fbbf24"/><rect x="104" y="40" width="34" height="34" rx="9" fill="#38e8c8"/>
+      <rect x="22" y="81" width="34" height="34" rx="9" fill="#a3e635"/><rect x="63" y="81" width="34" height="34" rx="9" fill="#60a5fa"/><rect x="104" y="81" width="34" height="34" rx="9" fill="#f472b6"/>
+      <rect x="22" y="122" width="34" height="34" rx="9" fill="#c084fc"/><rect x="63" y="122" width="34" height="34" rx="9" fill="#fb7185"/><rect x="104" y="122" width="34" height="34" rx="9" fill="#facc15"/>
+      <rect x="22" y="163" width="34" height="34" rx="9" fill="#2dd4bf"/><rect x="63" y="163" width="34" height="34" rx="9" fill="#f97316"/><rect x="104" y="163" width="34" height="34" rx="9" fill="#818cf8"/>
+    </g>
+    <rect x="22" y="214" width="116" height="52" rx="12" fill="#2b1d4a" stroke="#54407f" stroke-width="1.5"/>
+    <rect x="30" y="224" width="70" height="6" rx="3" fill="#8a7bb5"/><rect x="30" y="236" width="98" height="6" rx="3" fill="#5b4c86"/><rect x="30" y="248" width="52" height="6" rx="3" fill="#5b4c86"/>
+    <rect x="0" y="0" width="164" height="318" rx="30" fill="url(#shine)" opacity=".35"/>
+  </g>
+  <g transform="translate(78 160)" stroke="#2a1350" stroke-width="5">
+    <path d="M70 0c-58 18-70 84-34 124" fill="none" stroke="#f6f7fb" stroke-width="14"/>
+    <path d="M70 0c58 18 70 84 34 124" fill="none" stroke="#f6f7fb" stroke-width="14"/>
+    <rect x="-8" y="112" width="30" height="58" rx="14" fill="#ff5ec4"/>
+    <rect x="48" y="112" width="30" height="58" rx="14" fill="#ff5ec4"/>
+  </g>
+  <g transform="translate(590 250)" stroke="#2a1350" stroke-width="4">
+    <rect x="0" y="0" width="96" height="120" rx="20" fill="#e7ecf7"/>
+    <rect x="10" y="16" width="76" height="56" rx="8" fill="#38e8c8"/>
+    <g fill="#2a1350"><circle cx="30" cy="98" r="7"/><circle cx="48" cy="98" r="7"/><circle cx="66" cy="98" r="7"/></g>
+    <path d="M48 120v26" stroke="#e7ecf7" stroke-width="10"/>
+  </g>
+  <g fill="#fff" opacity=".8"><path d="M150 90l4 12 12 4-12 4-4 12-4-12-12-4 12-4z"/><path d="M690 120l3 9 9 3-9 3-3 9-3-9-9-3 9-3z"/><path d="M560 80l2.5 7 7 2.5-7 2.5-2.5 7-2.5-7-7-2.5 7-2.5z"/></g>
+</svg>

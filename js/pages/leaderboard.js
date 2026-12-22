@@ -1,5 +1,13 @@
+/*
+ * Module: Public Leaderboards Page Controller
+ * Loads ranked entries from Supabase filtered by learning path, difficulty,
+ * and time window (all time, today, or this week), highlights the signed in
+ * player rank, and renders age adapted podium and table views.
+ */
+
 const $ = (s) => document.querySelector(s);
 const A = () => window.TLP_AUTH;
+// Escape HTML special characters before inserting dynamic text into markup.
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const PATHS = [['g16', 'Grades 1 to 6'], ['g710', 'Grades 7 to 10'], ['g1112', 'Grades 11 to 12'], ['adult', 'College and adult']];
 const DIFFS = [['beg', 'Beginner'], ['int', 'Intermediate'], ['pro', 'Professional']];
@@ -7,8 +15,11 @@ const PER = 15;
 let path = 'g16', diff = 'int', indPage = 0;
 let indSearch = '', today = false, weekOnly = false, indReq = 0;
 
+// Handle fmt time logic.
 function fmtTime(ms) { const s = Math.round(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+// Handle fmt date logic.
 function fmtDate(d) { try { return new Date(d).toLocaleDateString(); } catch (e) { return ''; } }
+// Handle ago logic.
 function ago(d) {
   const t = new Date(d).getTime();
   if (!t) return '';
@@ -18,6 +29,7 @@ function ago(d) {
   if (days < 30) return days + ' days ago';
   return fmtDate(d);
 }
+// Handle medal logic.
 function medal(n) { return n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : ''; }
 
 
@@ -32,6 +44,7 @@ const PLATES = {
   mythic:  ['Mythic',          't-mythic',  'Legends are printed with your name.'],
   coadmin: ['Co-Admin',        't-coadmin', 'Second-in-command of the Protocol.']
 };
+// Handle plate logic.
 function plate(r) {
   const t = r && r.avatar && r.avatar.look && r.avatar.look.title;
   const p = t && PLATES[t];
@@ -40,7 +53,10 @@ function plate(r) {
 
 
 function av(r, px) {
-  if (r.avatar && typeof r.avatar === 'object' && Object.keys(r.avatar).length && window.TLP_AVATAR) return TLP_AVATAR.mini(r.avatar, px || 26);
+  if (window.TLP_AVATAR) {
+    const cfg = r && r.avatar && typeof r.avatar === 'object' && !Array.isArray(r.avatar) ? r.avatar : {};
+    return TLP_AVATAR.mini(cfg, px || 26);
+  }
   const initial = String((r && (r.display_name || r.player_id)) || '?').trim().charAt(0).toUpperCase() || '?';
   return '<span class="avatar-fallback">' + esc(initial) + '</span>';
 }
@@ -50,6 +66,7 @@ function av(r, px) {
 
 
 
+// Handle build tabs logic.
 function buildTabs() {
   $('#pathTabs').innerHTML = PATHS.map(([id, n]) => '<button type="button" role="tab" data-id="' + id + '" aria-selected="' + (id === path) + '">' + n + '</button>').join('');
   $('#diffChips').innerHTML = DIFFS.map(([id, n]) => '<button type="button" data-id="' + id + '" aria-pressed="' + (id === diff) + '">' + n + '</button>').join('');
@@ -58,6 +75,7 @@ function buildTabs() {
 }
 
 
+// Handle ranked logic.
 function ranked(rows) {
   let prev = null, prevRank = 0;
   return rows.map((r, i) => {
@@ -73,32 +91,37 @@ function ranked(rows) {
 
 
 
+// Handle kid cards logic.
 function kidCards(list) {
   return '<div class="lbkid">' + list.map((r) =>
     '<article class="kcard r' + (r.rank <= 3 ? r.rank : 0) + '">' +
       '<span class="krank" aria-label="Rank ' + r.rank + '">' + r.rank + '</span>' +
-      '<span class="kface" aria-hidden="true"><i></i><i></i></span>' +
-      '<div class="kwho"><span class="kwav">' + av(r, 30) + '</span><b>' + esc(r.display_name) + plate(r) + '</b><small>' + esc(r.player_id) + '</small></div>' +
+      '<span class="kface">' + av(r, 30) + '</span>' +
+      '<div class="kwho"><b>' + esc(r.display_name) + plate(r) + '</b><small>' + esc(r.player_id) + '</small></div>' +
       '<div class="kscore"><b>' + r.total_score + '</b><span>points</span></div>' +
       '<div class="kstars">★ ' + r.total_stars + ' stars · ' + r.chapters_cleared + ' chapters · ' + r.badges + ' guardians</div>' +
     '</article>').join('') + '</div>';
 }
+// Handle podium logic.
 function podium(list) {
   const order = [list[1], list[0], list[2]].filter(Boolean);
   return '<div class="lbpodium">' + order.map((r) =>
     '<article class="pcard p' + r.rank + '"><span class="prank">' + medal(r.rank) + '</span><span class="pav">' + av(r, 40) + '</span><b>' + esc(r.display_name) + plate(r) + '</b><small>' + esc(r.player_id) + '</small><strong>' + r.total_score + '</strong><span>' + r.total_stars + ' stars · ' + r.chapters_cleared + ' chapters</span></article>').join('') + '</div>';
 }
+// Handle teen table logic.
 function teenTable(list) {
   return '<div class="tw"><table class="t lbt"><thead><tr><th>Rank</th><th>Player</th><th>Score</th><th>Stars</th><th>Chapters</th><th>Guardians</th><th>Updated</th></tr></thead><tbody>' +
     list.map((r) => '<tr class="' + (r.rank <= 3 ? 'top' + r.rank : '') + '"><td class="rk">' + r.rank + '</td><td><span class="tav">' + av(r, 24) + '</span><b>' + esc(r.display_name) + plate(r) + '</b> <span class="pidc">' + esc(r.player_id) + '</span></td><td class="n">' + r.total_score + '</td><td class="n">' + r.total_stars + '</td><td class="n">' + r.chapters_cleared + '</td><td class="n">' + r.badges + '/6</td><td class="n">' + esc(fmtDate(r.updated_at)) + '</td></tr>').join('') +
     '</tbody></table></div>';
 }
+// Handle senior grid logic.
 function seniorGrid(list) {
   const max = Math.max.apply(null, list.map((r) => r.total_score).concat([1]));
   return '<div class="lbterm"><div class="thead"><span>#</span><span>player</span><span>score</span><span>sig</span></div>' +
     list.map((r) => '<div class="trow' + (r.rank <= 3 ? ' hot' : '') + '"><span class="trk">' + String(r.rank).padStart(2, '0') + '</span><span class="twho"><span class="tav">' + av(r, 24) + '</span><b>' + esc(r.display_name) + plate(r) + '</b><small>' + esc(r.player_id) + ' · ' + esc(fmtDate(r.updated_at)) + '</small></span><span class="tnum">' + r.total_score + '</span><span class="tbar" aria-hidden="true"><i style="width:' + Math.max(4, Math.round(r.total_score / max * 100)) + '%"></i></span></div>').join('') +
     '</div><p class="tfootline">stars ' + list.reduce((a, r) => a + r.total_stars, 0) + ' · chapters ' + list.reduce((a, r) => a + r.chapters_cleared, 0) + ' · guardians ' + list.reduce((a, r) => a + r.badges, 0) + '</p>';
 }
+// Handle adult list logic.
 function adultList(list) {
   const max = Math.max.apply(null, list.map((r) => r.total_score).concat([1]));
   const initial = (r) => { const n = String(r.display_name || '?').trim(); return esc((n.charAt(0) || '?').toUpperCase()); };
@@ -114,6 +137,7 @@ function adultList(list) {
     '</div>';
 }
 
+// Handle render ind logic.
 function renderInd(rows) {
   const body = $('#indBody');
   const slide = body.closest('.slide');
@@ -132,6 +156,7 @@ function renderInd(rows) {
   body.innerHTML = (showPod ? podium(list.slice(0, 3)) : '') + teenTable(showPod ? list.slice(3) : list);
 }
 
+// Handle load ind logic.
 async function loadInd() {
   const body = $('#indBody'); body.className = 'msg3'; body.textContent = 'Loading...';
   const req = ++indReq;
@@ -157,6 +182,7 @@ async function loadInd() {
   }
 }
 
+// Handle search every group logic.
 async function searchEveryGroup(term) {
   const jobs = [];
   PATHS.forEach(([p]) => DIFFS.forEach(([d]) => {
@@ -168,6 +194,7 @@ async function searchEveryGroup(term) {
   const parts = await Promise.all(jobs);
   return parts.reduce((a, b) => a.concat(b), []).sort((a, b) => b.total_score - a.total_score);
 }
+// Handle render search all logic.
 function renderSearchAll(hits) {
   const body = $('#indBody');
   const pn = Object.fromEntries(PATHS), dn = Object.fromEntries(DIFFS);
@@ -181,10 +208,11 @@ function renderSearchAll(hits) {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'srrow';
     b.dataset.path = h.path; b.dataset.diff = h.diff;
-    b.innerHTML = '<b>' + esc(h.display_name) + '</b><small>' + esc(h.player_id) + ' · ' + esc(pn[h.path] || h.path) + ' · ' + esc(dn[h.diff] || h.diff) + '</small><strong>' + (h.total_score || 0) + '</strong>';
+    b.innerHTML = '<span class="srav">' + av(h, 30) + '</span><b>' + esc(h.display_name) + '</b><small>' + esc(h.player_id) + ' · ' + esc(pn[h.path] || h.path) + ' · ' + esc(dn[h.diff] || h.diff) + '</small><strong>' + (h.total_score || 0) + '</strong>';
     body.appendChild(b);
   });
 }
+// Handle load my rank logic.
 async function loadMyRank() {
   const el = $('#myRank'); if (!el) return;
   let l = null;
@@ -194,12 +222,13 @@ async function loadMyRank() {
     const r = await A().getLeaderboardRank({ path, diff, playerId: l.player_id });
     if (!r) { el.hidden = true; return; }
     el.hidden = false;
-    el.innerHTML = '<span class="mr-lbl">Your position</span><b>#' + r.rank + '</b><span>' + esc(r.row.display_name) + ' · ' + r.row.total_score + ' points · ' + esc(r.row.player_id) + '</span>';
+    el.innerHTML = '<span class="mr-avatar">' + av(r.row, 30) + '</span><span class="mr-lbl">Your position</span><b>#' + r.rank + '</b><span>' + esc(r.row.display_name) + ' · ' + r.row.total_score + ' points · ' + esc(r.row.player_id) + '</span>';
   } catch (e) { el.hidden = true; }
 }
 $('#indPrev').onclick = () => { indPage = Math.max(0, indPage - 1); loadInd(); };
 $('#indNext').onclick = () => { indPage++; loadInd(); };
 
+// Handle do ind search logic.
 function doIndSearch() {
   const v = $('#indSearch').value.trim();
   indSearch = v; indPage = 0;
@@ -247,7 +276,30 @@ if (_lb) {
 }
 buildTabs(); loadInd();
 
+// Handle save lb logic.
 function saveLb() { try { localStorage.setItem('tlp-lb', JSON.stringify({ path, diff, indPage, today, weekOnly, indSearch })); } catch (e) {} }
+// Register global listener to keep UI state synchronized.
 window.addEventListener('beforeunload', saveLb);
+// Register global listener to keep UI state synchronized.
 window.addEventListener('pagehide', saveLb);
-document.addEventListener('visibilitychange', function () { if (document.hidden) saveLb(); });
+// Register global listener to keep UI state synchronized.
+window.addEventListener('pageshow', loadInd);
+// Register global listener to keep UI state synchronized.
+window.addEventListener('focus', loadInd);
+// Register global listener to keep UI state synchronized.
+document.addEventListener('tlp-avatar-change', loadInd);
+// Register global listener to keep UI state synchronized.
+document.addEventListener('visibilitychange', function () { if (document.hidden) saveLb(); else loadInd(); });
+
+// Shows the signed-in device's playtime. Per-account playtime in every row
+// needs the staged server schema (see supabase/migrations playtime file).
+(function showPlaytime(){
+  var el=document.getElementById('lbPlaytime');
+  if(!el)return;
+  var id='guest';
+  try{id=localStorage.getItem('tlp-avatar-owner')||'guest'}catch(e){}
+  var ms=0;
+  try{ms=Number(localStorage.getItem('tlp-playtime:'+id))||0}catch(e){}
+  var h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000);
+  el.textContent='Your playtime on this account: '+(h?h+'h ':'')+m+'m';
+})();

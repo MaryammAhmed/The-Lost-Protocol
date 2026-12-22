@@ -1,3 +1,10 @@
+/*
+ * Module: Authentication and Cloud Synchronization
+ * Manages Supabase sign in (email, Player ID, and QR magic links), sign up
+ * with birth month and year age validation, monotonic progress merging,
+ * namespaced local saves, leaderboard queries, and parent or admin RPCs.
+ */
+
 (function() {
   'use strict';
 
@@ -23,6 +30,7 @@
   };
 
 
+  // Validates birth month/year and maps learner age to the appropriate learning path.
   function validateBirth(month, year, { managed = false, staff = false } = {}) {
     if (typeof month !== 'number' || typeof year !== 'number' || !Number.isInteger(month) || !Number.isInteger(year) || month < 1 || month > 12) {
       throw new Error('Enter a whole-number birth month (1–12) and birth year.');
@@ -36,9 +44,12 @@
     return { age, path: age <= 12 ? 'g16' : age <= 15 ? 'g710' : age <= 17 ? 'g1112' : 'adult' };
   }
   const ACTIVITY_NS = '__tlp_activity_v1';
+  // Return true when value is a plain non array object.
   const isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+  // Deduplicate and merge two arrays while preserving unique values.
   const union = (a, b) => [...new Map([...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])].map(v => [JSON.stringify(v), v])).values()];
 
+  // Merges local and cloud activity records monotonically without losing progress.
   function mergeActivity(a, b, key = '') {
     if (b == null) return a;
     if (a == null) return b;
@@ -64,6 +75,7 @@
     if (typeof a === 'boolean' && typeof b === 'boolean') return a || b;
     return b;
   }
+  // Combines local and cloud mission progress, stars, achievements, and badges.
   function mergeProgress(a = {}, b = {}) {
     const prog = { ...(a.prog || {}) };
     for (const [k, v] of Object.entries(b.prog || {})) {
@@ -73,6 +85,7 @@
   }
 
 
+  // Computes a SHA 256 hex digest using the Web Crypto API.
   async function sha256(str) {
     if (typeof crypto !== 'undefined' && crypto.subtle && typeof TextEncoder !== 'undefined') {
       const buffer = new TextEncoder().encode(str);
@@ -94,6 +107,8 @@
       this.mode = 'local';
       this.currentUser = null;
       this.activeLearner = null;
+      this.socialLearner = null;
+      this._socialLearnerPromise = null;
       this.initialized = false;
       this.initPromise = null;
       this.isProcessingAction = false;
@@ -104,18 +119,20 @@
       const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
       const query = new URLSearchParams(window.location.search);
       const type = hash.get('type') || query.get('type');
+      const callbackToken = hash.get('access_token');
       this.authCallback = {
-        signup: type === 'signup' || (query.get('confirmed') === '1' && Boolean(query.get('code') || hash.get('access_token'))),
+        signup: type === 'signup' || query.get('confirmed') === '1' || (!type && Boolean(callbackToken || query.get('code'))),
         recovery: type === 'recovery',
         error: hash.get('error_description') || query.get('error_description') || hash.get('error') || query.get('error') || '',
         hasCode: Boolean(query.get('code'))
       };
-      this._callbackToken = hash.get('access_token');
+      this._callbackToken = callbackToken;
       this._callbackAccepted = false;
       this._callbackSession = null;
     }
 
     static validateBirth(month, year, options) { return validateBirth(month, year, options); }
+    // Validate birth month and year and map learner age to the corresponding path.
     validateBirth(month, year, options) { return validateBirth(month, year, options); }
 
     _emit(name, detail = {}) {
@@ -126,6 +143,7 @@
       this._emit('tlp-auth-ready', { mode: this.mode, userId: this.currentUser && this.currentUser.id, learnerId: this.activeLearner && this.activeLearner.id });
     }
 
+    // Detect whether the page was opened via a Supabase email confirmation link.
     async getEmailConfirmationStatus() {
       await this.init();
       if (this.authCallback.error) return { confirmed: false, error: this.authCallback.error };
@@ -136,6 +154,7 @@
       return { confirmed: Boolean(data.user && data.user.id === this._callbackSession.user.id && data.user.email_confirmed_at) };
     }
 
+    // Return true if a password recovery token is present in the current session.
     async hasRecoverySession() {
       await this.init();
       if (!this.authCallback.recovery || !this._callbackAccepted || !this._callbackSession || this.authCallback.error) return false;
@@ -143,12 +162,14 @@
       return !error && Boolean(data.user && data.user.id === this._callbackSession.user.id);
     }
 
+    // Run singleton Supabase auth initialization and return the shared promise.
     async init() {
       if (this.initPromise) return this.initPromise;
       this.initPromise = this._doInit();
       return this.initPromise;
     }
 
+    // Load Supabase session, attach auth listeners, and hydrate current user and learners.
     async _doInit() {
       const config = window.TLP_CONFIG || {};
       const url = (config.SUPABASE_URL || '').trim();
@@ -232,6 +253,7 @@
       return { mode: this.mode, user: this.currentUser, learner: this.activeLearner };
     }
 
+    // Check that a real Supabase project URL and publishable key are configured.
     isCloudConfigured() {
       return this.mode === 'cloud';
     }
@@ -239,6 +261,7 @@
 
 
 
+    // Fetch profile metadata and learner records for an authenticated Supabase user.
     async _loadCloudUser(supabaseUser) {
       try {
         const { data: profile } = await this.supabase
@@ -261,28 +284,39 @@
         };
 
 
-        const learners = await this.getLearners(this.currentUser.id);
+        const learners = (await this.getLearners(this.currentUser.id)).filter((learner) =>
+          !learner.social_only
+          && !(this.isCurrentUserAdmin() && (learner.user_id || learner.userId) === this.currentUser.id)
+        );
         const savedLId = localStorage.getItem('tlp-active-learner-id');
         this.setActiveLearner(learners.find(l => l.id === savedLId) || learners[0] || null);
+        this.socialLearner = null;
+        this._socialLearnerPromise = null;
       } catch (e) {
         console.error('[TLP Auth] Error loading cloud profile:', e);
       }
     }
 
+    // Check whether the Stay signed in option is enabled.
     _rememberOn() {
       try { return localStorage.getItem('tlp-remember') !== '0'; } catch (e) { return true; }
     }
 
+    // Choose localStorage or sessionStorage based on the remember me setting.
     _localSessionStore() {
       return this._rememberOn() ? localStorage : sessionStorage;
     }
 
+    // Restore demo mode session state when cloud mode is unavailable.
     _loadLocalSession() {
       try {
         const rawUser = this._localSessionStore().getItem('tlp-local-session-user');
         if (rawUser) {
           this.currentUser = JSON.parse(rawUser);
-          const learners = this._getLocalLearners(this.currentUser.id);
+          const learners = this._getLocalLearners(this.currentUser.id).filter((learner) =>
+            !learner.social_only
+            && !(this.isCurrentUserAdmin() && (learner.user_id || learner.userId) === this.currentUser.id)
+          );
           const savedLId = localStorage.getItem('tlp-active-learner-id');
           this.setActiveLearner(learners.find(l => l.id === savedLId) || learners[0] || null);
         } else {
@@ -295,18 +329,22 @@
       }
     }
 
+    // Return the active signed in user object or null.
     getCurrentUser() {
       return this.currentUser;
     }
 
+    // Return true if the current user holds the admin role.
     isCurrentUserAdmin() {
       return Boolean(this.currentUser && (this.currentUser.role === 'admin' || this.currentUser.isAdmin));
     }
 
+    // Return true if the current user holds the parent or educator role.
     isCurrentUserParent() {
       return Boolean(this.currentUser && (this.currentUser.role === 'parent' || this.isCurrentUserAdmin()));
     }
 
+    // Return the active learner profile object for gameplay and saves.
     getActiveLearner() {
       if (this.activeLearner) return this.activeLearner;
 
@@ -320,7 +358,41 @@
       };
     }
 
+    // Return the learner or admin social profile used for Friends and Chat.
+    getFriendsLearner() {
+      const user = this.currentUser;
+      if (!user) return null;
+      if (this.isCurrentUserAdmin()) return this.socialLearner && this.socialLearner.social_only ? this.socialLearner : null;
+      if (user.role !== 'learner') return null;
+      return this.activeLearner && !this.activeLearner.social_only && !this.activeLearner.isGuest ? this.activeLearner : null;
+    }
+
+    // Provision or retrieve the admin social profile via RPC.
+    async ensureSocialLearner() {
+      await this.init();
+      if (!this.isCurrentUserAdmin()) throw new Error('Administrator access is required.');
+      if (this.socialLearner) return this.socialLearner;
+      if (!this._socialLearnerPromise) {
+        this._socialLearnerPromise = (async () => {
+          const { data, error } = await this.supabase.rpc('ensure_my_social_learner', {
+            p_name: this.currentUser.displayName || 'Administrator'
+          });
+          if (error) throw new Error(error.message);
+          if (!data || !data.social_only) throw new Error('Your social profile could not be prepared.');
+          this.socialLearner = data;
+          return data;
+        })().finally(() => { this._socialLearnerPromise = null; });
+      }
+      return this._socialLearnerPromise;
+    }
+
+    // Switch the active learner profile and notify listeners.
     setActiveLearner(learner) {
+      if (learner && learner.social_only) throw new Error('A social-only profile cannot be used for gameplay.');
+      if (learner && this.isCurrentUserAdmin()
+        && (learner.user_id || learner.userId) === this.currentUser.id) {
+        throw new Error('Administrator profiles cannot be used for gameplay.');
+      }
       const previousId = this.activeLearner && this.activeLearner.id;
       this.activeLearner = learner;
       if (learner && learner.id) {
@@ -340,19 +412,23 @@
 
 
 
+    // Normalize a grade range token into g16, g710, g1112, or adult.
     resolvePathFromGrade(gradeRange) {
       return GRADE_TO_PATH[gradeRange] || null;
     }
 
+    // Look up label and grade metadata for a learning path code.
     getPathInfo(path) {
       return PATH_INFO[path] || PATH_INFO['g710'];
     }
 
+    // Look up label and rule summary for a difficulty tier.
     getDiffInfo(diff) {
       return DIFF_INFO[diff] || DIFF_INFO['int'];
     }
 
 
+    // Check whether the active learner is allowed to switch learning paths.
     canLearnerSelectPath(targetPath) {
       const l = this.getActiveLearner();
       if (!l || l.isGuest) return true;
@@ -364,6 +440,13 @@
 
 
 
+    _emailRedirectTo() {
+      return window.location.origin === 'null'
+        ? new URL('auth.html', window.location.href).href
+        : window.location.origin + '/auth.html';
+    }
+
+    // Create a parent, educator, or age validated learner account in Supabase.
     async registerUser({ email, password, role, displayName, learnerName, gradeRange, currentDiff, isTestAccount }) {
       if (this.isProcessingAction) throw new Error('An action is already in progress.');
       this.isProcessingAction = true;
@@ -389,23 +472,28 @@
           const { data: authData, error: authErr } = await this.supabase.auth.signUp({
             email,
             password,
-            options: { data: { role, display_name: displayName, grade_range: assignedPath, start_diff: diff } }
+            options: {
+              data: { role, display_name: displayName, grade_range: assignedPath, start_diff: diff },
+              emailRedirectTo: this._emailRedirectTo()
+            }
           });
           if (authErr) throw authErr;
           const user = authData.user;
           if (!user) throw new Error('Account creation failed. Please check backend email verification settings.');
 
 
-          const { error: profErr } = await this.supabase
-            .from('profiles')
-            .upsert({
-              id: user.id,
-              role,
-              display_name: displayName,
-              is_admin: false,
-              is_test_account: isTest
-            });
-          if (profErr) console.warn('[TLP Auth] Could not create profile row:', profErr);
+          if (authData.session) {
+            const { error: profErr } = await this.supabase
+              .from('profiles')
+              .upsert({
+                id: user.id,
+                role,
+                display_name: displayName,
+                is_admin: false,
+                is_test_account: isTest
+              });
+            if (profErr) console.warn('[TLP Auth] Could not create profile row:', profErr);
+          }
 
 
 
@@ -475,6 +563,28 @@
       }
     }
 
+    // Trigger another confirmation email for an unverified user.
+    async resendEmailConfirmation(email) {
+      if (this.isProcessingAction) throw new Error('An action is already in progress.');
+      this.isProcessingAction = true;
+      try {
+        await this.init();
+        email = (email || '').trim().toLowerCase();
+        if (!email || !email.includes('@')) throw new Error('Please enter a valid email address.');
+        if (!this.isCloudConfigured()) throw new Error('Email confirmation is not available on this device.');
+        const { error } = await this.supabase.auth.resend({
+          type: 'signup',
+          email,
+          options: { emailRedirectTo: this._emailRedirectTo() }
+        });
+        if (error) throw error;
+        return { sent: true };
+      } finally {
+        this.isProcessingAction = false;
+      }
+    }
+
+    // Sign in a parent, educator, admin, or learner with email and password.
     async loginUser({ email, password }) {
       if (this.isProcessingAction) throw new Error('An action is already in progress.');
       this.isProcessingAction = true;
@@ -518,7 +628,10 @@
               displayName: matched.displayName || matched.email.split('@')[0]
             };
             this._localSessionStore().setItem('tlp-local-session-user', JSON.stringify(this.currentUser));
-            const learners = this._getLocalLearners(this.currentUser.id);
+            const learners = this._getLocalLearners(this.currentUser.id).filter((learner) =>
+              !learner.social_only
+              && !(this.isCurrentUserAdmin() && (learner.user_id || learner.userId) === this.currentUser.id)
+            );
             this.setActiveLearner(learners[0] || null);
             return { user: this.currentUser, learner: this.activeLearner };
           }
@@ -541,7 +654,10 @@
             displayName: matched.displayName || matched.email.split('@')[0]
           };
           this._localSessionStore().setItem('tlp-local-session-user', JSON.stringify(this.currentUser));
-          const learners = this._getLocalLearners(this.currentUser.id);
+          const learners = this._getLocalLearners(this.currentUser.id).filter((learner) =>
+            !learner.social_only
+            && !(this.isCurrentUserAdmin() && (learner.user_id || learner.userId) === this.currentUser.id)
+          );
           this.activeLearner = learners[0] || null;
           if (this.activeLearner) this.setActiveLearner(this.activeLearner);
           return { user: this.currentUser, learner: this.activeLearner };
@@ -551,11 +667,14 @@
       }
     }
 
+    // Sign out of Supabase and clear local session markers.
     async logoutUser() {
       if (this.isCloudConfigured() && this.supabase) {
         try { await this.supabase.auth.signOut(); } catch (e) {}
       }
       this.currentUser = null;
+      this.socialLearner = null;
+      this._socialLearnerPromise = null;
       const hadLearner = !!this.activeLearner;
       this.setActiveLearner(null);
       try {
@@ -579,6 +698,7 @@
 
 
 
+    // Send a password reset email through Supabase Auth.
     async requestPasswordReset(email) {
       await this.init();
       email = (email || '').trim().toLowerCase();
@@ -590,6 +710,7 @@
       return true;
     }
 
+    // Update the signed in user password during a recovery flow.
     async updatePassword(newPassword) {
       await this.init();
       if (!newPassword || newPassword.length < 6) throw new Error('Use a password of at least 6 characters.');
@@ -602,6 +723,7 @@
 
 
 
+    // List all learner profiles owned by or accessible to the current user.
     async getLearners(userId) {
       userId = userId || (this.currentUser && this.currentUser.id);
       if (!userId) return [];
@@ -613,20 +735,25 @@
             .select('*')
             .or(`user_id.eq.${userId},parent_user_id.eq.${userId}`)
             .order('created_at', { ascending: true });
-          if (!error && Array.isArray(data)) return data;
+          if (!error && Array.isArray(data)) return data.filter((learner) => !learner.social_only);
         } catch (e) {
           console.warn('[TLP Auth] Could not fetch learners from cloud:', e);
         }
       }
-      return this._getLocalLearners(userId);
+      return this._getLocalLearners(userId).filter((learner) => !learner.social_only);
     }
 
+    // Find a specific learner record by UUID.
     async getLearnerById(learnerId) {
       if (!learnerId || learnerId === 'default') return this.getActiveLearner();
       const all = await this.getLearners();
-      return all.find(l => l.id === learnerId) || null;
+      const learner = all.find(l => l.id === learnerId) || null;
+      if (learner && this.isCurrentUserAdmin()
+        && (learner.user_id || learner.userId) === this.currentUser.id) return null;
+      return learner;
     }
 
+    // Insert a managed learner profile under the signed in parent account.
     async createLearnerForParent({ parentUserId, name, gradeRange, currentDiff }) {
       if (this.isProcessingAction) throw new Error('An action is currently processing.');
       this.isProcessingAction = true;
@@ -674,6 +801,7 @@
       }
     }
 
+    // Update mutable learner details such as display name.
     async updateLearnerProfile(learnerId, updates) {
       if (this.isProcessingAction) throw new Error('An action is currently processing.');
       this.isProcessingAction = true;
@@ -731,6 +859,7 @@
 
 
 
+    // Format the isolated localStorage save key for a learner, path, and difficulty.
     buildSaveKey(userId, learnerId, path, diff, itemKey) {
       const u = userId || 'guest';
       const l = learnerId || 'default';
@@ -739,6 +868,7 @@
       return `tlp-v2@${u}@${l}@${p}@${d}@${itemKey}`;
     }
 
+    // Compute the active localStorage save key for the current learner.
     getActiveSaveKey(itemKey, pathOverride, diffOverride) {
       const u = this.currentUser ? this.currentUser.id : 'guest';
       const l = this.activeLearner ? this.activeLearner.id : 'default';
@@ -747,6 +877,7 @@
       return this.buildSaveKey(u, l, p, d, itemKey);
     }
 
+    // Read a JSON item from namespaced localStorage safely.
     readIsolatedItem(itemKey, path, diff) {
       const k = this.getActiveSaveKey(itemKey, path, diff);
       try {
@@ -756,6 +887,7 @@
       }
     }
 
+    // Write a JSON value to namespaced localStorage safely.
     writeIsolatedItem(itemKey, val, path, diff) {
       const k = this.getActiveSaveKey(itemKey, path, diff);
       try {
@@ -763,6 +895,7 @@
       } catch (e) {}
     }
 
+    // Remove a namespaced item from localStorage.
     removeIsolatedItem(itemKey, path, diff) {
       const k = this.getActiveSaveKey(itemKey, path, diff);
       try {
@@ -771,6 +904,7 @@
     }
 
 
+    // Load the full stars, achievements, badges, and activity bundle for a learner.
     async getProgressBundle(learnerId, path, diff) {
       const u = this.currentUser ? this.currentUser.id : 'guest';
       const l = learnerId || (this.activeLearner ? this.activeLearner.id : 'default');
@@ -823,6 +957,7 @@
       }
     }
 
+    // Queue and persist progress updates locally and to Supabase.
     async saveProgressBundle(learnerId, path, diff, bundle) {
       const u = this.currentUser ? this.currentUser.id : 'guest';
       const l = learnerId || (this.activeLearner ? this.activeLearner.id : 'default');
@@ -866,6 +1001,7 @@
 
 
 
+    // Submit computed scores and stars to the cloud leaderboard.
     async recordLeaderboardScore({ learnerId, displayName, learningPath, gameDiff, score, stars, chaptersCleared }) {
       const u = this.currentUser ? this.currentUser.id : null;
       const l = learnerId || (this.activeLearner ? this.activeLearner.id : null);
@@ -923,9 +1059,9 @@
       if (this._leaderboardAvatarAvailable !== null) return this._leaderboardAvatarAvailable;
       if (!this._leaderboardAvatarProbe) {
         this._leaderboardAvatarProbe = (async () => {
-          const { data, error } = await this.supabase.from('public_leaderboard').select('*').limit(1);
-          if (!error && data && data[0]) this._leaderboardAvatarAvailable = Object.prototype.hasOwnProperty.call(data[0], 'avatar');
-          else if (error && ['42703', '42501'].includes(error.code)) this._leaderboardAvatarAvailable = false;
+          const { data, error } = await this.supabase.from('public_leaderboard').select('avatar').limit(1);
+          if (!error && data) this._leaderboardAvatarAvailable = true;
+          else if (error && error.code === '42703') this._leaderboardAvatarAvailable = false;
           return this._leaderboardAvatarAvailable;
         })().catch(() => null).finally(() => { this._leaderboardAvatarProbe = null; });
       }
@@ -933,24 +1069,28 @@
     }
 
     async _queryPublicLeaderboard(select, configure) {
-      if (select.split(',').some((field) => field.trim() === 'avatar') && this._leaderboardAvatarAvailable === null) await this._probeLeaderboardAvatar();
-      const fields = () => select.split(',').map((field) => field.trim()).filter((field) => field && !(this._leaderboardAvatarAvailable === false && field === 'avatar')).join(', ');
-      const run = () => {
-        let query = this.supabase.from('public_leaderboard').select(fields());
+      const wantsAvatar = select.split(',').some((field) => field.trim() === 'avatar');
+      if (wantsAvatar && this._leaderboardAvatarAvailable === null) await this._probeLeaderboardAvatar();
+      const fields = (includeAvatar) => select.split(',').map((field) => field.trim()).filter((field) => field && (includeAvatar || field !== 'avatar') && !(this._leaderboardAvatarAvailable === false && field === 'avatar')).join(', ');
+      // Validate the user script against all level test cases and run animation.
+      const run = (includeAvatar = true) => {
+        let query = this.supabase.from('public_leaderboard').select(fields(includeAvatar));
         return configure ? configure(query) : query;
       };
-      const result = await run();
+      const result = await run(wantsAvatar);
       if (!result.error) {
-        if (fields().split(',').some((field) => field.trim() === 'avatar')) this._leaderboardAvatarAvailable = true;
+        if (wantsAvatar && fields(true).split(',').some((field) => field.trim() === 'avatar')) this._leaderboardAvatarAvailable = true;
         return result;
       }
-      if (select.split(',').some((field) => field.trim() === 'avatar') && ((result.error.code === '42703' && /avatar/i.test(result.error.message || '')) || result.error.code === '42501')) {
+      if (wantsAvatar && result.error.code === '42703' && /avatar/i.test(result.error.message || '')) {
         this._leaderboardAvatarAvailable = false;
         return run();
       }
+      if (wantsAvatar && result.error.code === '42501') return run(false);
       return result;
     }
 
+    // Fetch a public leaderboard card for a given Player ID.
     async getPublicPlayer(playerId) {
       await this.init();
       if (!this.isCloudConfigured() || !playerId) return null;
@@ -959,6 +1099,7 @@
       return data && data[0] || null;
     }
 
+    // Fetch top leaderboard rows for a path and difficulty.
     async getLeaderboardEntries({ path, diff, limit = 50 } = {}) {
       path = path || 'g710';
       diff = diff || 'int';
@@ -991,6 +1132,7 @@
     }
 
 
+    // Fetch all leaderboard rows including test entries for admins.
     async getAdminLeaderboardEntries() {
       if (!this.isCurrentUserAdmin()) throw new Error('Access Denied: Admin authorization required.');
 
@@ -1011,6 +1153,7 @@
       return this._getLocalLeaderboard().sort((a, b) => (b.total_score || 0) - (a.total_score || 0));
     }
 
+    // Delete a flagged leaderboard row via admin privileges.
     async deleteLeaderboardEntry(id) {
       if (!this.isCurrentUserAdmin()) throw new Error('Access Denied: Admin authorization required.');
 
@@ -1027,6 +1170,7 @@
 
 
 
+    // Submit a bug report with optional diagnostic log and screenshot.
     async submitBugReport({ title, description, pageFeature, stepsToReproduce, expectedVsActual, attachmentPath, attachmentType }) {
       if (this.isProcessingAction) throw new Error('An action is currently processing.');
       this.isProcessingAction = true;
@@ -1086,6 +1230,7 @@
 
 
 
+    // Sign in a learner using their Player ID and password.
     async loginWithPlayerId({ playerId, password }) {
       const pid = String(playerId || '').trim().toUpperCase();
       if (!/^TLP-[0-9A-Z]{6,10}$/i.test(pid)) throw new Error('Enter your Player ID exactly as given, for example TLP-12345678.');
@@ -1126,6 +1271,7 @@
       return await this._invoke('robo-unison', body);
     }
 
+    // Invoke the learner admin Edge Function to create a managed learner.
     async createLearnerViaFunction({ name, gradeRange, startDiff, password }) {
       if (this.isCloudConfigured()) {
         try {
@@ -1171,14 +1317,17 @@
 
 
 
+    // Mint a temporary QR sign in token for a managed learner.
     async createLearnerSignInQr(learnerId) {
       return this._invoke('learner-qr', { action: 'create', learnerId });
     }
 
+    // Poll whether a generated QR sign in token has been redeemed.
     async getLearnerSignInStatus(token) {
       return this._invoke('learner-qr', { action: 'status', token });
     }
 
+    // Redeem a scanned QR token into a one time magic link session.
     async redeemLearnerSignInToken(token) {
       const r = await this._invoke('learner-qr', { action: 'redeem', token });
       if (!r || !r.magicToken) throw new Error('expired');
@@ -1187,6 +1336,7 @@
 
 
 
+    // Verify the redeemed magic link token and activate the learner session.
     async completeLearnerSignIn(magicToken, rememberOn) {
       await this.init();
       if (!this.isCloudConfigured()) throw new Error('This needs the online version of the site.');
@@ -1199,6 +1349,7 @@
       return this.currentUser;
     }
 
+    // Reset a managed learner password through the learner admin function.
     async resetLearnerPassword(learnerId, password) {
       if (this.isCloudConfigured()) {
         try {
@@ -1228,6 +1379,7 @@
       return data;
     }
 
+    // Delete a managed learner profile and associated auth account.
     async deleteLearnerAccount(learnerId, confirmText) {
       if (this.isCloudConfigured()) {
         try {
@@ -1240,6 +1392,7 @@
       localStorage.setItem('tlp-local-learners', JSON.stringify(list));
       return { ok: true, deleted_learner: learnerId };
     }
+    // Allow a signed in user to permanently delete their own account.
     async deleteMyAccount(confirmText) {
       if (this.isCloudConfigured()) {
         try {
@@ -1256,6 +1409,7 @@
       await this.logoutUser();
       return true;
     }
+    // Update the active learner current difficulty in local and cloud records.
     async switchDifficulty(learnerId, newDiff, confirmText) {
       if (this.isCloudConfigured()) {
         try {
@@ -1267,6 +1421,7 @@
       await this.updateLearnerProfile(learnerId, { currentDiff: newDiff });
       return { ok: true, new_diff: newDiff };
     }
+    // Record completion of a difficulty tier for unlocking other tiers.
     async markDifficultyCompleted(learnerId, diff) {
       if (this.isCloudConfigured()) {
         try {
@@ -1286,6 +1441,7 @@
       return { ok: true };
     }
 
+    // Fetch aggregate progress records for a list of learner IDs.
     async getProgressSummaries(learnerIds) {
       if (!learnerIds || !learnerIds.length) return [];
       if (this.isCloudConfigured() && this.supabase) {
@@ -1332,6 +1488,7 @@
       return String(v == null ? '' : v).replace(/[%_,()*"'\\]/g, ' ').trim().slice(0, 40);
     }
 
+    // Fetch a paginated, searchable leaderboard slice for all, daily, or weekly filters.
     async getPublicLeaderboardPage({ path, diff, offset = 0, limit = 20, search = '', today = false, week = false }) {
       await this.init();
       if (!this.isCloudConfigured()) return { rows: [], hasMore: false };
@@ -1357,30 +1514,35 @@
 
 
 
+    // Persist an avatar config object to Supabase via the save_avatar RPC.
     async saveAvatar(learnerId, avatar) {
       if (!this.isCloudConfigured() || !this.supabase) return null;
       const { data, error } = await this.supabase.rpc('save_avatar', { p_learner_id: learnerId, p_avatar: avatar });
       if (error) throw new Error(error.message);
       return data;
     }
+    // Read the learner daily lifeline status via the player_lifeline RPC.
     async getLifeline(learnerId) {
       if (!this.isCloudConfigured() || !this.supabase) return null;
       const { data, error } = await this.supabase.rpc('player_lifeline', { p_learner_id: learnerId });
       if (error) throw new Error(error.message);
       return data;
     }
+    // Spend one lifeline point via the player_drain_lifeline RPC.
     async drainLifeline(learnerId) {
       if (!this.isCloudConfigured() || !this.supabase) return null;
       const { data, error } = await this.supabase.rpc('player_drain_lifeline', { p_learner_id: learnerId });
       if (error) throw new Error(error.message);
       return data;
     }
+    // Fetch all non test learner lifeline states for the admin dashboard.
     async adminLifelines() {
       if (!this.isCloudConfigured() || !this.supabase) return [];
       const { data, error } = await this.supabase.rpc('admin_lifelines');
       if (error) throw new Error(error.message);
       return data || [];
     }
+    // Refill a learner daily lifeline count via admin RPC.
     async adminRefreshLifeline(learnerId) {
       if (!this.isCloudConfigured() || !this.supabase) return null;
       const { data, error } = await this.supabase.rpc('admin_refresh_lifeline', { p_learner_id: learnerId });
@@ -1390,6 +1552,7 @@
 
 
 
+    // Compute a player exact rank and tie position on the public board.
     async getLeaderboardRank({ path, diff, playerId }) {
       await this.init();
       if (!this.isCloudConfigured() || !playerId) return null;
@@ -1406,6 +1569,7 @@
       return { rank: (above || 0) + (sameScore || 0) + 1, row };
     }
 
+    // Upload a screenshot or video attachment to the bug storage bucket.
     async uploadBugAttachment(file) {
       await this.init();
       if (!this.isCloudConfigured() || !this.currentUser) throw new Error('Sign in to attach a picture or video.');
@@ -1420,12 +1584,14 @@
       return { path, type: file.type };
     }
 
+    // Create a temporary signed URL to view a bug attachment.
     async getAttachmentUrl(path) {
       const { data, error } = await this.supabase.storage.from('bug-attachments').createSignedUrl(path, 600);
       if (error) throw new Error(error.message);
       return data.signedUrl;
     }
 
+    // Store submitted home page feedback in Supabase.
     async saveFeedbackCopy(f) {
       try {
         await this.init();
@@ -1439,6 +1605,7 @@
       } catch (e) {                                                                     }
     }
 
+    // Fetch feedback submissions for the admin dashboard.
     async getAllFeedback() {
       if (this.isCloudConfigured() && this.supabase) {
         try {
@@ -1455,6 +1622,7 @@
       }
     }
 
+    // Fetch bug reports for the admin dashboard.
     async getBugReports() {
       if (this.isCloudConfigured()) {
         try {
@@ -1470,6 +1638,7 @@
       return this._getLocalBugs();
     }
 
+    // Update the workflow status of a bug report.
     async updateBugReportStatus(id, newStatus, adminNotes) {
       if (!this.isCurrentUserAdmin()) throw new Error('Access Denied: Only administrators can update bug reports.');
       if (!['new', 'investigating', 'fixed', 'closed'].includes(newStatus)) {
@@ -1506,6 +1675,7 @@
 
 
 
+    // Verify database connectivity and table counts for admin diagnostics.
     async runDiagnostics() {
       const diag = {
         timestamp: new Date().toISOString(),
@@ -1535,6 +1705,7 @@
       return diag;
     }
 
+    // Fetch all registered account profiles for admin review.
     async getAllProfiles() {
       if (!this.isCurrentUserAdmin()) throw new Error('Access Denied: Admin authorization required.');
 
@@ -1549,13 +1720,14 @@
       return this._getLocalAccounts();
     }
 
+    // Fetch all learner rows for admin review.
     async getAllLearners() {
       if (!this.isCurrentUserAdmin()) throw new Error('Access Denied: Admin authorization required.');
 
       if (this.isCloudConfigured()) {
         try {
           const { data, error } = await this.supabase.from('learners').select('*').order('created_at', { ascending: false });
-          if (!error && Array.isArray(data)) return data;
+          if (!error && Array.isArray(data)) return data.filter((learner) => !learner.social_only);
         } catch (e) {
           console.warn('[TLP Auth] Cloud all learners fetch error:', e);
         }
@@ -1564,6 +1736,7 @@
     }
 
 
+    // Count flagged test accounts and rows before purging.
     async previewTestData() {
       if (!this.isCurrentUserAdmin()) throw new Error('Access Denied: Admin authorization required.');
 
@@ -1596,6 +1769,7 @@
     }
 
 
+    // Delete test data rows once confirmed by the site administrator.
     async purgeTestData() {
       if (!this.isCurrentUserAdmin()) throw new Error('Access Denied: Admin authorization required.');
 
@@ -1635,6 +1809,7 @@
 
 
 
+    // Migrate pre namespaced guest saves into the versioned save key format.
     migrateLegacySaves() {
       try {
         const migrationStatus = localStorage.getItem('tlp-migration-status');
@@ -1721,6 +1896,7 @@
       }
     }
 
+    // Inspect archived legacy saves available for manual restoration.
     getLegacyArchive() {
       try {
         const raw = localStorage.getItem('tlp-legacy-archive');
@@ -1730,6 +1906,7 @@
       }
     }
 
+    // Restore legacy progress records into the active learner profile.
     restoreLegacyProgressToProfile(targetLearnerId, targetPath, targetDiff) {
       const archive = this.getLegacyArchive();
       if (!archive || !archive.data) throw new Error('No archived legacy progress found.');
@@ -1842,6 +2019,7 @@
     }
   }
 
+  // Expose the module public API on window.
   window.TLP_AUTH = new TLPAuthEngine();
   try {
     window.TLP_AUTH.migrateLegacySaves();

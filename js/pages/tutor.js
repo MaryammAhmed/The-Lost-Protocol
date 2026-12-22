@@ -9,6 +9,7 @@
 (function () {
   'use strict';
 
+  // Tiny DOM and auth accessors kept local so nothing leaks out of the IIFE.
   var $ = function (s) { return document.querySelector(s); };
   var A = function () { return window.TLP_AUTH; };
 
@@ -127,6 +128,19 @@
   }
 
   // Structured programming curriculum knowledge base with multi depth explanations.
+  // Built-in programming topics used when no live AI reply is needed.
+  // Each record carries:
+  //   id       stable key remembered as the current topic
+  //   keys     lowercase phrases that match learner questions
+  //   title    display name shown on the reply tag
+  //   standard age-appropriate explanation for older learners
+  //   simpler  plain-language version used for the youngest path
+  //   easier   step-by-step list for "explain simpler" requests
+  //   analogy  real-life comparison to anchor the idea
+  //   deep     optional extra detail for confident learners
+  //   code     snippets for blocks, JavaScript and Python
+  //   tip      one common mistake or rule of thumb
+  //   quiz     multiple-choice check with its answer index and explanation
   var TOPICS = [
     {
       id: 'variable',
@@ -711,6 +725,9 @@
   ];
 
   // Structured comparison pairs for "difference between X and Y" or "X vs Y" queries.
+  // Head-to-head comparisons. `match` holds the pairs of terms that trigger the
+  // entry when a learner asks "X vs Y"; the reply uses the summary, key points
+  // and a short code sample.
   var COMPARES = [
     {
       id: 'eq',
@@ -1225,7 +1242,8 @@
         '<button type="button" class="ta-btn" data-mode="analogy">Analogy</button>' +
         '<button type="button" class="ta-btn" data-mode="quiz">Quiz Me</button>' +
         '<button type="button" class="ta-btn" data-mode="deep">Go Deeper</button>' +
-        '</div>';
+        '</div>' +
+        '<div class="thint" data-level="0"><span class="thint-label">Hint ladder</span><span class="thint-dots" aria-hidden="true"><i></i><i></i><i></i></span><button type="button" class="thint-btn">Stuck? Get a hint</button></div>';
     }
 
     var suggHtml = '';
@@ -1250,6 +1268,8 @@
     return row;
   }
 
+  // Escapes the text first, then applies a small Markdown subset (bold, italic,
+  // inline code) so model output can never inject raw HTML.
   function formatInlineMarkdown(text) {
     return esc(text)
       .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
@@ -1257,12 +1277,16 @@
       .replace(/`([^`]+)`/g, '<code>$1</code>');
   }
 
+  // Splits one Markdown table row into trimmed cell strings, dropping the
+  // leading and trailing pipe characters.
   function markdownTableCells(line) {
     return line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(function (cell) {
       return cell.trim();
     });
   }
 
+  // True for the | --- | :---: | row that separates a Markdown table header
+  // from its body.
   function isMarkdownTableSeparator(line) {
     var cells = markdownTableCells(line);
     return cells.length > 1 && cells.every(function (cell) {
@@ -1332,12 +1356,14 @@
     var listItems = [];
     var lines = String(text || '').replace(/\r\n/g, '\n').split('\n');
 
+    // Emits any buffered prose lines as one paragraph and clears the buffer.
     function flushParagraph() {
       if (!paragraphLines.length) return;
       html += '<p>' + formatInlineMarkdown(paragraphLines.join(' ')) + '</p>';
       paragraphLines = [];
     }
 
+    // Emits buffered list items as a <ul> or <ol> and resets the list state.
     function flushList() {
       if (!listItems.length) return;
       html += '<' + listTag + '>' + listItems.map(function (item) {
@@ -1347,6 +1373,7 @@
       listItems = [];
     }
 
+    // Flushes both paragraph and list buffers before a block-level element.
     function flushText() {
       flushParagraph();
       flushList();
@@ -1480,6 +1507,9 @@
     });
   }
 
+  // Validates and trims a quiz payload before it reaches the DOM: exactly four
+  // unique non-empty options, an integer answer index within range, and text
+  // for the question and explanation. Returns null when the shape is unusable.
   function normalizeQuiz(quiz) {
     if (!quiz || typeof quiz !== 'object' ||
         typeof quiz.question !== 'string' ||
@@ -1506,6 +1536,8 @@
     };
   }
 
+  // Renders a normalized quiz as buttons inside a labelled group, with a live
+  // region for feedback after an answer is chosen.
   function renderQuizCard(quiz) {
     var cleanQuiz = normalizeQuiz(quiz);
     if (!cleanQuiz) return '';
@@ -1520,6 +1552,8 @@
       '</div><p class="tquiz-fb" role="status" aria-live="polite"></p></div>';
   }
 
+  // Picks a topic for a quiz request: first from the question text, then the
+  // topic of the previous answer. Returns null when neither has a quiz.
   function findQuizTopic(question) {
     var topic = question ? findTopic(question) : null;
     if (topic && topic.quiz) return topic;
@@ -1530,6 +1564,8 @@
     return null;
   }
 
+  // Answers a quiz request instantly from the built-in topic data without
+  // calling the AI service, and records both turns for later context.
   function appendLocalQuiz(topic, userText) {
     appendMessage('user', { text: userText });
     appendMessage('bot', buildTopicResponse(topic, 'quiz', getLearnerContext()));
@@ -1537,6 +1573,8 @@
     state.history.push({ role: 'assistant', content: 'Multiple-choice quiz: ' + topic.quiz.q });
   }
 
+  // Handles the "Give me a quiz" action. Uses a local quiz when the current
+  // topic has one, otherwise asks the AI service to generate one.
   function requestQuiz() {
     var topic = findQuizTopic(state.lastUserQuestion);
     if (topic) {
@@ -1552,6 +1590,8 @@
     });
   }
 
+  // Handles the "Simple example" action, preferring text already typed in the
+  // input and otherwise the last question. Prompts for a subject when empty.
   function requestSimpleExample() {
     var input = $('#tutorInput');
     var typedSubject = input && input.value.trim();
@@ -1788,6 +1828,7 @@
       });
     }
 
+    // Shows or hides the overlay HUD from either of the menu toggle buttons.
     var toggleHud = function () {
       if (!hud) return;
       hud.hidden = !hud.hidden;

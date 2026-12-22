@@ -7,8 +7,11 @@
 .fr .lead{color:var(--mut);margin:0;max-width:68ch;line-height:1.65;font-size:15px}
 .fr-notif-btn{position:relative;z-index:1;display:inline-flex;align-items:center;gap:9px;flex:none;min-height:44px;padding:10px 15px;border:1px solid color-mix(in srgb,var(--a) 38%,var(--line));border-radius:999px;background:color-mix(in srgb,var(--a) 10%,var(--panel));color:var(--fg);font:700 13px var(--sans);cursor:pointer;transition:transform .2s,border-color .2s,background .2s}
 .fr-notif-btn:hover{transform:translateY(-2px);border-color:var(--a);background:color-mix(in srgb,var(--a) 16%,var(--panel))}
+.fr-notif-btn:disabled{opacity:.48;cursor:not-allowed;transform:none;border-color:var(--line);background:color-mix(in srgb,var(--a) 5%,var(--panel))}
 .fr-notif-btn>b{display:grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:#ef7a8c;color:#fff;font-size:11px}
 .fr-notif-btn>b[hidden]{display:none}
+.fr-hero-actions{position:relative;z-index:1;display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.fr-hero-actions .fr-notif-btn{white-space:nowrap}
 .fr-banner{margin:0 0 16px;padding:14px 18px;border:1px solid color-mix(in srgb,#3ddc84 48%,transparent);border-radius:14px;background:linear-gradient(100deg,color-mix(in srgb,#3ddc84 14%,transparent),color-mix(in srgb,var(--a) 7%,transparent));color:var(--fg);font:700 14px/1.5 var(--sans);animation:frBannerIn .28s ease both}
 .fr-banner.bad{border-color:#ef7a8c;background:color-mix(in srgb,#ef7a8c 10%,transparent)}
 .pn{border:1px solid color-mix(in srgb,var(--a) 20%,var(--line));border-radius:22px;padding:20px;margin:14px 0;background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.012));box-shadow:0 14px 34px -26px rgba(0,0,0,.7)}
@@ -125,7 +128,7 @@
 @keyframes frOnlinePulse{50%{opacity:.45;box-shadow:0 0 2px #3ddc84}}
 @keyframes frSheen{0%,65%{transform:translateX(-110%)}85%,100%{transform:translateX(110%)}}
 @media (max-width:860px){.fr-layout{grid-template-columns:1fr}.fr-layout>.pn{margin:0}.self{grid-template-columns:1fr}.selfact{min-width:0}}
-@media (max-width:600px){.fr{margin-top:18px}.fr-hero{align-items:flex-start;flex-direction:column;padding:22px}.fr-notif-btn{align-self:flex-start}.pn{padding:16px;border-radius:18px}.self-profile{align-items:flex-start}.self-avatar{width:58px;height:58px;border-radius:16px}.self h2{font-size:24px}.frgrid{grid-template-columns:1fr}.fcard{grid-template-columns:50px minmax(0,1fr)}.fdot{grid-column:1/-1;justify-self:start}.fbrow{grid-template-columns:32px minmax(0,1fr) auto;padding:10px}.fbavatar{display:none}#addBtn{flex:1 1 100%}.fr-confirm-card{padding:20px}}
+@media (max-width:600px){.fr{margin-top:18px}.fr-hero{align-items:flex-start;flex-direction:column;padding:22px}.fr-hero-actions{width:100%;justify-content:flex-start}.fr-notif-btn{align-self:flex-start}.pn{padding:16px;border-radius:18px}.self-profile{align-items:flex-start}.self-avatar{width:58px;height:58px;border-radius:16px}.self h2{font-size:24px}.frgrid{grid-template-columns:1fr}.fcard{grid-template-columns:50px minmax(0,1fr)}.fdot{grid-column:1/-1;justify-self:start}.fbrow{grid-template-columns:32px minmax(0,1fr) auto;padding:10px}.fbavatar{display:none}#addBtn{flex:1 1 100%}.fr-confirm-card{padding:20px}}
 html.reduce-fx .fcard-wrap,html.reduce-fx .fr-banner,html.reduce-fx .frequest,html.reduce-fx .fr-preview,html.reduce-fx .fr-confirm-card,html.reduce-fx #notificationPanel:not([hidden]){animation:none!important}
 html.reduce-fx .fcard:hover,html.reduce-fx .fr-notif-btn:hover{transform:none}
 html.reduce-fx .fcard.on::after,html.reduce-fx .fcard.on .fdot i{animation:none!important}
@@ -138,3 +141,173 @@ html.reduce-fx .fcard.on::after,html.reduce-fx .fcard.on .fdot i{animation:none!
 .tlp-ar-on .sync-mode,.tlp-ar-on .fr-step{letter-spacing:normal;text-transform:none}
 .tlp-ar-on .fdot .ar-line,.tlp-ar-on .flocal .ar-line{font-size:.9em;line-height:1.5}
 .tlp-ar-on .fbrow b,.tlp-ar-on .fwho b{text-align:start}
+
+/* ==========================================================================
+   Co-op invite button and tutorial
+   ========================================================================== */
+.coop-invite {
+  border-color: transparent !important;
+  background: linear-gradient(135deg, color-mix(in srgb, #fbbf24 85%, #fff 5%), color-mix(in srgb, #fb7185 72%, #fbbf24)) !important;
+  box-shadow: 0 10px 24px -16px #fbbf24;
+  color: #2a1304 !important;
+  font-weight: 800 !important;
+  transition: transform .15s, filter .15s, box-shadow .15s;
+}
+
+.coop-invite:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.05);
+  box-shadow: 0 14px 28px -14px #fbbf24;
+}
+
+.coop-modal {
+  position: fixed;
+  z-index: 120;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(5, 8, 14, .72);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  animation: coopFade .25s ease both;
+}
+
+.coop-modal[hidden] { display: none !important; }
+
+.coop-pan {
+  position: relative;
+  width: min(560px, 100%);
+  max-height: min(92vh, 760px);
+  overflow: auto;
+  padding: clamp(22px, 4vw, 34px);
+  border: 1px solid color-mix(in srgb, var(--a) 40%, var(--line));
+  border-radius: 24px;
+  background:
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--a) 15%, transparent), transparent 60%),
+    color-mix(in srgb, var(--bg) 92%, #101826);
+  box-shadow: 0 40px 100px -50px #000;
+  animation: coopIn .45s cubic-bezier(.2, 1.2, .4, 1) both;
+}
+
+.coop-x {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+  color: var(--fg);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.coop-x:hover { border-color: var(--a); color: var(--a); }
+
+.coop-kicker {
+  color: var(--a);
+  font: 800 10px var(--sans);
+  letter-spacing: .18em;
+  text-transform: uppercase;
+}
+
+.coop-pan h2 {
+  margin: 6px 0 8px;
+  font: 800 clamp(26px, 4vw, 38px)/1.08 var(--serif);
+}
+
+.coop-pan h2 em { color: var(--a); font-style: normal; }
+
+.coop-lead { margin: 0 0 16px; color: var(--mut); font-size: 13px; line-height: 1.6; }
+
+.coop-steps { display: grid; gap: 10px; margin-bottom: 18px; }
+
+.coop-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+  animation: coopStep .5s both;
+  animation-delay: calc(var(--i) * .12s + .1s);
+}
+
+.coop-ico {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  place-items: center;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--a) 14%, transparent);
+  color: var(--a);
+  font-size: 20px;
+}
+
+.coop-step b { display: block; color: var(--fg); font: 800 13px var(--sans); }
+.coop-step p { margin: 3px 0 0; color: var(--mut); font-size: 12px; line-height: 1.5; }
+
+.coop-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.coop-actions .btn { flex: 1 1 140px; }
+
+.coop-note { margin: 12px 0 0; color: var(--mut); font-size: 11px; text-align: center; }
+
+@keyframes coopFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes coopIn { from { opacity: 0; transform: translateY(18px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes coopStep { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
+
+@media (max-width: 520px) {
+  .coop-pan { padding: 20px 16px; border-radius: 18px; }
+  .coop-actions .btn { flex: 1 1 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coop-modal, .coop-pan, .coop-step, .coop-invite { animation: none !important; transition: none !important; }
+}
+
+/* ---- Chat emoji picker ---- */
+.chat-emoji-btn {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--fg);
+  font-size: 17px;
+  cursor: pointer;
+}
+
+.chat-emoji-btn:hover { border-color: var(--a); }
+
+.chat-emoji-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-height: 140px;
+  overflow: auto;
+  margin-bottom: 6px;
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg) 94%, #101826);
+}
+
+.chat-emoji-palette[hidden] { display: none; }
+
+.chat-emoji-palette button {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.chat-emoji-palette button:hover { background: color-mix(in srgb, var(--a) 14%, transparent); }

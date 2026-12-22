@@ -550,6 +550,209 @@ body.d-beg,body.d-pro{--a:hsl(var(--h) 80% 66%);--b:hsl(calc(var(--h) + 45) 85% 
 @keyframes pop{from{opacity:0;transform:scale(.85)}}
 @keyframes fl{50%{transform:translateY(-6px) rotate(8deg)}}
 @keyframes bl{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+
+/* Fix Coach box overlap and sizing */
+.coach {
+  position: relative;
+  z-index: 50;
+  max-width: 680px;
+  margin: 16px auto;
+  padding: 16px 20px;
+  background: color-mix(in srgb, var(--panel, #10151d) 94%, var(--a));
+  border: 1px solid color-mix(in srgb, var(--a) 45%, var(--line));
+  box-shadow: 0 16px 40px rgba(0,0,0,.55);
+  border-radius: 18px;
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+.coach .cbody {
+  flex: 1 1 320px;
+}
+.coach .cbody .btn {
+  margin-top: 10px;
+  margin-right: 8px;
+}
+.coach .coach-off {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--mut);
+  padding: 6px 12px;
+  border-radius: 10px;
+
+/* Fix scrolling issues introduced by UI fixes */
+body {
+  overflow-y: auto !important;
+  height: auto !important;
+  min-height: 100dvh !important;
+}
+.wrap {
+  min-height: 100dvh !important;
+  height: auto !important;
+}
+.coach {
+  max-height: none !important;
+  overflow: visible !important;
+}
+
+/* ANTI-SLOP & FULL FLUID FIT OVERRIDE */
+html, body {
+  overflow: auto !important;
+  height: auto !important;
+  min-height: 100vh !important;
+  background-color: #080d16 !important;
+}
+
+.wrap {
+  min-height: 100vh !important;
+  height: auto !important;
+  overflow: visible !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+#game {
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+  display: grid !important;
+  grid-template-columns: minmax(280px, .9fr) minmax(320px, 1.2fr) minmax(280px, 1fr) !important;
+  gap: 16px !important;
+  align-items: start !important;
+  padding-bottom: 60px !important;
+}
+
+.col {
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: visible !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 16px !important;
+}
+
+.card {
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: visible !important;
+  box-sizing: border-box !important;
+}
+
+.zone {
+  max-height: none !important;
+  overflow: visible !important;
+}
+
+/* Ensure the command deck / run bar never overlaps or gets trapped */
+.command-deck {
+  position: relative !important;
+  bottom: auto !important;
+  left: auto !important;
+  right: auto !important;
+  margin-top: 24px !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+/* Responsive collapse for smaller window heights/widths */
+@media (max-width: 1180px) {
+  #game {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+
+
+
+
+
+
+
+/* Improved Coach Container & Button Layout */
+.coach {
+  position: relative !important;
+  z-index: 50 !important;
+  max-width: 680px !important;
+  margin: 16px auto !important;
+  padding: 18px 22px !important;
+  background: color-mix(in srgb, var(--panel, #10151d) 96%, var(--a)) !important;
+  border: 1px solid color-mix(in srgb, var(--a) 50%, var(--line)) !important;
+  box-shadow: 0 20px 50px rgba(0,0,0,.65) !important;
+  border-radius: 20px !important;
+  display: flex !important;
+  gap: 16px !important;
+  align-items: flex-start !important;
+  flex-wrap: wrap !important;
+}
+.coach .cbody {
+  flex: 1 1 340px !important;
+}
+.coach .coach-btns {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 10px !important;
+  margin-top: 12px !important;
+  align-items: center !important;
+}
+.coach .btn.sm {
+  min-height: 40px !important;
+  padding: 0 16px !important;
+  font-size: 13px !important;
+  border-radius: 10px !important;
+}
+.coach .coach-off {
+  background: transparent !important;
+  border: 1px solid var(--line) !important;
+  color: var(--mut) !important;
+  min-height: 40px !important;
+  padding: 0 14px !important;
+  border-radius: 10px !important;
+  cursor: pointer !important;
+  font: 600 13px var(--sans) !important;
+  transition: all .15s ease !important;
+}
+.coach .coach-off:hover {
+  color: var(--fg) !important;
+  border-color: var(--a) !important;
+  background: color-mix(in srgb, var(--a) 10%, transparent) !important;
+}
+@media (max-width: 768px) {
+  .coach {
+    flex-direction: column !important;
+    padding: 16px !important;
+  }
+  .coach .coach-btns {
+    flex-direction: column !important;
+    align-items: stretch !important;
+  }
+  .coach .btn.sm, .coach .coach-off {
+    width: 100% !important;
+    text-align: center !important;
+  }
+}
+
+  cursor: pointer;
+  font: 600 12px var(--sans);
+  transition: all .15s ease;
+}
+.coach .coach-off:hover {
+  color: var(--fg);
+  border-color: var(--a);
+}
+@media (max-width: 768px) {
+  .coach {
+    flex-direction: column;
+    padding: 14px;
+  }
+  .coach .cbody .btn, .coach .coach-off {
+    width: 100%;
+    margin-top: 8px;
+    text-align: center;
+  }
+}
+
 @keyframes wk{50%{transform:translateY(-4px) rotate(-5deg)}}
 @keyframes jp{40%{transform:translateY(-34px) rotate(180deg)}80%{transform:translateY(0) rotate(360deg)}}
 @keyframes sk{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
@@ -974,6 +1177,31 @@ body.zap{animation:tconZap .42s steps(2,end)}
 .cs-bar{justify-content:center;flex-wrap:wrap;margin-top:4px}
 #cine.c-story .sobj{--a:#35c9e8;max-width:640px;margin:4px 0;background:rgba(53,201,232,.08);color:#d6f4ff;font-size:14px;animation:csObj .6s ease-out}
 @keyframes csGrid{to{background-position:0 44px,44px 0}}
+
+.cs-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px 16px;
+}
+.cs-bar .btn {
+  white-space: nowrap;
+  min-height: 40px;
+  padding-inline: 14px;
+}
+@media (max-width: 600px) {
+  .cs-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .cs-bar .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
 @keyframes csScan{to{background-position:0 40px}}
 @keyframes csMote{12%{opacity:.6}to{transform:translateY(-70vh) translateX(18px);opacity:0}}
 @keyframes csIn{from{opacity:0;letter-spacing:.3em;filter:blur(6px)}}
@@ -3250,6 +3478,20 @@ html.reduce-fx .ui-bg-choice,html.reduce-fx .ui-preset{transition:none}
 /* Mission layout, 901px and up: the lesson and coach share the left column, the
    stage runs across the top right and the editor takes all the height left over. */
 @media (min-width: 901px) {
+  body:has(#game:not([hidden])) {
+    overflow-y: auto !important;
+    height: 100vh !important;
+    overflow-x: hidden !important;
+  }
+  body:has(#game:not([hidden])) .wrap {
+    min-height: 100vh !important;
+    height: 100vh !important;
+    display: flex !important;
+    flex-direction: column !important;
+    max-width: 100% !important;
+    padding: 12px 20px 16px !important;
+    box-sizing: border-box !important;
+  }
   body:has(#game:not([hidden])) #game.game {
     width: 100%;
     max-width: 1480px;
@@ -3305,9 +3547,65 @@ html.reduce-fx .ui-bg-choice,html.reduce-fx .ui-preset{transition:none}
   box-shadow: 0 12px 34px -28px rgba(0, 0, 0, .7);
 }
 #game .game-stage {
-  padding: 14px;
-  background: linear-gradient(145deg, color-mix(in srgb, var(--a) 7%, var(--panel, #10151d)), var(--panel, #10151d));
+  padding: 28px 24px !important;
+  min-height: 240px !important;
+  background: linear-gradient(155deg, color-mix(in srgb, var(--a) 12%, #121824), #0b0f17) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 20px 40px -20px rgba(0,0,0,.8), 0 0 30px -10px color-mix(in srgb, var(--a) 30%, transparent) !important;
+  border: 1px solid color-mix(in srgb, var(--a) 40%, var(--line)) !important;
+  border-radius: 24px !important;
 }
+.track {
+  height: 104px !important;
+  margin-top: 18px !important;
+  border-radius: 18px !important;
+  background: rgba(0,0,0,.45) !important;
+  box-shadow: inset 0 2px 6px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.05) !important;
+}
+.bd {
+  width: 72px !important;
+  height: 62px !important;
+  border-radius: 22px 22px 12px 12px !important;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--a) 90%, #fff), var(--a)) !important;
+  box-shadow: 0 10px 25px rgba(0,0,0,.6), inset 0 2px 4px rgba(255,255,255,.4), 0 0 25px var(--a) !important;
+}
+.chip {
+  font-size: 42px !important;
+  bottom: 14px !important;
+  filter: drop-shadow(0 0 18px color-mix(in srgb, gold 90%, transparent)) !important;
+}
+
+/* 3D Immersive Arcade Game Buttons */
+.command-deck .btn, .bar .btn, .command-deck button, .bar button {
+  position: relative !important;
+  font-weight: 800 !important;
+  letter-spacing: .06em !important;
+  border-radius: 14px !important;
+  transition: transform .12s cubic-bezier(.3,1.3,.5,1), box-shadow .12s ease, background .2s ease !important;
+  box-shadow: 0 6px 0 rgba(0,0,0,.5), 0 12px 25px -10px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.25) !important;
+  border: 1px solid color-mix(in srgb, var(--a, #0ea5e9) 45%, rgba(255,255,255,.2)) !important;
+}
+.command-deck .btn:hover, .bar .btn:hover, .command-deck button:hover, .bar button:hover {
+  transform: translateY(-2px) !important;
+  box-shadow: 0 8px 0 rgba(0,0,0,.4), 0 16px 30px -10px color-mix(in srgb, var(--a, #0ea5e9) 50%, rgba(0,0,0,.8)), inset 0 1px 0 rgba(255,255,255,.35) !important;
+}
+.command-deck .btn:active, .bar .btn:active, .command-deck button:active, .bar button:active {
+  transform: translateY(3px) !important;
+  box-shadow: 0 2px 0 rgba(0,0,0,.6), 0 4px 10px rgba(0,0,0,.6), inset 0 2px 4px rgba(0,0,0,.4) !important;
+}
+#run {
+  background: linear-gradient(135deg, #10b981, #059669) !important;
+  border-color: #34d399 !important;
+  color: #fff !important;
+  box-shadow: 0 6px 0 #047857, 0 12px 25px -10px rgba(16,185,129,.7), inset 0 1px 0 rgba(255,255,255,.4) !important;
+}
+#run:hover {
+  background: linear-gradient(135deg, #34d399, #10b981) !important;
+  box-shadow: 0 8px 0 #047857, 0 16px 30px -10px rgba(16,185,129,.9), inset 0 1px 0 rgba(255,255,255,.5) !important;
+}
+#run:active {
+  box-shadow: 0 2px 0 #047857, 0 4px 10px rgba(0,0,0,.6), inset 0 2px 4px rgba(0,0,0,.4) !important;
+}
+
 #game .trk-ctl {
   margin-bottom: 8px;
   padding: 0;

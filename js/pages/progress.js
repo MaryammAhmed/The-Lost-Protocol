@@ -1,3 +1,10 @@
+/*
+ * Module: Learner Progress Overview Controller
+ * Scans saved local progress and badge records to summarize completed
+ * chapters, total stars, earned badges, Sparks balance, active streak days,
+ * and equipped titles inside responsive overview cards.
+ */
+
 (function () {
   'use strict';
 
@@ -7,11 +14,16 @@
     });
   };
 
+  /*
+ * Rebuilds the whole progress picture from localStorage rather than a * backend call, so the page also works offline and for guests. * Keys written by the game follow the pattern "<learner>@prog" and * "<learner>@badges"; scanning every key means no active learner lookup is * needed and progress from all local profiles is counted. * @returns {{chapters:number, levels:number, stars:number, badges:number, * streak:number, sparks:number, title:string}} */
   function loadState() {
     var chapters = new Set(), badges = new Set(), levels = 0, stars = 0;
     for (var i = 0; i < localStorage.length; i++) {
       var key = localStorage.key(i);
       if (!key) continue;
+      // Per level progress is stored as { "chapter level": stars }. A positive
+      // value means the level was solved; the number itself is the star count
+      // (0 to 3), so summing it gives total stars.
       if (key.includes('@prog')) {
         try {
           var progress = JSON.parse(localStorage.getItem(key) || '{}');
@@ -20,6 +32,8 @@
             if (value > 0) {
               stars += value;
               levels++;
+              // The chapter id is the part before the first separator, e.g.
+              // "12 to 2" and "12:2" both belong to chapter 12.
               chapters.add(levelKey.split(/[:-]/)[0]);
             }
           });
@@ -53,6 +67,7 @@
     };
   }
 
+  // Renders the current block script into the workspace drop zone.
   function render() {
     var state = loadState();
     var chapterPct = Math.min(100, Math.round(state.chapters / 30 * 100));
@@ -83,6 +98,7 @@
     $('#mainContent').hidden = false;
     $('#mainContent').innerHTML = html;
 
+    // Handle wire logic.
     function wire() {
       var openAvatar = function () { window.TLP_AVATAR.open(); };
       var button = $('#avBtn'), headerButton = $('#avOpen');

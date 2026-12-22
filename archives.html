@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" type="image/svg+xml" href="assets/brand/icon.svg">
+<meta name="theme-color" content="#2a2118">
+<title>The Archives - Edition 01 - The Lost Protocol</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,800;1,9..144,800&family=DM+Sans:wght@400;500;700&family=Caveat:wght@600&display=swap" rel="stylesheet">
+<script src="js/theme.js?v=15"></script>
+<link rel="stylesheet" href="css/style.css?v=35">
+<link rel="stylesheet" href="css/pages/archives.css?v=6">
+<link rel="stylesheet" href="css/facility.css?v=2">
+</head>
+<body class="page-archives" data-archive-key="tlp-archives-v1">
+<div class="ar-desk" aria-hidden="true"></div>
+<div class="ar-wrap">
+  <header class="ar-top">
+    <a class="ar-back" href="webgame.html">&#8592; Back to RoboUnison</a>
+    <span class="ar-progress" id="arProgress">Time Capsule 0 / 6</span>
+    <div class="ar-tools">
+      <button class="ar-btn" id="arSound" type="button" aria-pressed="true">&#9834; Sound on</button>
+      <button class="themetog" type="button" role="switch" aria-checked="true" aria-label="Switch to light theme" title="Switch to light theme"><span class="t-sun"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4"/></svg></span><span class="t-moon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg></span></button>
+    </div>
+  </header>
+
+  <main class="ar-book" id="arBook">
+    <div class="ar-corner" id="arCorner" aria-hidden="true"><span>turn</span></div>
+
+    <section class="ar-page on" data-page="0" aria-label="Cover">
+      <header class="ar-mast">
+        <div class="ar-mast-top"><span>VOL. I &middot; NO. 1</span><span>ROBOUNISON ARCHIVE &middot; RESTORED BY R-067</span><span>PRICE: ONE MEMORY</span></div>
+        <h1>The RoboUnison Archive</h1>
+        <div class="ar-mast-sub"><span>THE EARLY FOUNDATIONS</span><span>1920s - 1940s</span><span>EDITION 01 OF 09</span></div>
+      </header>
+      <div class="ar-cover">
+        <figure class="ar-photo ar-cover-photo" aria-label="Era illustration. Drag the glass to inspect it.">
+          <div class="ar-photo-img" style="background-image:url(assets/history/era-origin.svg)"></div>
+          <div class="ar-lens" aria-hidden="true"></div>
+          <figcaption>Fig. 1 - The machine room, restored from a damaged plate. Drag the glass.</figcaption>
+        </figure>
+        <div class="ar-cover-copy">
+          <span class="ar-kicker">A newspaper from the machine age</span>
+          <h2>Before the internet, there was a room full of tubes.</h2>
+          <p>R-067 found this archive sealed behind a collapsed wall in RoboUnison. The paper is brittle, the ink is fading, and some pages are still stuck together. Restore the first edition by reading it, inspecting it and putting its pieces back.</p>
+          <button class="ar-btn ar-primary" id="arBegin" type="button">Begin reading &#8594;</button>
+        </div>
+      </div>
+      <div class="ar-edition-strip"><span>EDITION 01</span><span>Technology</span><span>World history</span><span>Music &amp; culture</span><span>Activities</span><span>Time Capsule</span></div>
+    </section>
+
+    <section class="ar-page" data-page="1" aria-label="Technology" hidden>
+      <div class="ar-running"><span>The Early Foundations</span><span>Technology &amp; Programming</span><span>Page 2</span></div>
+      <h2 class="ar-headline">The machines learn to think</h2>
+      <p class="ar-dek">Long before screens, engineers built machines out of switches, tape and glass. The ideas they wrote down still run your code today.</p>
+      <div class="ar-cols">
+        <article class="ar-article">
+          <p><span class="ar-drop">I</span>n 1936, <b>Alan Turing</b> imagined a machine that reads symbols on a tape and follows simple rules. He was not building a computer - he was asking what can be computed at all. Every program you write is still, in a deep sense, a Turing machine.</p>
+          <p>Across Europe, engineers raced to make those ideas real. <b>Konrad Zuse</b> built the Z1 in his parents' living room in 1938. At Bletchley Park, <b>Colossus</b> (1943) cracked encrypted messages with 1,500 vacuum tubes. In 1946, <b>ENIAC</b> filled a room and could be rewired to solve a new problem.</p>
+          <p>Then came the smallest change with the largest consequence: in 1947, <b>John Bardeen, Walter Brattain and William Shockley</b> made the first transistor at Bell Labs. Vacuum tubes were hot, fragile and hungry for power. The transistor was none of those things.</p>
+        </article>
+        <aside class="ar-side">
+          <div class="ar-side-box"><b>FIELD NOTES</b><ul><li>1936 - Turing's "On Computable Numbers".</li><li>1943 - Colossus runs at Bletchley Park.</li><li>1946 - ENIAC, 18,000 tubes.</li><li>1947 - The transistor.</li></ul></div>
+          <figure class="ar-tube" aria-label="Drawing of a vacuum tube">
+            <svg viewBox="0 0 120 170" role="img" aria-hidden="true"><ellipse cx="60" cy="40" rx="34" ry="40" fill="#e8d7ad" stroke="#4a3820" stroke-width="3"/><ellipse cx="60" cy="40" rx="22" ry="27" fill="#f7e9bd"/><path d="M44 40h32M48 24v32M56 20v40M64 20v40M72 24v32" stroke="#7d5a25" stroke-width="2.4"/><rect x="40" y="78" width="40" height="26" rx="4" fill="#cbb07a" stroke="#4a3820" stroke-width="3"/><path d="M48 104v34M60 104v42M72 104v34" stroke="#4a3820" stroke-width="3"/><g fill="#4a3820"><rect x="42" y="138" width="10" height="4" rx="2"/><rect x="55" y="146" width="10" height="4" rx="2"/><rect x="68" y="138" width="10" height="4" rx="2"/></g><ellipse cx="60" cy="40" rx="34" ry="40" fill="none" stroke="#4a3820" stroke-width="1" opacity=".5"/></svg>
+            <figcaption>Fig. 2 - A vacuum tube, the size of your thumb and hot enough to burn it.</figcaption>
+          </figure>
+        </aside>
+      </div>
+      <div class="ar-clipzone">
+        <div class="ar-clip-reveal"><span>Hidden note: the tube was the bug.</span><b>A single burned-out tube could stop a whole computer. Engineers spent hours hunting them.</b></div>
+        <div class="ar-clip" id="arClip" role="button" tabindex="0" aria-label="Drag or press Enter to peel this clipping">Drag this clipping away <small>(or press Enter)</small></div>
+      </div>
+      <div class="ar-pagefoot"><span>RoboUnison Archive</span><span>Edition 01</span><span>Page 2</span></div>
+    </section>
+
+    <section class="ar-page" data-page="2" aria-label="World and music" hidden>
+      <div class="ar-running"><span>The Early Foundations</span><span>World History &amp; Music</span><span>Page 3</span></div>
+      <div class="ar-two">
+        <article class="ar-article ar-world">
+          <h2 class="ar-headline sm">A world between the wars</h2>
+          <p class="ar-dek">The same decades that built the first computers lived through a crash, a depression and a world war.</p>
+          <p>In 1929 the <b>Wall Street crash</b> wiped out fortunes and pulled the world into the <b>Great Depression</b>. Families gathered around the <b>radio</b> for news, comedy and music - the first mass media in the living room.</p>
+          <p>In 1939, the second World War began. By 1945 it had ended, leaving a changed map, a divided Europe and the founding of the <b>United Nations</b>. The machines built for war - codebreaking, calculations - became the machines of peacetime.</p>
+          <figure class="ar-radio" aria-label="Drawing of a 1930s radio">
+            <svg viewBox="0 0 220 150" aria-hidden="true"><rect x="18" y="34" width="184" height="102" rx="16" fill="#8a5a2b" stroke="#3a2410" stroke-width="4"/><rect x="34" y="50" width="104" height="70" rx="10" fill="#e8d7ad" stroke="#3a2410" stroke-width="3"/><g stroke="#3a2410" stroke-width="2"><path d="M44 64h84M44 78h84M44 92h60M44 106h74"/></g><g fill="#d9a05a" stroke="#3a2410" stroke-width="3"><circle cx="170" cy="72" r="16"/><circle cx="170" cy="112" r="10"/></g><path d="M170 56v-18" stroke="#3a2410" stroke-width="4"/><circle cx="170" cy="34" r="6" fill="#f3e8cf" stroke="#3a2410" stroke-width="3"/></svg>
+            <figcaption>Fig. 3 - The radio: the internet of the 1930s living room.</figcaption>
+          </figure>
+        </article>
+        <article class="ar-music">
+          <span class="ar-kicker">Music &amp; culture</span>
+          <h2 class="ar-headline sm">The sound of the decades</h2>
+          <div class="ar-vinyl" aria-hidden="true"><svg viewBox="0 0 160 160"><circle cx="80" cy="80" r="74" fill="#14100c"/><circle cx="80" cy="80" r="74" fill="none" stroke="#31261b" stroke-width="2"/><g fill="none" stroke="#3d3024" stroke-width="1.4"><circle cx="80" cy="80" r="62"/><circle cx="80" cy="80" r="52"/><circle cx="80" cy="80" r="42"/><circle cx="80" cy="80" r="32"/></g><circle cx="80" cy="80" r="20" fill="#c0392b"/><circle cx="80" cy="80" r="4" fill="#efe6d2"/><path d="M80 60v20" stroke="#efe6d2" stroke-width="2"/></svg></div>
+          <p><b>Jazz</b> spilled out of New Orleans and Chicago: Louis Armstrong's Hot Five, Duke Ellington's orchestras. By the mid-1930s, <b>swing</b> filled dance halls, and Benny Goodman's band made the kids dance in the aisles. Billie Holiday could turn a three-minute record into a story.</p>
+          <p>Then came <b>bebop</b> - Charlie Parker and Dizzy Gillespie playing fast, wild lines - and after the war, the <b>long-playing record</b> (1948) changed how albums were made.</p>
+          <div class="ar-fashion"><b>What people wore</b><p>Flapper dresses and bobbed hair in the 1920s, fedoras and zoot suits in the 1940s - and in wartime, trousers and short skirts as fabric was rationed.</p></div>
+          <button class="ar-btn ar-sound" id="arEraSound" type="button" aria-pressed="false">&#9654; Play the era sound</button>
+          <div class="ar-eq" id="arEq" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        </article>
+      </div>
+      <div class="ar-pagefoot"><span>RoboUnison Archive</span><span>Edition 01</span><span>Page 3</span></div>
+    </section>
+
+    <section class="ar-page" data-page="3" aria-label="Restore activities" hidden>
+      <div class="ar-running"><span>The Early Foundations</span><span>Restore the Archive</span><span>Page 4</span></div>
+      <h2 class="ar-headline sm">Restore the missing pieces</h2>
+      <p class="ar-dek">Two repairs are needed before this edition can be filed. Each one rewards an artifact for your Time Capsule.</p>
+      <div class="ar-task" id="arTextTask">
+        <span class="ar-task-num">01</span>
+        <div>
+          <h3>Restore the torn paragraph</h3>
+          <p class="ar-gap-text">During the 1930s, families gathered around the <button class="ar-gap" data-gap="0" data-words="radio|television|telephone" data-answer="radio" type="button">choose</button> to hear swing bands. By 1948, music could be sold on the long-playing <button class="ar-gap" data-gap="1" data-words="record|newspaper|radio" data-answer="record" type="button">choose</button>.</p>
+          <p class="ar-task-hint">Tap a blank to cycle through words until the paragraph reads true.</p>
+          <p class="ar-task-ok" id="arTextOk" hidden>Repaired! The archive accepts the paragraph.</p>
+        </div>
+      </div>
+      <div class="ar-task">
+        <span class="ar-task-num">02</span>
+        <div>
+          <h3>Answer the archivist</h3>
+          <div class="ar-quiz" id="arQuiz">
+            <div class="ar-q" data-q="0"><p>Who imagined a machine that reads symbols on a tape?</p><div class="ar-opts"><button type="button" data-a="0">Alan Turing</button><button type="button" data-a="1">Konrad Zuse</button><button type="button" data-a="2">Grace Hopper</button></div></div>
+            <div class="ar-q" data-q="1"><p>Which 1947 invention replaced many fragile vacuum tubes?</p><div class="ar-opts"><button type="button" data-a="0">The transistor</button><button type="button" data-a="1">The radio</button><button type="button" data-a="2">The vinyl record</button></div></div>
+            <div class="ar-q" data-q="2"><p>The 1929 Wall Street crash helped start which era?</p><div class="ar-opts"><button type="button" data-a="0">The Great Depression</button><button type="button" data-a="1">The Renaissance</button><button type="button" data-a="2">The Space Age</button></div></div>
+          </div>
+          <p class="ar-quiz-score" id="arQuizScore" aria-live="polite"></p>
+        </div>
+      </div>
+      <div class="ar-pagefoot"><span>RoboUnison Archive</span><span>Edition 01</span><span>Page 4</span></div>
+    </section>
+
+    <section class="ar-page" data-page="4" aria-label="Timeline and Time Capsule" hidden>
+      <div class="ar-running"><span>The Early Foundations</span><span>Timeline &amp; Time Capsule</span><span>Page 5</span></div>
+      <h2 class="ar-headline sm">The decade in one line</h2>
+      <ol class="ar-timeline">
+        <li><b>1920</b><span>The 19th Amendment gives US women the vote.</span></li>
+        <li><b>1927</b><span>"The Jazz Singer" brings sound to cinema.</span></li>
+        <li><b>1929</b><span>Wall Street crashes; the Great Depression begins.</span></li>
+        <li><b>1936</b><span>Turing describes the Turing machine.</span></li>
+        <li><b>1939</b><span>World War II begins in Europe.</span></li>
+        <li><b>1945</b><span>The war ends; the United Nations is founded.</span></li>
+        <li><b>1946</b><span>ENIAC is unveiled.</span></li>
+        <li><b>1947</b><span>The transistor is invented.</span></li>
+      </ol>
+      <section class="ar-capsule" aria-labelledby="capTitle">
+        <div class="ar-cap-head"><div><span class="ar-kicker">Time Capsule</span><h2 id="capTitle" class="ar-headline sm">Artifacts recovered</h2></div><span class="ar-cap-count" id="arCapCount">0 / 6</span></div>
+        <div class="ar-cap-grid" id="arCapGrid">
+          <div class="ar-cap-item" data-cap="newspaper"><span class="ci-ico" aria-hidden="true">&#128240;</span><b>1936 newspaper</b></div>
+          <div class="ar-cap-item" data-cap="tube"><span class="ci-ico" aria-hidden="true">&#128161;</span><b>Vacuum tube</b></div>
+          <div class="ar-cap-item" data-cap="record"><span class="ci-ico" aria-hidden="true">&#127926;</span><b>78 rpm record</b></div>
+          <div class="ar-cap-item" data-cap="ticket"><span class="ci-ico" aria-hidden="true">&#127915;</span><b>Cinema ticket</b></div>
+          <div class="ar-cap-item" data-cap="key"><span class="ci-ico" aria-hidden="true">&#128273;</span><b>Typewriter key</b></div>
+          <div class="ar-cap-item" data-cap="card"><span class="ci-ico" aria-hidden="true">&#128179;</span><b>Ration card</b></div>
+        </div>
+        <p class="ar-cap-note" id="arCapNote">Read the edition, inspect the plate and finish the activities to recover every artifact.</p>
+      </section>
+      <div class="ar-finish"><button class="ar-btn ar-primary" id="arFinish" type="button">File this edition</button><span id="arFinishNote"></span></div>
+      <div class="ar-pagefoot"><span>RoboUnison Archive</span><span>Edition 01</span><span>Page 5</span></div>
+    </section>
+  </main>
+
+  <nav class="ar-vault" aria-label="Archive editions">
+    <span class="ar-vault-label">The Archive Vault</span>
+    <a class="ar-vault-ed on" href="archives.html" aria-current="page">01 &middot; 1920s-40s</a>
+    <a class="ar-vault-ed" href="archives-02.html">02 &middot; 1950s</a>
+    <span class="ar-vault-ed sealed">03 &middot; 1960s</span>
+    <span class="ar-vault-ed sealed">04 &middot; 1970s</span>
+    <span class="ar-vault-ed sealed">05 &middot; 1980s</span>
+    <span class="ar-vault-ed sealed">06 &middot; 1990s</span>
+    <span class="ar-vault-ed sealed">07 &middot; 2000s</span>
+    <span class="ar-vault-ed sealed">08 &middot; 2010s</span>
+    <span class="ar-vault-ed sealed">09 &middot; 2020s</span>
+  </nav>
+
+  <nav class="ar-pager" aria-label="Archive pages">
+    <button class="ar-btn" id="arPrev" type="button">&#8592; Previous</button>
+    <div class="ar-dots" id="arDots" role="tablist" aria-label="Pages"></div>
+    <button class="ar-btn" id="arNext" type="button">Next &#8594;</button>
+  </nav>
+</div>
+<script src="js/pages/archives.js?v=5"></script>
+</body>
+</html>

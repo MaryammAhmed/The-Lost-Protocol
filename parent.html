@@ -174,8 +174,8 @@
     <div class="fld"><label for="aDiff">Starting difficulty</label><select id="aDiff">
       <option value="beg">Beginner</option><option value="int" selected>Intermediate</option><option value="pro">Professional</option></select></div>
     <p class="meta" id="aDiffHelp"></p>
-    <div class="fld"><label for="aPw">Password for the learner (at least 6 characters)</label>
-      <input id="aPw" type="text" minlength="6" maxlength="72" required autocomplete="off"></div>
+    <div class="fld"><label for="aPw">Password for the learner (at least 10 characters)</label>
+      <input id="aPw" type="text" minlength="10" maxlength="72" required autocomplete="off"></div>
     <div class="row2"><button type="button" class="tlpm-btn" id="aGen">Suggest a password</button></div>
     <p class="msg2" id="aMsg" role="status" aria-live="polite"></p>
     <div class="tlpm-row"><button type="button" class="tlpm-btn" id="aCancel">Cancel</button><button type="submit" class="tlpm-btn pri" id="aGo">Create learner</button></div>
@@ -191,11 +191,20 @@
 <div class="tlpm" id="pwM" hidden><div class="tlpm-pan" role="dialog" aria-modal="true" aria-labelledby="pwT">
   <button class="tlpm-x" type="button" id="pwX" aria-label="Close">&#10005;</button>
   <h2 id="pwT">Reset password</h2><p class="s" id="pwWho"></p>
-  <div class="fld"><label for="pwNew">New password (at least 6 characters)</label><input id="pwNew" type="text" minlength="6" maxlength="72" autocomplete="off"></div>
+  <div class="fld"><label for="pwNew">New password (at least 10 characters)</label><input id="pwNew" type="text" minlength="10" maxlength="72" autocomplete="off"></div>
   <p class="msg2" id="pwMsg" role="status" aria-live="polite"></p>
   <div class="tlpm-row"><button type="button" class="tlpm-btn" id="pwCancel">Cancel</button><button type="button" class="tlpm-btn pri" id="pwGo">Save new password</button></div>
 </div></div>
 
+
+<div class="tlpm" id="chatM" hidden><div class="tlpm-pan" role="dialog" aria-modal="true" aria-labelledby="chatT">
+  <button class="tlpm-x" type="button" id="chatX" aria-label="Close">&#10005;</button>
+  <h2 id="chatT">Chat access</h2>
+  <p class="s" id="chatWho"></p>
+  <div class="chat-access-box"><b>Parent or guardian control</b><p>Managed learners have chat off by default. Turning it on allows friend-only direct messages and private groups. You can turn it off again at any time.</p><p class="meta">This setting does not give you access to message contents. Reports and moderation remain private to the site owner.</p></div>
+  <p class="msg2" id="chatControlMsg" role="status" aria-live="polite"></p>
+  <div class="tlpm-row"><button type="button" class="tlpm-btn" id="chatClose">Close</button><button type="button" class="tlpm-btn pri" id="chatToggle" aria-pressed="false">Turn chat on</button></div>
+</div></div>
 
 <div class="tlpm" id="delM" hidden><div class="tlpm-pan" role="dialog" aria-modal="true" aria-labelledby="delT">
   <button class="tlpm-x" type="button" id="delX" aria-label="Close">&#10005;</button>

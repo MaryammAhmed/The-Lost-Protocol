@@ -1,4 +1,12 @@
+/*
+ * Module: Administrator Dashboard Controller
+ * Provides owner only inspection panels for accounts, learners, lifelines,
+ * leaderboards, feedback, story scripts, streaks, and database diagnostics,
+ * plus maintenance actions for bug status, lifeline refills, and test data.
+ */
+
 const $ = (s) => document.querySelector(s);
+// Escape HTML special characters before inserting dynamic text into markup.
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const A = () => window.TLP_AUTH;
 const fmt = (d) => { try { return d ? new Date(d).toLocaleString() : ''; } catch (e) { return ''; } };
@@ -11,6 +19,8 @@ let current = 'overview';
 
 
 
+// Story structure shown on the Story tab: six acts, their chapter ids and the
+// guardian (boss) chapter that closes each act. The last act is optional bonus.
 const STORY_ACTS = [
   { t: 'The Basics', d: 'How programs think: steps, boxes, repeats and decisions.', ch: [4, 0, 1, 2], boss: 3 },
   { t: 'Data', d: 'What information is, and how to handle it safely.', ch: [5, 6, 7, 8], boss: 9 },
@@ -27,12 +37,15 @@ const CH_TITLES = {
   20: 'Bits and Bytes', 21: 'Binary Counting', 22: 'Binary Maths', 23: 'Bit Operations', 24: 'The Byte',
   25: 'Debugging', 26: 'Searching', 27: 'Finding the Biggest', 28: 'Optimising', 29: 'The Origin'
 };
+// Which age band version of the story to preview (kid/teen/std). Persisted so
+// the administrator returns to the same version after a reload.
 let storyVer = 'std';
 const S = () => window.TLP_STORY;
 const SPATH = () => (storyVer === 'kid' ? 'g16' : 'adult');
 
 
 
+/** * Renders one story scene group with its "where/when" metadata and an optional * link that replays the animation inside the game. * @param {string} title Group heading. * @param {string} where Where the scene appears in the game. * @param {string} when When it plays. * @param {Array} arr Story lines from TLP_STORY. * @param {string} [watch] Watch id for the replay link. * @returns {string} HTML fragment, or '' when there are no lines. */
 function storyBlock(title, where, when, arr, watch) {
   if (!arr || !arr.length) return '';
   return '<div class="stblock"><h4>' + esc(title) + '</h4>' +
@@ -43,12 +56,15 @@ function storyBlock(title, where, when, arr, watch) {
 }
 
 
+// Serialises rows to RFC 4180 style CSV, quoting fields that contain commas,
+// quotes or newlines and doubling embedded quotes.
 function csvText(rows) {
   return rows.map((r) => r.map((v) => {
     const s = String(v == null ? '' : v);
     return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   }).join(',')).join('\r\n');
 }
+/** * Triggers a client side download of the CSV. The UTF 8 BOM keeps Excel happy * with non ASCII names; the object URL is revoked after the click. * @param {string} name Base file name without extension. * @param {Array<Array>} rows Header row plus data rows. */
 function downloadCsv(name, rows) {
   const blob = new Blob(['\ufeff' + csvText(rows)], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);
@@ -63,12 +79,17 @@ function downloadCsv(name, rows) {
 
 
 
+/** * Builds a simple table from a header list and pre escaped row strings. * @param {string[]} head Column headings. * @param {string[]} rows Table row HTML. * @returns {string} Table HTML or a friendly empty state. */
 function table(head, rows) {
   if (!rows.length) return '<p>Nothing to show.</p>';
   return '<table><thead><tr>' + head.map((h) => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' + rows.join('') + '</tbody></table>';
 }
 
+/*
+ * Tab implementations. Each is an async function that returns HTML; show() * injects the result into #panel. Read only tabs fetch on demand so switching * tabs always reflects current server data rather than a stale cache. */
 const TABS = {
+  // Snapshot counts plus a diagnostics dump. Every fetch is allowed to fail
+  // independently so one broken source does not blank the whole overview.
   async overview() {
     let d = null;
     try { d = await A().runDiagnostics(); } catch (e) {}
@@ -79,10 +100,14 @@ const TABS = {
     return '<div class="kv"><div><b>' + profiles.length + '</b>accounts</div><div><b>' + learners.length + '</b>learners</div><div><b>' + bugs.length + '</b>bug reports</div><div><b>' + open + '</b>open bugs</div></div>' +
       (d ? '<h3>Diagnostics</h3><pre style="white-space:pre-wrap;font-size:13px">' + esc(JSON.stringify(d, null, 2)) + '</pre>' : '');
   },
+  // Account list. Admin rights are intentionally read only here: they are only
+  // granted through the Supabase SQL Editor, never from a web page.
   async users() {
     const rows = (await A().getAllProfiles()).map((p) => '<tr><td>' + esc(p.display_name || p.displayName) + '</td><td>' + esc(p.role) + (p.is_admin ? ' (admin)' : '') + '</td><td>' + (p.is_test_account || p.isTestAccount ? 'test' : '') + '</td><td>' + esc(fmt(p.created_at || p.createdAt)) + '</td></tr>');
     return '<p>Admin rights can only be granted by you in the Supabase SQL Editor, never from this page.</p>' + table(['Name', 'Role', 'Flag', 'Created'], rows);
   },
+  // Learner roster with aggregated progress and lifeline state. Progress and
+  // lifeline lookups are best effort: missing tables simply show placeholders.
   async learners() {
     const list = await A().getAllLearners();
 
@@ -124,6 +149,7 @@ const TABS = {
     });
     return '<p>Lifeline is the daily energy reserve players spend on losses. Refill resets it for the current day. The robot icon is each learner\'s avatar.</p>' + table(['Player ID', 'Learner', 'Path', 'Difficulty', 'Owner', 'Progress', 'Lifeline', 'Flag'], rows);
   },
+  // Bug triage: status select plus a short admin note per report.
   async bugs() {
     const bugs = await A().getBugReports();
     const rows = bugs.map((b) => '<tr data-id="' + esc(b.id) + '"><td>' + esc(fmt(b.created_at)) + '</td><td><b>' + esc(b.title) + '</b><br><small>' + esc(b.page_feature) + '</small><br>' + esc(b.description) +
@@ -132,14 +158,18 @@ const TABS = {
       '<td><input type="text" class="bnote" maxlength="500" value="' + esc(b.admin_notes || '') + '" aria-label="Admin note" placeholder="Note"></td><td><button class="row-btn bsave" type="button">Save</button></td></tr>');
     return table(['Date', 'Report', 'Status', 'Note', ''], rows);
   },
+  // Full leaderboard including test rows, with a remove action for bad entries.
   async board() {
     const rows = (await A().getAdminLeaderboardEntries()).map((e) => '<tr data-id="' + esc(e.id) + '"><td>' + esc(e.display_name) + '</td><td>' + esc(e.learning_path) + ' / ' + esc(e.game_diff) + '</td><td>' + esc(e.total_score) + '</td><td>' + esc(e.total_stars) + '</td><td>' + (e.is_test ? 'test' : '') + '</td><td><button class="row-btn danger bdel" type="button">Remove</button></td></tr>');
     return '<p>Scores are calculated by the database from saved progress. Remove an entry only if it looks wrong.</p>' + table(['Name', 'Path / level', 'Score', 'Stars', 'Flag', ''], rows);
   },
+  // Archived feedback submitted from the home page.
   async feedback() {
     const rows = (await A().getAllFeedback()).map((f) => '<tr><td>' + esc(fmt(f.created_at)) + '</td><td>' + esc(f.rating) + '</td><td>' + esc(f.age_group) + '</td><td>' + esc(f.tags) + '</td><td>' + esc(f.message) + '</td><td>' + esc(f.name) + '</td></tr>');
     return '<p>Copies of feedback sent from the home page since this feature was installed.</p>' + table(['Date', 'Rating', 'Age group', 'Tags', 'Message', 'Name'], rows);
   },
+  // Test data preview. Nothing is deleted until the operator ticks the box and
+  // types the exact phrase; the purge itself runs through a server RPC.
   async test() {
     const p = await A().previewTestData();
     const total = p.testProfiles + p.testLearners + p.testProgress + p.testLeaderboard;
@@ -153,6 +183,8 @@ const TABS = {
 
 
 
+  // Story browser: opening, acts, chapters, guardians, ending, learn summaries
+  // and retry lines, filtered to the selected age band version.
   async story() {
     if (!S()) return '<p>The story file did not load, so there is nothing to show.</p>';
     const path = SPATH();
@@ -219,6 +251,7 @@ const TABS = {
 
 
 
+  // Streak milestone gallery with a live preview of the reward popup.
   async streaks() {
     const M = (window.TLP_STREAK && TLP_STREAK.MILESTONES) || [];
     if (!M.length) return '<p>The streak file did not load, so there is nothing to show.</p>';
@@ -238,6 +271,8 @@ const TABS = {
 
 
 
+  // Connection status and row counts for every exportable dataset. The fetches
+  // run in parallel and each is allowed to fail without blocking the report.
   async sync() {
     const A2 = A();
     const grab = (p) => Promise.resolve(p).catch(() => null);
@@ -275,6 +310,7 @@ const TABS = {
 };
 
 
+/** * Builds a CSV from one of the datasets and starts the download. * @param {'learners'|'users'|'board'|'feedback'|'bugs'} kind Dataset to export. */
 async function exportCsv(kind) {
   const A2 = A();
   try {
@@ -313,6 +349,7 @@ async function exportCsv(kind) {
 
 
 
+/** * Switches the visible admin tab, remembers it, and renders its HTML. * @param {string} name Key in TABS. */
 async function show(name) {
   current = name;
   try { localStorage.setItem('tlp-admin-tab', name); } catch (e) {}
@@ -323,6 +360,8 @@ async function show(name) {
   catch (e) { panel.textContent = ''; say('Could not load: ' + (e && e.message ? e.message : 'unknown error'), true); }
 }
 
+// One delegated click handler for tabs, story versions, streak previews, CSV
+// buttons and every row action. Keeps listeners off freshly rendered markup.
 document.addEventListener('click', async (e) => {
   const t = e.target;
   if (t.matches('.tabs button')) return show(t.dataset.tab);
@@ -365,6 +404,8 @@ document.addEventListener('click', async (e) => {
     catch (err) { say('Could not delete: ' + err.message, true); }
   }
 });
+// Enables the purge button only when the confirmation box is ticked and the
+// exact phrase has been typed, matching the server side safety check.
 document.addEventListener('input', () => {
   const c = $('#tconfirm'), ty = $('#ttype'), go = $('#tgo');
   if (c && ty && go) go.disabled = !(c.checked && ty.value.trim() === 'DELETE TEST DATA');
@@ -375,6 +416,7 @@ document.addEventListener('input', () => {
 
 
 
+/** * Admin page bootstrap. Verifies a real administrator session before revealing * the dashboard; the is_current_user_admin() check is enforced again by the * database on every query, so this is only the UI gate. */
 async function adminBoot() {
   const gate = $('#gate');
   try {
@@ -391,5 +433,6 @@ async function adminBoot() {
     gate.hidden = false; gate.textContent = 'Could not check your access: ' + (e && e.message ? e.message : 'unknown error');
   }
 }
+// Exposed for tooling/debugging; the IIFE below runs it on load.
 window.adminBoot = adminBoot;
 adminBoot();

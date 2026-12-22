@@ -1,12 +1,49 @@
+/*
+ * Module: Shared Page Chrome and Narration Utilities
+ * Initializes responsive navigation menus, toast banners, Web Speech voice
+ * narration with sentence queuing, bug reporting with attachments, idle
+ * coaching nudges, backdrop atmosphere switching, and service worker setup.
+ */
+
+/*
+ * Site wide singleton utilities: DOM/shortcut helpers, escaping, persisted volume
+ * and effect reduction settings, the speech synthesis voice engine, the idle
+ * ("are you still here?") prompt, the bug report and volume dialogs, responsive
+ * navigation, the animated background canvas, and service worker registration.
+ *
+ * The whole file is wrapped in an IIFE so none of these helpers leak into the
+ * global scope; only window.TLP and window.TLP_VOL are published, and the early
+ * return below keeps a second include of this script from re initialising
+ * everything (double dialogs, duplicate timers, duplicate style tags).
+ */
 (function () {
   'use strict';
   if (window.TLP) return;
+  /*
+ * 
+ * DOM + escaping helpers
+ * 
+ */
+
+  // Shorthand for document.querySelector, optionally scoped to a root node.
+  // Pages use it everywhere, so failures here should surface as a normal
+  // TypeError at the call site rather than being silently swallowed.
   var $ = function (s, r) { return (r || document).querySelector(s); };
+
+  // Escapes the five HTML significant characters before interpolating a value
+  // into an innerHTML template. Template strings are used heavily for dialogs
+  // and toasts, so this is the single XSS defence for dynamic text.
   var esc = function (t) { return String(t).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); };
+  // Thin localStorage wrapper. Storage can throw (private mode, quota, disabled
+  // cookies), and a thrown error inside feature detection would break the whole
+  // page, so every access is guarded and degrades to "nothing saved".
   var store = {
     get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   };
+
+  // True when the operating system asks apps to minimise motion. Callers use it
+  // to skip decorative animation rather than to disable functionality.
   var osReduce = function () { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); };
 
 
@@ -18,6 +55,15 @@
 
 
 
+  /*
+ * 
+ * Volume settings
+ * 
+ * Four independent sliders (master plus music/narration/FX) persisted as JSON.
+ * Values are always 0 to 100 integers; a channel's effective gain is the product
+ * of master and the channel percentage, which is why callers ask Vol.factor()
+ * instead of reading the stored numbers themselves.
+ */
   var VOL_KEY = 'tlp-volumes';
   var VOL_DEF = { master: 85, music: 60, narr: 100, fx: 80 };
   var VOL_LABEL = { master: 'Master volume', music: 'Music', narr: 'Narration voice', fx: 'Game sounds' };
@@ -27,9 +73,15 @@
     narr: 'The voice that reads text aloud.',
     fx: 'Clicks, alarms and reward sounds.'
   };
+
+  // Coerces arbitrary stored/user input into a whole percentage in 0..100.
+  // NaN and Infinity collapse to 0 so a corrupt value mutes rather than blasts.
   function volClamp(n) { n = Math.round(Number(n)); if (!isFinite(n)) return 0; return Math.max(0, Math.min(100, n)); }
   var Vol = {
     defaults: VOL_DEF,
+
+    // Reads saved volumes, filling any missing or invalid key with its default.
+    // Parsing is wrapped separately so a corrupt JSON blob never wipes the rest.
     get: function () {
       var saved = null, out = {};
       try { saved = JSON.parse(store.get(VOL_KEY) || 'null'); } catch (e) {}
@@ -38,6 +90,9 @@
       });
       return out;
     },
+    // Persists one channel, refreshes every bound slider/output and notifies
+    // listeners (music player, games) so they can re read their gain at once.
+    // Unknown keys are ignored so a stale data vol attribute cannot add fields.
     set: function (key, value) {
       if (!(key in VOL_DEF)) return;
       var all = Vol.get();
@@ -47,11 +102,17 @@
       try { window.dispatchEvent(new CustomEvent('tlp-vol-change', { detail: all })); } catch (e) {}
     },
 
+    // Effective 0..1 gain for a channel: master alone when no channel is given,
+    // otherwise master multiplied by that channel's own level.
     factor: function (channel) {
       var all = Vol.get(), m = all.master / 100;
       return channel ? m * (all[channel] / 100) : m;
     },
 
+    // Re syncs every element carrying data vol / data vol out with the saved
+    // values. Called after any change and once at startup so the markup and the
+    // stored state cannot drift apart. Also nudges the music engine to re apply
+    // its own volume.
     apply: function (all) {
       all = all || Vol.get();
       var outs = document.querySelectorAll('[data-vol-out]');
@@ -68,6 +129,10 @@
       try { if (window.TLP_MUSIC && window.TLP_MUSIC.setVolume) window.TLP_MUSIC.setVolume(); } catch (e) {}
     },
 
+    // Builds the slider markup used by the volume dialog. Each row gets a random
+    // id suffix because the dialog markup may be injected more than once in a
+    // page (label/for must stay unique) and because the range's pct custom
+    // property drives the coloured track fill.
     ui: function () {
       var all = Vol.get();
       return '<div class="volset">' + Object.keys(VOL_DEF).map(function (k) {
@@ -79,6 +144,10 @@
           '</div>';
       }).join('') + '</div>';
     },
+
+    // Binds input handlers inside a container. `preview` is an optional callback
+    // fired when the FX slider is released, which the volume dialog uses to play
+    // a short chime so the user can hear the chosen loudness.
     wire: function (root, preview) {
       root = root || document;
       var sl = root.querySelectorAll('input[data-vol]');
@@ -96,7 +165,18 @@
   };
 
 
+  /*
+ * 
+ * Visual effects switch
+ * 
+ * "Reduce visual effects" is a calm mode toggle. It is stored under two keys
+ * because the preference was renamed over time; both are read (new key wins)
+ * and both are written so older pages that only know one keep working.
+ * Applying it toggles CSS classes that neutralise animations globally.
+ */
   var FX = {
+    // Resolves the effective preference, honouring the newer key first and
+    // falling back to the legacy tlp fx flag. Default is "full effects".
     get: function () {
       var v = store.get('tlp-reduce-fx');
       if (v === '1') return true;
@@ -105,11 +185,17 @@
       if (store.get('tlp-fx') === 'on') return false;
       return false;
     },
+    // Persists the choice under both keys, then re applies it immediately so the
+    // page reacts without a reload.
     set: function (on) {
       store.set('tlp-reduce-fx', on ? '1' : '0');
       store.set('tlp-fx', on ? 'off' : 'on');
       FX.apply();
     },
+
+    // Reflects the preference in the DOM: classes for CSS, the optional #fx
+    // button label/aria pressed state, and a tlp fx change event for scripts
+    // (background canvas, avatar animations) that must stop their own loops.
     apply: function () {
       var on = FX.get();
       document.documentElement.classList.toggle('reduce-fx', on);
@@ -121,9 +207,55 @@
   };
 
 
+  /*
+ * 
+ * Voice engine (SpeechSynthesis)
+ * 
+ * A single speech queue shared by story narration, idle prompts and rewards.
+ * Only one utterance is spoken at a time: every new speak() call bumps a
+ * generation counter, and callbacks scheduled by an older generation become
+ * no ops. That is what makes "stop the old sentence when new text arrives"
+ * safe even though the Web Speech API has no reliable cancel acknowledgement.
+ */
   var Voice = (function () {
-    var generation = 0, timers = [];
+    var generation = 0, timers = [], voiceList = [];
+
+    // Voice lists load asynchronously in Chrome/Edge, so this is called on load,
+    // on voiceschanged and a couple of delayed retries. An empty result is
+    // normal until the platform finishes enumerating installed voices.
+    function refreshVoices() {
+      if (!window.speechSynthesis) return [];
+      try { voiceList = speechSynthesis.getVoices() || []; } catch (e) { voiceList = []; }
+      return voiceList;
+    }
+
+    // Ranks English voices so the most natural sounding installed voice wins.
+    // Lower score is better: index in the preference list, with neural/natural
+    // names and en US locales preferred. Unknown voices land at 70 so they are
+    // still usable when nothing better exists.
+    function englishRank(v) {
+      var name = String(v.name || '').toLowerCase();
+      var preferred = [
+        'microsoft aria online', 'microsoft jenny online', 'microsoft michelle online',
+        'microsoft emma online', 'microsoft ava online', 'microsoft ava multilingual online',
+        'google us english', 'samantha', 'serena', 'karen', 'moira', 'tessa',
+        'microsoft ana online', 'microsoft zira', 'microsoft mark', 'microsoft david'
+      ];
+      var score = 70;
+      for (var i = 0; i < preferred.length; i++) {
+        if (name.indexOf(preferred[i]) !== -1) { score = i; break; }
+      }
+      if (score === 70 && /natural|neural/.test(name)) score = 30;
+      if (/^en-us/i.test(v.lang || '')) score -= 1;
+      else if (!/^en-gb/i.test(v.lang || '')) score += 3;
+      return score;
+    }
+    // Guards a callback against a queued ancestor: work belonging to a previous
+    // generation is silently dropped instead of talking over the new text.
     function active(run) { return run === generation; }
+
+    // setTimeout that remembers its handle and self removes from the tracked
+    // list, so stop() can cancel pending sentence gaps without leaking ids.
     function later(fn, ms, run) {
       var id = setTimeout(function () {
         timers = timers.filter(function (timer) { return timer.id !== id; });
@@ -131,6 +263,11 @@
       }, ms);
       timers.push({ id: id });
     }
+
+    // Splits text into sentences so long passages are fed to the speech engine
+    // in smaller chunks (some browsers truncate or time out on long utterances).
+    // Only sentence final punctuation is a boundary; the decimal point check
+    // stops "3.5" from becoming two fragments. Arabic question marks count too.
     function splitSentences(text) {
       var parts = [], start = 0;
       for (var i = 0; i < text.length; i++) {
@@ -143,8 +280,14 @@
       return parts;
     }
     return {
+    // Starts a new speech run and returns its token. Public because
+    // speakSteps() outside this closure needs the same cancellation semantics.
     _begin: function () { return ++generation; },
     _active: active,
+
+    // Younger learners get a slower rate and slightly higher pitch; the path is
+    // read from the body class first (set before auth resolves) and from the
+    // saved path as a fallback.
     _isKid: function () {
 
       try {
@@ -152,16 +295,33 @@
         return (localStorage.getItem('tlp-path') || '') === 'g16';
       } catch (e) { return false; }
     },
+    // Strips markup and runs the Arabic translation layer (when the learner has
+    // switched the site to Arabic), returning the text that should be spoken.
     localize: function (text) {
       var clean = String(text == null ? '' : text).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
       return window.TLP_ARABIC && window.TLP_ARABIC.isActive() ? window.TLP_ARABIC.t(clean) : clean;
     },
-    pick: function (arabic) {
-      var vs = (window.speechSynthesis && speechSynthesis.getVoices()) || [];
-      if (arabic) return vs.filter(function (v) { return /^ar/i.test(v.lang); })[0] || null;
-      var en = vs.filter(function (v) { return /^en/i.test(v.lang); });
-      return en.filter(function (v) { return v.localService; })[0] || en[0] || null;
+
+    // Chooses a voice for the given language. Arabic needs an ar * voice;
+    // anything else is treated as English and sorted by englishRank.
+    // `localOnly` prefers offline voices, used as a fallback when a cloud voice
+    // exists but cannot actually play (common in restricted networks).
+    pick: function (arabic, localOnly) {
+      var vs = refreshVoices();
+      if (arabic) {
+        var ar = vs.filter(function (v) { return /^ar/i.test(v.lang); });
+        return (localOnly ? ar.filter(function (v) { return v.localService; }) : ar)[0] || ar[0] || null;
+      }
+      var en = vs.filter(function (v) { return /^en/i.test(v.lang) && (!localOnly || v.localService); });
+      return en.slice().sort(function (a, b) { return englishRank(a) - englishRank(b); })[0] || null;
     },
+    /*
+ * Speaks a passage sentence by sentence, optionally calling onend when the
+ * queue finishes. Side effects: cancels anything already speaking, cancels
+ * itself when narration volume is zero or the API is missing (onend still
+ * fires so callers are never left waiting), and advances to the next
+ * sentence either on utterance end or on error.
+ */
     speak: function (text, onend) {
       Voice.stop();
       var clean = Voice.localize(text);
@@ -175,17 +335,30 @@
         var t = parts[i++].trim();
         if (!t) return next();
         var arabic = /[\u0600-\u06ff]/.test(t), voice = Voice.pick(arabic);
-        var u = new SpeechSynthesisUtterance(t);
-        if (voice) { u.voice = voice; u.lang = voice.lang; } else { u.lang = arabic ? 'ar-SA' : 'en-US'; }
-        u.rate = Voice._isKid() ? 0.86 : 0.94;
-        u.pitch = 1;
-        u.volume = Vol.factor('narr');
-        u.onend = function () { later(next, 160, run); };
-        u.onerror = function () { later(next, 0, run); };
-        speechSynthesis.speak(u);
+        var fallback = voice && !voice.localService ? Voice.pick(arabic, true) : null;
+        var usedFallback = false;
+        function speakPart(useFallback) {
+          var selected = useFallback ? fallback : voice;
+          var u = new SpeechSynthesisUtterance(t);
+          if (selected) { u.voice = selected; u.lang = selected.lang; } else { u.lang = arabic ? 'ar-SA' : 'en-US'; }
+          u.rate = Voice._isKid() ? 0.9 : 0.98;
+          u.pitch = Voice._isKid() ? 1.04 : 1;
+          u.volume = Vol.factor('narr');
+          u.onend = function () { later(next, 160, run); };
+          u.onerror = function () {
+            if (!active(run)) return;
+            if (fallback && !usedFallback) { usedFallback = true; speakPart(true); return; }
+            later(next, 0, run);
+          };
+          speechSynthesis.speak(u);
+        }
+        speakPart(false);
       };
       next();
     },
+    // Hard stop: invalidates the current run, clears queued gaps and asks the
+    // platform to cancel speech. Everything is defensive because some browsers
+    // throw when cancel() is called with no active utterance.
     stop: function () {
       generation++;
       timers.forEach(function (timer) { clearTimeout(timer.id); });
@@ -196,6 +369,16 @@
   })();
 
 
+  /*
+ * Speaks an array of steps (for example the lines of a tutorial) while telling
+ * the caller which step is active, so the UI can highlight each one in turn.
+ * @param {string[]} texts Lines to speak, already in display order.
+ * @param {function(number):void} [onstep] Called with the index being spoken.
+ * @param {function():void} [onend] Called once after the last line.
+ * Side effects: stops any previous speech. When speech is unavailable or
+ * muted, onstep is still fired on a 2.1s cadence so the visual walkthrough
+ * keeps the same timing.
+ */
   Voice.speakSteps = function (texts, onstep, onend) {
     Voice.stop();
     var list = (texts || []).map(function (t) { return Voice.localize(t); });
@@ -213,20 +396,45 @@
       var t = list[i++];
       if (!t) return next();
       var arabic = /[\u0600-\u06ff]/.test(t), voice = Voice.pick(arabic);
-      var u = new SpeechSynthesisUtterance(t);
-      if (voice) { u.voice = voice; u.lang = voice.lang; } else { u.lang = arabic ? 'ar-SA' : 'en-US'; }
-      u.rate = Voice._isKid() ? 0.88 : 0.96;
-      u.pitch = 1;
-      u.volume = Vol.factor('narr');
-      u.onend = function () { if (Voice._active(run)) setTimeout(next, 160); };
-      u.onerror = function () { if (Voice._active(run)) setTimeout(next, 0); };
-      speechSynthesis.speak(u);
+      var fallback = voice && !voice.localService ? Voice.pick(arabic, true) : null;
+      var usedFallback = false;
+      function speakPart(useFallback) {
+        var selected = useFallback ? fallback : voice;
+        var u = new SpeechSynthesisUtterance(t);
+        if (selected) { u.voice = selected; u.lang = selected.lang; } else { u.lang = arabic ? 'ar-SA' : 'en-US'; }
+        u.rate = Voice._isKid() ? 0.92 : 0.99;
+        u.pitch = Voice._isKid() ? 1.04 : 1;
+        u.volume = Vol.factor('narr');
+        u.onend = function () { if (Voice._active(run)) setTimeout(next, 160); };
+        u.onerror = function () {
+          if (!Voice._active(run)) return;
+          if (fallback && !usedFallback) { usedFallback = true; speakPart(true); return; }
+          if (Voice._active(run)) setTimeout(next, 0);
+        };
+        speechSynthesis.speak(u);
+      }
+      speakPart(false);
     };
     next();
   };
-  if (window.speechSynthesis && speechSynthesis.onvoiceschanged !== undefined) speechSynthesis.onvoiceschanged = function () {};
+  // Voice enumeration is asynchronous and can arrive late, so it is primed at
+  // load, when the browser reports a change, and again after short delays.
+  function primeVoices() {
+    try { if (window.speechSynthesis) speechSynthesis.getVoices(); } catch (e) {}
+  }
+  primeVoices();
+  if (window.speechSynthesis) {
+    if (typeof speechSynthesis.addEventListener === 'function') speechSynthesis.addEventListener('voiceschanged', primeVoices);
+    else speechSynthesis.onvoiceschanged = primeVoices;
+    setTimeout(primeVoices, 250);
+    setTimeout(primeVoices, 1000);
+  }
 
 
+  // Resolves the name to greet the learner with. Prefers the signed in learner
+  // profile, then the legacy tlp name value, and treats placeholder names
+  // ("default", "Player") as unknown. Always returns a trimmed string of at most
+  // 30 characters, or '' when there is nothing trustworthy to show.
   function profileName() {
     try {
       var A = window.TLP_AUTH;
@@ -247,6 +455,11 @@
 
 
 
+  // Produces a friendlier, less identifying version of the profile name for the
+  // idle prompt: drops bracketed notes, class/grade/level markers and bare
+  // number ranges such as "Grade 3 to 4" or "beginner", then collapses separators.
+  // Returns '' when nothing meaningful remains so callers can fall back to a
+  // generic "Are you still here?".
   function idleName() {
     var n = profileName();
     if (!n) return '';
@@ -263,6 +476,15 @@
 
 
 
+  /*
+ * 
+ * Icon set
+ * 
+ * Each icon is an inline SVG body stored without the <svg> wrapper. iconCss
+ * turns them into CSS mask images so the icon inherits currentColor, and ico()
+ * emits the matching <i> element. Keeping them in JS avoids shipping a sprite
+ * file or extra network request for a handful of glyphs.
+ */
   var IC = {
     star: '<polygon fill="black" points="12,2 15,9 22,9.3 16.5,14 18.2,21 12,17.2 5.8,21 7.5,14 2,9.3 9,9"/>',
     heart: '<path fill="black" d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z"/>',
@@ -293,6 +515,9 @@
     gate: '<path fill="black" d="M3 4h7c6 0 11 3.5 11 8s-5 8-11 8H3z"/>',
     mask: '<circle cx="12" cy="12" r="9" fill="black"/>'
   };
+  // Base rule for the mask technique plus one class per icon. encodeURIComponent
+  // keeps the inline SVG valid inside a CSS url(), including the # characters in
+  // fill colours.
   var iconCss = '.ic,i[class^=ic-]{display:inline-block;width:1.1em;height:1.1em;vertical-align:-.18em;background-color:currentColor;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}';
   Object.keys(IC).forEach(function (k) {
     iconCss += '.ic-' + k + '{--ic:url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">' + IC[k] + '</svg>') + '")}';
@@ -301,6 +526,16 @@
   var ico = function (n) { return '<i class="ic ic-' + n + '" aria-hidden="true"></i>'; };
 
 
+  /*
+ * 
+ * Injected stylesheet
+ * 
+ * One string with every style this module owns, in reading order: reduced motion
+ * overrides, background layers (grid/orbs/aurora), the idle overlay and its two
+ * themes, the shared modal/dialog shell, story panels, the header nav menu,
+ * volume rows and story line colours. It is injected once as a <style> tag so
+ * pages do not have to duplicate these rules in each HTML file.
+ */
   var css = '' +
     'html.reduce-fx *,html.reduce-fx *::before,html.reduce-fx *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;animation-delay:0s!important;transition-duration:.01ms!important;scroll-behavior:auto!important}' +
 
@@ -446,12 +681,29 @@
     '.volrange::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid var(--a,#35c9e8)}' +
     '.volrange:focus-visible{outline:2px solid var(--a,#35c9e8);outline-offset:4px;border-radius:999px}' +
     '.volnote{margin:0 0 8px;font-size:13px;color:var(--mut,#aab)}';
+  // The id makes the tag easy to spot in devtools and prevents accidental
+  // duplicate stylesheets if this script is ever evaluated twice.
   var st = document.createElement('style');
   st.id = 'tlp-common-css';
   st.textContent = css + iconCss;
   document.head.appendChild(st);
 
 
+  /*
+ * 
+ * Dialogs
+ * 
+ */
+
+  /*
+ * Opens the "Report a bug" modal, creating its DOM on first use.
+ * @param {string} [area] Pre selects the "Where did it happen?" option whose
+ * visible text matches, so page buttons can deep link into the right area.
+ * Side effects: lazily appends the dialog to <body>, focuses the title field,
+ * and, on submit, uploads an optional attachment and records a cooldown
+ * timestamp in localStorage. Uses the shared TLP_AUTH helpers; when the page
+ * has not loaded auth it reports that instead of throwing.
+ */
   function openBugReport(area) {
     var m = $('#tlpBug');
     if (!m) {
@@ -478,16 +730,27 @@
       $('#tlpBugX').onclick = close; $('#tbCancel').onclick = close;
       m.addEventListener('click', function (e) { if (e.target === m) close(); });
       document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !m.hidden) close(); });
+      // Options are matched by visible text or by the Arabic translation marker,
+      // because translations replace the text content of each <option>.
       $('#tlpBugF').addEventListener('submit', async function (e) {
         e.preventDefault();
+
+        // Honeypot: real users never fill this off screen field. A value means a
+        // bot, so the submit is quietly dropped without telling it why.
         if ($('#tbHp').value) return;
         var note = $('#tbNote'), btn = $('#tbSend');
+
+        // Client side cooldown mirroring the server rule; the server remains the
+        // authority, this only saves a round trip and stops double clicks.
         var last = +store.get('tlp-bug-last') || 0;
         if (Date.now() - last < 20000) { note.textContent = 'Please wait a moment before sending another report.'; return; }
         if (!window.TLP_AUTH) { note.textContent = 'Bug reports are not available on this page.'; return; }
         btn.disabled = true; note.textContent = 'Sending...';
         try {
           await window.TLP_AUTH.init();
+
+          // Attachments are optional and uploaded first so the report can point
+          // at a storage path; a failed upload aborts the whole submission.
           var att = null, file = $('#tbFile').files && $('#tbFile').files[0];
           if (file) { note.textContent = 'Uploading the attachment...'; att = await window.TLP_AUTH.uploadBugAttachment(file); }
           var r = await window.TLP_AUTH.submitBugReport({
@@ -510,8 +773,22 @@
   }
 
 
+  /*
+ * 
+ * Idle prompt ("Are you still here?")
+ * 
+ * After a period without input the site shows a friendly overlay so a
+ * distracted learner is noticed. It is intentionally skipped while a video,
+ * modal, text field or long task is active, and while the tab is hidden.
+ */
+
+  // Default wait is 60s; ?idle=<seconds> (3..600) overrides it for demos/tests.
+  // idleT holds the pending timer; isDown suppresses prompts mid pointer drag.
   var IDLE_MS = 60000, idleT = null, isDown = false;
   try { var qi = parseInt(new URLSearchParams(location.search).get('idle'), 10); if (qi >= 3 && qi <= 600) IDLE_MS = qi * 1000; } catch (e) {}
+  // Decides whether showing the prompt is currently appropriate. Each check is a
+  // reason the user is probably engaged elsewhere (hidden tab, mid drag, typing,
+  // cinematic playing, dialog open) rather than actually idle.
   function idleOk() {
     if (document.hidden) return false;
     if (isDown) return false;
@@ -1064,6 +1341,7 @@
     sync();
   }
 
+  // Run singleton Supabase auth initialization and return the shared promise.
   function init() {
     FX.apply();
     if (!$('#ambOrbs')) {
@@ -1093,6 +1371,7 @@
     setupOffline();
   }
   window.TLP = { HIDDEN: { g16: [17, 18, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29], g710: [17, 18, 20, 21, 22, 23, 24] }, BOSS_CH: [3, 9, 14, 19, 24, 29], FX: FX, VOL: Vol, Voice: Voice, openBugReport: openBugReport, openVolume: openVolume, profileName: profileName, idleName: idleName, esc: esc, ico: ico, IC: IC, testIdle: function () { showIdle(); } };
+  // Expose the module public API on window.
   window.TLP_VOL = Vol;
 
   document.documentElement.classList.toggle('reduce-fx', FX.get());

@@ -1,3 +1,10 @@
+/*
+ * Module: Realtime Presence and Friends Directory
+ * Tracks online learners over Supabase Realtime channels, shares current
+ * page activity labels, manages friend requests and blocks, and notifies
+ * connected learners when friend status or notifications change.
+ */
+
 (function () {
   'use strict';
   if (window.TLP_PRESENCE) return;
@@ -5,6 +12,27 @@
   var A = function () { return window.TLP_AUTH; };
   var CHANNEL = 'tlp-presence';
   var me = null, ch = null, dataCh = null, activity = '', beat = null, started = false;
+  // Presence states. The chosen state is published with presence and read by
+  // friends, chat and the in-game call watcher.
+  var STATUSES = [
+    ['online', '\u{1F7E2}', 'Online'],
+    ['looking', '\u{1F3AE}', 'Looking to play'],
+    ['mission', '\u{1F916}', 'In a mission'],
+    ['studying', '\u{1F4DA}', 'Studying'],
+    ['music', '\u{1F3A7}', 'Listening to music'],
+    ['coop', '\u{1F91D}', 'Playing co-op'],
+    ['duel', '\u2694\uFE0F', 'In a duel'],
+    ['archives', '\u{1F4F0}', 'In the Archives'],
+    ['voice', '\u{1F399}\uFE0F', 'In voice chat'],
+    ['away', '\u{1F319}', 'Away'],
+    ['busy', '\u26D4', 'Busy'],
+    ['dnd', '\u{1F515}', 'Do not disturb'],
+    ['sleeping', '\u{1F634}', 'Sleeping'],
+    ['invisible', '\u{1F47B}', 'Invisible']
+  ];
+  var status = 'online', callRoom = '';
+  try { status = localStorage.getItem('tlp-status') || 'online'; } catch (e) {}
+  if (!STATUSES.some(function (s) { return s[0] === status; })) status = 'online';
   var online = {}, lastSeen = {}, listeners = [], booted = null;
   var serverMode = false, serverFriends = [], friendRequests = { incoming: [], outgoing: [] }, notifications = [];
   var seenNotifications = {}, presenceReady = false, reloadTimer = null, pollTimer = null;
@@ -12,9 +40,11 @@
   var generation = 0, reloadQueue = Promise.resolve(), serverError = '', serverBlocked = false;
   var dataChannelReady = false, dataChannelError = '';
 
+  // Normalize Player ID input by uppercasing and stripping spaces.
   function normPid(v) {
     return String(v == null ? '' : v).trim().toUpperCase().replace(/\s+/g, '');
   }
+  // Verify that a Player ID matches the expected format.
   function validPid(v) { return /^TLP-[A-Z0-9-]{4,24}$/.test(v); }
   function storeKey() { return 'tlp-friends:' + (me ? me.id : 'guest'); }
   function readList() {
@@ -26,28 +56,30 @@
   }
   function writeList(v) { try { localStorage.setItem(storeKey(), JSON.stringify(v.slice(0, 100))); } catch (e) {} }
   function requireMe() {
-    if (!me) throw new Error('Sign in with a learner account first.');
+    if (!me) throw new Error('Sign in with a learner or administrator account first.');
   }
   function rpcUnavailable(error) {
     var code = error && error.code;
     var message = String(error && error.message || '');
     return code === 'PGRST202' || code === '42883' || /could not find.*function|schema cache/i.test(message);
   }
+  // Extracts a user friendly error message from an RPC or network error.
   function errorText(error) {
     return String(error && error.message || error || 'Something went wrong. Please try again.');
   }
-  function avatarOf(learner) {
-    if (learner && learner.avatar && typeof learner.avatar === 'object') return learner.avatar;
-    try {
-      if (window.TLP_AVATAR && TLP_AVATAR.get) return TLP_AVATAR.get();
-    } catch (e) {}
-    return null;
+  function friendLearner() {
+    return A() && A().getFriendsLearner ? A().getFriendsLearner() : null;
   }
+  function avatarOf(learner) {
+    return learner && learner.avatar && typeof learner.avatar === 'object' ? learner.avatar : null;
+  }
+  // Read the active learner name and Player ID.
   function currentIdentity(id, gen) {
-    return generation === gen && !!me && me.id === id && !!A() && !!A().getActiveLearner && String(A().getActiveLearner().id) === id;
+    var learner = friendLearner();
+    return generation === gen && !!me && me.id === id && !!learner && String(learner.id) === id;
   }
   function requireCurrent(id, gen) {
-    if (!currentIdentity(id, gen)) throw new Error('Your active learner changed. Refresh Friends before trying again.');
+    if (!currentIdentity(id, gen)) throw new Error('Your Friends profile changed. Refresh Friends before trying again.');
   }
   function requireServer() {
     requireMe();
@@ -59,12 +91,15 @@
       learner_id: me.id,
       player_id: me.player_id,
       name: me.name,
-      avatar: avatarOf(A().getActiveLearner && A().getActiveLearner()),
+      avatar: avatarOf(friendLearner()),
       activity: activity || 'Browsing the Nexus',
       page: location.pathname.split('/').pop() || 'index.html',
+      status: status,
+      call: callRoom,
       at: Date.now()
     };
   }
+  // Publish current page activity on the Supabase Realtime presence channel.
   function track() {
     if (!ch || !me) return;
     try { ch.track(payload()); } catch (e) {}
@@ -116,6 +151,8 @@
         name: String(p.name || 'Player').slice(0, 32),
         avatar: p.avatar && typeof p.avatar === 'object' ? p.avatar : null,
         activity: String(p.activity || '').slice(0, 80),
+        status: String(p.status || 'online').slice(0, 20),
+        call: String(p.call || '').slice(0, 16),
         page: String(p.page || ''), at: Number(p.at) || 0
       };
     });
@@ -182,6 +219,7 @@
     serverBlocked = true;
     emit();
   }
+  // Fetch accepted friends, pending requests, and notifications from Supabase.
   function reload(silent) {
     if (!serverMode || !me || !A() || !A().supabase) return Promise.resolve();
     var id = me.id, gen = generation;
@@ -268,7 +306,7 @@
       if (!A() || !A().init) return;
       return A().init().then(function () {
         if (!A().isCloudConfigured || !A().isCloudConfigured()) return;
-        var l = A().getActiveLearner && A().getActiveLearner();
+        var l = friendLearner();
         if (!l || l.isGuest || !l.id) return;
         me = {
           id: String(l.id),
@@ -293,7 +331,7 @@
     track();
   }
   function meInfo() {
-    return me ? { id: me.id, name: me.name, player_id: me.player_id, avatar: avatarOf(A().getActiveLearner && A().getActiveLearner()) } : null;
+    return me ? { id: me.id, name: me.name, player_id: me.player_id, avatar: avatarOf(friendLearner()) } : null;
   }
   function friends() {
     if (!me) return [];
@@ -311,6 +349,8 @@
         avatar: (p && p.avatar) || f.avatar || null,
         online: !!p,
         activity: (p && p.activity) || '',
+        status: (p && p.status) || 'online',
+        call: (p && p.call) || '',
         page: (p && p.page) || '',
         at: (p && p.at) || lastSeen[pid] || 0,
         created_at: f.created_at || 0,
@@ -325,7 +365,7 @@
         list.push({
           pid: f.pid, learner_id: '', name: (p && p.name) || f.name || 'Friend',
           avatar: (p && p.avatar) || f.avatar || null, online: !!p,
-          activity: (p && p.activity) || '', page: (p && p.page) || '',
+          activity: (p && p.activity) || '', status: (p && p.status) || 'online', call: (p && p.call) || '', page: (p && p.page) || '',
           at: (p && p.at) || lastSeen[f.pid] || 0, created_at: 0, legacy: true
         });
       });
@@ -343,6 +383,7 @@
     friendRequests.incoming = friendRequests.incoming.filter(function (r) { return r.request_id !== requestId; });
     friendRequests.outgoing = friendRequests.outgoing.filter(function (r) { return r.request_id !== requestId; });
   }
+  // Send a friend request by Player ID via the send_friend_request RPC.
   async function sendFriendRequest(pid) {
     await booted;
     requireMe();
@@ -389,6 +430,7 @@
     list.push(entry); writeList(list); emit();
     return entry;
   }
+  // Accept or decline an incoming friend request via RPC.
   async function respondRequest(requestId, accept) {
     await booted;
     requireServer();
@@ -405,6 +447,7 @@
     scheduleReload();
     return result;
   }
+  // Cancel an outgoing friend request via RPC.
   async function cancelRequest(requestId) {
     await booted;
     requireServer();
@@ -417,6 +460,7 @@
     scheduleReload();
     return res.data || { status: 'cancelled' };
   }
+  // Remove an existing friendship symmetrically via RPC.
   async function removeFriend(pid) {
     await booted;
     requireMe();
@@ -444,6 +488,7 @@
   }
   function notificationList() { return notifications.slice(); }
   function unreadCount() { return notifications.filter(function (n) { return n && !n.read_at; }).length; }
+  // Mark unread friend notifications as read.
   async function markNotificationsRead() {
     if (!serverMode) return 0;
     requireServer();
@@ -469,6 +514,7 @@
     if (!A() || !A().getPublicPlayer) return null;
     return A().getPublicPlayer(pid);
   }
+  // Fetches the latest conversations, invites, and block list from Supabase.
   async function refresh() {
     await booted;
     if (serverBlocked) await retryServer();
@@ -496,8 +542,85 @@
     };
   }
 
+  // ---- Status chip ----
+  function statusMeta(id) {
+    return STATUSES.filter(function (s) { return s[0] === id; })[0] || STATUSES[0];
+  }
+  function syncStatusChip() {
+    var chip = document.getElementById('presenceChip');
+    if (!chip) return;
+    var meta = statusMeta(status);
+    var em = chip.querySelector('.pc-emoji'), lb = chip.querySelector('.pc-label');
+    if (em) em.textContent = meta[1];
+    if (lb) lb.textContent = meta[2];
+    chip.dataset.status = status;
+    chip.querySelectorAll('[data-status]').forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.status === status)); });
+  }
+  function mountStatusChip() {
+    if (document.getElementById('presenceChip')) { syncStatusChip(); return; }
+    var host = document.querySelector('.hud-tools') || document.querySelector('.top .hud') || document.querySelector('.fr-hero-actions') || document.querySelector('.fr-hero') || document.querySelector('.top');
+    if (!host) return;
+    var chip = document.createElement('div');
+    chip.className = 'presence-chip';
+    chip.id = 'presenceChip';
+    chip.innerHTML = '<button class="pc-btn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Set your status"><span class="pc-emoji" aria-hidden="true"></span><span class="pc-label"></span></button><div class="pc-menu" role="listbox" aria-label="Your status" hidden></div>';
+    host.appendChild(chip);
+    var menu = chip.querySelector('.pc-menu');
+    menu.innerHTML = STATUSES.map(function (s) {
+      return '<button type="button" role="option" data-status="' + s[0] + '"><span aria-hidden="true">' + s[1] + '</span>' + s[2] + '</button>';
+    }).join('');
+    var btn = chip.querySelector('.pc-btn');
+    btn.onclick = function (e) {
+      e.stopPropagation();
+      var open = menu.hidden;
+      menu.hidden = !open;
+      btn.setAttribute('aria-expanded', String(open));
+    };
+    menu.querySelectorAll('[data-status]').forEach(function (b) {
+      b.onclick = function (e) {
+        e.stopPropagation();
+        window.TLP_PRESENCE.setStatus(b.dataset.status);
+        menu.hidden = true;
+        btn.setAttribute('aria-expanded', 'false');
+      };
+    });
+    document.addEventListener('click', function () {
+      if (!menu.hidden) { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); }
+    });
+    syncStatusChip();
+  }
+  function injectStatusCSS() {
+    if (document.getElementById('presenceChipCss')) return;
+    var style = document.createElement('style');
+    style.id = 'presenceChipCss';
+    style.textContent = [
+      '.presence-chip{position:relative;display:inline-flex}',
+      '.pc-btn{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 10px;border:1px solid var(--line,rgba(255,255,255,.13));border-radius:999px;background:color-mix(in srgb,var(--fg,#f3efe8) 5%,transparent);color:var(--fg,#f3efe8);font:700 10.5px var(--sans,system-ui);cursor:pointer}',
+      '.pc-btn:hover{border-color:var(--a,#5abced)}',
+      '.pc-emoji{font-size:13px;line-height:1}',
+      '.pc-menu{position:absolute;z-index:60;top:calc(100% + 6px);right:0;display:grid;min-width:190px;max-height:280px;overflow:auto;padding:5px;border:1px solid var(--line,rgba(255,255,255,.13));border-radius:12px;background:color-mix(in srgb,var(--bg,#09090D) 96%,#101826);box-shadow:0 24px 60px -30px #000}',
+      '.pc-menu[hidden]{display:none}',
+      '.pc-menu button{display:flex;align-items:center;gap:8px;padding:7px 9px;border:0;border-radius:8px;background:transparent;color:var(--fg,#f3efe8);font:600 11px var(--sans,system-ui);text-align:left;cursor:pointer}',
+      '.pc-menu button:hover{background:color-mix(in srgb,var(--a,#5abced) 12%,transparent)}',
+      '.pc-menu button[aria-selected="true"]{background:color-mix(in srgb,var(--a,#5abced) 18%,transparent)}'
+    ].join('');
+    document.head.appendChild(style);
+  }
+
+  // Expose the module public API on window.
   window.TLP_PRESENCE = {
-    start: start, setActivity: setActivity, me: meInfo, friends: friends,
+    start: start, setActivity: setActivity,
+    status: function () { return status; },
+    statuses: function () { return STATUSES.slice(); },
+    setStatus: function (v) {
+      var hit = STATUSES.filter(function (x) { return x[0] === v; })[0];
+      status = hit ? hit[0] : 'online';
+      try { localStorage.setItem('tlp-status', status); } catch (e) {}
+      track(); emit(); syncStatusChip();
+    },
+    call: function () { return callRoom; },
+    setCall: function (room) { callRoom = String(room || '').slice(0, 16); track(); emit(); syncStatusChip(); },
+    me: meInfo, friends: friends,
     addFriend: addFriend, sendFriendRequest: sendFriendRequest, removeFriend: removeFriend,
     respondRequest: respondRequest, cancelRequest: cancelRequest,
     requests: requests, notifications: notificationList, unreadCount: unreadCount,
@@ -508,8 +631,8 @@
   };
 
   window.addEventListener('tlp-auth-ready', function () {
-    if (me && A() && A().getActiveLearner) {
-      var l = A().getActiveLearner();
+    if (me && A() && A().getFriendsLearner) {
+      var l = A().getFriendsLearner();
       if (!l || String(l.id) !== me.id) {
         generation++;
         if (beat) clearInterval(beat);
@@ -539,6 +662,8 @@
   });
 
   function auto() {
+    injectStatusCSS(); mountStatusChip();
+    setTimeout(function () { injectStatusCSS(); mountStatusChip(); }, 900);
     if (document.body && document.body.hasAttribute('data-activity')) start();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', auto); else auto();

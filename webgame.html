@@ -13,8 +13,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,800;1,9..144,800&family=DM+Sans:wght@400;500;700&family=Caveat:wght@600&display=swap" rel="stylesheet">
 <script src="js/theme.js?v=16"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="js/config.js?v=13"></script>
-<script src="js/tlp-auth.js?v=20"></script>
+<script src="js/config.js?v=15"></script>
+<script src="js/tlp-auth.js?v=22"></script>
 <script src="js/story.js?v=13"></script>
 <script src="js/tlp-common.js?v=24"></script>
 <script src="js/tlp-presence.js?v=21"></script>
@@ -71,6 +71,13 @@
     </div>
   </div>
 
+  <div id="gamerHud" class="gamer-hud">
+    <span class="gh-rank" id="ghRank"><b>Lv 1</b><small>Rookie</small></span>
+    <span class="gh-xp" title="Experience"><i id="ghXpFill"></i><em id="ghXpLabel">0 / 120 XP</em></span>
+    <span class="gh-combo" id="ghCombo" title="Combo chain"><b>x0</b><small>combo</small></span>
+    <span class="gh-grade" id="ghGrade" title="Last mission grade">-</span>
+  </div>
+
   <div id="menu">
     <div class="hero"><h1>Restore the protocol.</h1>
       <p>Drag blocks together to give your robot instructions. Each chapter teaches one idea, and each mission is a small puzzle only your logic can solve.</p>
@@ -84,10 +91,17 @@
     <div class="dashrow"><div id="streak"></div><div id="daily"></div></div>
     <section class="mode-hall" aria-labelledby="modeHallTitle">
       <div class="mode-hall-head"><div><span class="hand">Fresh ways to play</span><h2 id="modeHallTitle">Challenge modes</h2><p>Short programming challenges. Your campaign record stays separate.</p></div><span class="mode-reset" id="modeResetLabel"></span></div>
+      <div class="arcade-marquee" aria-hidden="true"><span class="am-lights"></span><b>Robo Arcade</b><small>9 machines &middot; endless rematches</small></div>
       <div class="mode-grid">
         <button class="mode-card mode-debug" id="modeDebug" type="button"><span class="mode-icon" aria-hidden="true">&#9888;</span><span class="mode-kicker">FIND THE BUG</span><b>Debug Rush</b><small>Repair broken programs and beat your best score.</small><span class="mode-commands" id="modeDebugCommands"></span></button>
         <button class="mode-card mode-loop" id="modeLoop" type="button"><span class="mode-icon" aria-hidden="true">&#8635;</span><span class="mode-kicker">WRITE LESS CODE</span><b>Loop Lab</b><small>Build compact solutions with loops and smart sequencing.</small><span class="mode-commands" id="modeLoopCommands"></span></button>
         <button class="mode-card mode-monthly" id="modeMonthly" type="button"><span class="mode-icon" aria-hidden="true">&#9733;</span><span class="mode-kicker">MONTHLY ROTATION</span><b>Monthly Protocol</b><small>One shared set of puzzles with a rotating command palette.</small><span class="mode-commands" id="modeMonthlyCommands"></span></button>
+        <button class="mode-card mode-daily" id="modeDaily" type="button"><span class="mode-icon" aria-hidden="true">&#9788;</span><span class="mode-kicker">SAME PUZZLE FOR ALL</span><b>Daily Protocol</b><small>Three seeded puzzles from today's UTC date. Lives, a timer and a streak multiplier.</small><span class="mode-commands" id="modeDailyCommands"></span></button>
+        <button class="mode-card mode-seed" id="modeSeed" type="button"><span class="mode-icon" aria-hidden="true">&#9881;</span><span class="mode-kicker">SHARE A SEED</span><b>Seed Run</b><small>Enter any seed to race the same five random puzzles as a friend.</small><span class="mode-commands" id="modeSeedCommands"></span></button>
+        <button class="mode-card mode-bug" id="modeBug" type="button"><span class="mode-icon" aria-hidden="true">&#128027;</span><span class="mode-kicker">REVERSE CODING</span><b>Bug Hunter</b><small>An AI rival wrote the script. Find the planted bug and repair it before time runs out.</small><span class="mode-commands" id="modeBugCommands"></span></button>
+        <button class="mode-card mode-random" id="modeRandom" type="button"><span class="mode-icon" aria-hidden="true">&#127922;</span><span class="mode-kicker">ANY MISSION</span><b>Wildcard Protocol</b><small>A random mission from anywhere in the game - even one you have not unlocked - with double points.</small><span class="mode-commands" id="modeRandomCommands"></span></button>
+        <button class="mode-card mode-weekly" id="modeWeekly" type="button"><span class="mode-icon" aria-hidden="true">&#127937;</span><span class="mode-kicker">WEEKLY RACE</span><b>Weekly Sprint</b><small>Three shared missions on one seed per week. Fastest time and fewest blocks climb the board.</small><span class="mode-commands" id="modeWeeklyCommands"></span></button>
+        <button class="mode-card mode-duel" id="modeDuel" type="button"><span class="mode-icon" aria-hidden="true">&#9876;</span><span class="mode-kicker">1 V 1 HOT-SEAT</span><b>Duel Protocol</b><small>Two players, the same puzzle, one device. Highest score wins.</small><span class="mode-commands" id="modeDuelCommands"></span></button>
       </div>
       <div class="mode-best" id="modeBestLine" aria-live="polite"></div>
     </section>
@@ -116,14 +130,104 @@
         <div><div class="lab">Blocks</div><div id="pal"></div></div>
         <div><div class="lab">Your script</div><div class="zone" id="area" data-z="root"></div></div>
       </div>
-      <div class="bar bar-top"><button class="btn" id="run">Run ></button><button class="btn ghost" id="reset">Reset</button><button class="btn ghost" id="hint">Hint</button></div>
       <p class="touchnote">Tap a block to add it. Hold a block to move it, and drop it on the block list to remove it.</p>
     </div></div>
+    <div class="command-deck">
+      <div class="deck-buddy" id="deckBuddy" aria-live="polite">
+        <span class="db-face" aria-hidden="true"><i class="db-eye l"></i><i class="db-eye r"></i><i class="db-mouth"></i></span>
+        <span class="db-line" id="dbLine">I am R-067. Let's restore the protocol.</span>
+      </div>
+      <div id="msg"></div>
+      <div class="bar bar-top"><button class="btn" id="run" type="button">Run ></button><button class="btn ghost" id="reset" type="button">Reset</button><button class="btn ghost" id="hint" type="button">Hint</button><button class="btn ghost sm" id="ttOpen" type="button" title="Replay your last run step by step">Time-travel</button><button class="btn ghost sm" id="voiceBtn" type="button" title="Add blocks by voice">Voice</button><button class="btn ghost sm" id="layoutBtn" type="button" title="Arrange the workspace">Layout</button></div>
+    </div>
   </div>
 </div>
 <div class="back-site"><a href="index.html">Go back to the main page</a></div>
 <div id="toast" hidden></div>
 <div class="modal" id="res" hidden><div class="pan" id="pan"></div></div>
+<div class="modal" id="seedModal" hidden><div class="pan seed-pan" role="dialog" aria-modal="true" aria-labelledby="seedTitle">
+  <span class="hand">Seeded run</span><h2 id="seedTitle">Race a seed</h2>
+  <p>Everyone who enters the same seed gets the exact same puzzles. Share it with a friend and compare scores.</p>
+  <label class="seed-field"><span>Seed</span><input id="seedInput" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. K7M2QX"></label>
+  <p class="seed-note">Letters and numbers only. The Daily Challenge uses today's UTC date as its seed.</p>
+  <div class="mode-result"><button type="button" class="primary" id="seedGo">Start run</button><button type="button" id="seedRand">Random seed</button><button type="button" id="seedCancel">Cancel</button></div>
+</div></div>
+<div class="modal" id="ttModal" hidden><div class="pan tt-pan" role="dialog" aria-modal="true" aria-labelledby="ttTitle">
+  <div class="tt-head"><div><span class="hand">Time-travel debugger</span><h2 id="ttTitle">Scrub your run</h2></div><button type="button" class="tt-close" id="ttClose" aria-label="Close time-travel debugger">×</button></div>
+  <div id="ttBody"></div>
+</div></div>
+<div class="modal" id="modeTut" hidden><div class="pan tut-pan" role="dialog" aria-modal="true" aria-labelledby="tutTitle">
+  <button type="button" class="tt-close tut-close" id="tutClose" aria-label="Close tutorial">&times;</button>
+  <span class="hand" id="tutKicker">Quick tutorial</span>
+  <h2 id="tutTitle">Wildcard Protocol</h2>
+  <div class="tut-steps" id="tutSteps"></div>
+  <div class="mode-result"><button type="button" class="primary" id="tutGo">Let's play</button></div>
+</div></div>
+<div class="modal ly-floating" id="layoutModal" hidden><div class="pan ly-pan" role="dialog" aria-modal="true" aria-labelledby="lyTitle">
+  <div class="ly-head"><div><span class="hand">layout studio</span><h2 id="lyTitle">Arrange your workspace</h2></div><button type="button" class="tt-close" id="lyClose" aria-label="Close layout studio">&times;</button></div>
+  <div class="ly-tut" id="lyTut" hidden>
+    <b>A quick tour</b>
+    <div class="ly-tut-step" style="--i:0"><span>1</span><div><b>Resize</b><p>Drag the glowing gaps between columns to give any section more room.</p></div></div>
+    <div class="ly-tut-step" style="--i:1"><span>2</span><div><b>Move</b><p>Send a whole column left or right, or move a single section between columns.</p></div></div>
+    <div class="ly-tut-step" style="--i:2"><span>3</span><div><b>Resize or hide</b><p>Drag a panel's bottom-right corner to resize it like a window, or hide it until you need it.</p></div></div>
+    <button type="button" class="btn sm" id="lyTutGo">Got it</button>
+  </div>
+  <p class="ly-lead">Drag the gaps between columns to resize. Move whole sections left or right. Everything is saved on this device.</p>
+  <div class="ly-cols" id="lyCols"></div>
+  <div class="ly-cards" id="lyCards"></div>
+  <div class="ly-widths" id="lyWidths"></div>
+  <div class="ly-actions"><button type="button" class="btn ghost" id="lyReset">Reset layout</button><button type="button" class="btn" id="lyDone">Done</button></div>
+</div></div>
+<div class="modal" id="miniModal" hidden><div class="pan mini-pan" role="dialog" aria-modal="true" aria-labelledby="miniGameTitle">  <div class="mini-top"><div><span class="hand" id="miniKicker">Mini-game</span><h2 id="miniGameTitle">Memory Grid</h2></div><button type="button" class="tt-close" id="miniClose" aria-label="Close mini-game">&times;</button></div>
+  <div class="mini-stats"><span><small>Score</small><b id="miniScore">0</b></span><span><small>Best</small><b id="miniBest">-</b></span><span><small>Status</small><b id="miniStatus">Ready</b></span></div>
+  <div class="mini-stage" id="miniStage"></div>
+  <p class="mini-help" id="miniHelp"></p>
+  <div class="mini-actions"><button type="button" class="btn" id="miniRestart">Restart</button><button type="button" class="btn ghost" id="miniDone">Done</button></div>
+</div></div>
+
+<div class="modal" id="commsModal" hidden><div class="pan comms-pan" role="dialog" aria-modal="true" aria-labelledby="commsTitle">
+  <div class="comms-head"><div><span class="hand">team voice</span><h2 id="commsTitle">Live Comms</h2></div><button type="button" class="tt-close" id="commsClose" aria-label="Close Live Comms">&times;</button></div>
+  <p class="comms-note">Team-only voice. Everyone who joins the same room code hears only that room. Nothing is recorded.</p>
+  <div class="comms-join">
+    <label class="seed-field"><span>Room code</span><input id="commsRoom" maxlength="8" placeholder="e.g. R067" autocomplete="off" spellcheck="false"></label>
+    <button class="btn" id="commsJoin" type="button">Join voice</button>
+    <button class="btn ghost" id="commsLeave" type="button" hidden>Leave</button>
+  </div>
+  <p class="comms-status" id="commsStatus" role="status" aria-live="polite">Not connected.</p>
+  <div class="comms-controls" id="commsControls" hidden>
+    <div class="comms-row">
+      <button class="comms-btn" id="commsMute" type="button" aria-pressed="false">&#127908; Mic on</button>
+      <button class="comms-btn" id="commsDeafen" type="button" aria-pressed="false">&#127911; Hear team</button>
+      <button class="comms-btn ptt" id="commsPTT" type="button">Hold to talk</button>
+      <label class="comms-check"><input type="checkbox" id="commsOpen"> Open mic</label>
+    </div>
+    <div class="comms-row comms-devices">
+      <label>Mic <select id="commsMic"></select></label>
+      <label>Speaker <select id="commsSpk"></select></label>
+    </div>
+    <label class="comms-slider">Mic volume <input type="range" id="commsMicVol" min="0" max="150" value="100"></label>
+    <label class="comms-slider">Team volume <input type="range" id="commsTeamVol" min="0" max="100" value="100"></label>
+    <div class="comms-people" id="commsPeople"></div>
+  </div>
+</div></div>
+<div class="comms-dock" id="commsDock" hidden>
+  <span class="cd-live" aria-hidden="true"></span>
+  <b id="commsDockRoom">ROOM</b>
+  <span class="cd-people" id="commsDockPeople">0</span>
+  <button class="cd-btn" id="commsDockMute" type="button" aria-label="Mute microphone">&#127908;</button>
+  <button class="cd-btn cd-leave" id="commsDockLeave" type="button" aria-label="Leave voice">Leave</button>
+</div>
+<div class="call-toast" id="callToast" hidden role="status" aria-live="polite"></div>
+
+<div class="modal" id="briefModal" hidden><div class="pan brief-pan" role="dialog" aria-modal="true" aria-labelledby="briefTitle">
+  <span class="hand" id="briefKicker">Mission briefing</span>
+  <h2 id="briefTitle">Mission</h2>
+  <div class="brief-meta" id="briefMeta"></div>
+  <div class="brief-obj" id="briefObj"></div>
+  <div class="brief-blocks" id="briefBlocks"></div>
+  <div class="brief-rewards" id="briefRewards"></div>
+  <div class="mode-result"><button class="primary" id="briefGo" type="button">Start mission</button><button id="briefCancel" type="button">Back to map</button></div>
+</div></div>
 
 <script src="js/explainers.js?v=15"></script>
 <script src="js/tlp-wotd.js?v=14"></script>

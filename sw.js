@@ -8,13 +8,13 @@ const SHELL = [
   'css/style.css',
   'css/premium.css',
   'css/pages/admin.css', 'css/pages/auth.css', 'css/pages/bonus.css',
-  'css/pages/friends.css', 'css/pages/home.css',
+  'css/pages/friends.css', 'css/pages/home.css', 'css/pages/chat.css',
   'css/pages/tutor.css',
   'css/pages/leaderboard.css', 'css/pages/parent.css', 'css/pages/webgame.css',
   'css/pages/explainers.css', 'css/pages/privacy.css', 'css/pages/progress.css', 'css/pages/wheel.css',
   'js/config.js', 'js/explainers.js', 'js/music.js', 'js/password.js',
   'js/script.js', 'js/story.js', 'js/streak.js', 'js/theme.js', 'js/tlp-auth.js',
-  'js/tlp-common.js', 'js/tlp-presence.js', 'js/tlp-arabic.js', 'js/tlp-avatar.js', 'js/tlp-economy.js',
+  'js/tlp-common.js', 'js/tlp-presence.js', 'js/tlp-chat.js', 'js/tlp-arabic.js', 'js/tlp-avatar.js', 'js/tlp-economy.js',
   'js/tlp-lifeline.js', 'js/tlp-look.js', 'js/tlp-background.js', 'js/tlp-wotd.js', 'js/tlp-extras.js',
   'js/vendor/qrcode.js',
   'js/pages/admin.js', 'js/pages/auth.js', 'js/pages/bonus.js',
@@ -39,6 +39,7 @@ self.addEventListener('activate', (e) => {
   );
 });
 
+// Cache successful same origin or CDN responses inside the active cache bucket.
 function put(req, res) {
   if (res && (res.ok || res.type === 'opaque')) {
     const copy = res.clone();

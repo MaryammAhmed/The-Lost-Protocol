@@ -11,8 +11,7 @@ The Lost Protocol is a browser game that teaches programming. Players repair a b
 - A block editor that works with mouse, touch or keyboard, with hints, a guide that reacts to mistakes, and per-mission stars.
 - Story scenes, spoken narration, procedural music and four separate volume channels.
 - Streaks with year-long milestones, daily missions and achievements.
-- Leaderboards and a friend list.
-- Co-op relay missions with room codes, shared block programs and server-verified results.
+- Leaderboards, a friend list, and moderated direct/group chat.
 - Parent dashboard for creating learner accounts, setting names and passwords, and reviewing progress; separate admin tools for story and level management.
 - Offline play: the service worker caches the site, so a lesson already opened keeps working without a connection.
 
@@ -56,9 +55,9 @@ Then open `http://localhost:8080`. Sign-in and scores need a network connection 
 
 ## Backend
 
-Accounts and scores live in Supabase (project `gkycmrivyqxknvkgdffr`, EU West). The browser only ever holds the publishable key in `js/config.js`. Co-op results are verified by database functions and edge functions. Single-player scores are calculated in the browser, and leaderboard submission sends saved progress to a database RPC; client-side progress integrity remains a known limitation.
+Accounts and scores live in Supabase (project `gkycmrivyqxknvkgdffr`, EU West). The browser only ever holds the publishable key in `js/config.js`. Database functions and row-level security policies enforce access control, chat moderation, friend requests, and lifeline limits. Single-player scores are calculated in the browser, and leaderboard submission sends saved progress to a database RPC; client-side progress integrity remains a known limitation.
 
-Schema notes, migration files and the edge functions are documented in [`supabase/README.md`](supabase/README.md). The live database is authoritative. The checked-in SQL is historical and does not capture the full rebuilt co-op schema, so inspect the live schema before reusing it.
+Schema notes, migration files and the edge functions are documented in [`supabase/README.md`](supabase/README.md). The live database is authoritative, so inspect the live schema before reusing it.
 
 ## Accounts
 

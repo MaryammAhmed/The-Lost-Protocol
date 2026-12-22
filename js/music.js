@@ -1,3 +1,10 @@
+/*
+ * Module: Procedural Web Audio Synthesizer
+ * Generates mood adaptive background music loops per page and story section
+ * using Web Audio oscillators, detuned pad voices, and noise percussion.
+ * Honors separate master, music, sound effects, and narration channels.
+ */
+
 (function () {
   'use strict';
   if (window.TLP_MUSIC) return;
@@ -8,13 +15,17 @@
   var LOOK = 0.14, TICK = 25;
 
 
+  // Handle allowed logic.
   function allowed() { try { return localStorage.getItem(STORE) !== '0'; } catch (e) { return true; } }
+  // Handle muted logic.
   function muted() { try { return localStorage.getItem('tlp-mute') === '1'; } catch (e) { return false; } }
 
 
+  // Handle vol f logic.
   function volF(kind) {
     try { return window.TLP_VOL ? window.TLP_VOL.factor(kind) : 1; } catch (e) { return 1; }
   }
+  // Handle music level logic.
   function musicLevel() { return Math.max(.0001, .9 * volF('music')); }
 
 
@@ -29,6 +40,8 @@
 
 
 
+  /* 
+ THEME TABLE Each theme is a tiny song description rather than a list of notes; the sequencer below turns it into audio on the fly. bpm, tempo; drives the sixteenth note step length root, MIDI note number the scale is built from scale, semitone offsets of the scale degrees prog, scale degree used as the chord root for each of the four bars wave, oscillator shape for lead/arpeggio voices pad, pad volume multiplier (0 disables the pad) drums, 1 enables kick/hat percussion, 0 keeps the theme ambient arp, probability that an even step gets an arpeggio note melo, probability that an even step gets a melody note gain, master trim for the theme, multiplied by 4 inside barStep() */
   var THEMES = {
     home:  { bpm: 82,  root: 57, scale: [0, 2, 4, 7, 9],          prog: [0, 3, 1, 4], wave: 'triangle', pad: 1,    drums: 0, arp: .28, melo: .16, gain: .085 },
     g16:   { bpm: 98,  root: 60, scale: [0, 2, 4, 7, 9],          prog: [0, 3, 2, 4], wave: 'triangle', pad: .7,   drums: 1, arp: .5,  melo: .34, gain: .095 },
@@ -40,13 +53,17 @@
   };
 
 
+  /*  Music theory helpers */
+  // MIDI note number to frequency in Hz. 69 is A4 (440 Hz) by convention.
   function mtof(m) { return 440 * Math.pow(2, (m - 69) / 12); }
   function T() { return THEMES[cur] || THEMES.home; }
+  // Handle degree logic.
   function degree(d) {
     var sc = T().scale, n = sc.length;
     var oct = Math.floor(d / n), i = ((d % n) + n) % n;
     return T().root + sc[i] + 12 * oct;
   }
+  // Handle hash logic.
   function hash(n) {
     n = (n ^ 61) ^ (n >>> 16); n = n + (n << 3); n = n ^ (n >>> 4);
     n = Math.imul(n, 0x27d4eb2d); n = n ^ (n >>> 15);
@@ -54,6 +71,7 @@
   }
 
 
+  /*  Audio graph Lazily creates the single AudioContext shared by music and sound effects: master to compressor to destination (music, fadeable) fxBus to compressor (short SFX, not faded with music) Browsers block audio until a user gesture, so boot() only builds the graph and start() resumes the context from the first gesture handler. A 0.6s white noise buffer is generated once for hats and click sounds. */
   function boot() {
     if (ctx) return true;
     var AC = window.AudioContext || window.webkitAudioContext;
@@ -76,6 +94,7 @@
     } catch (e) { ctx = null; return false; }
   }
 
+  /*  Instruments Each helper schedules one short lived voice straight into the shared graph. Notes are always started at an absolute AudioContext time `t` (never "now") so the sequencer can look ahead without jitter. osc(): one oscillator with an attack/decay envelope. `filter` (optional) inserts a low pass biquad for a softer, further away tone, and `dest` lets effects bypass the music fader and use fxBus. */
   function osc(f, t, dur, type, gain, filter, dest) {
     if (!ctx || !master) return;
     var o = ctx.createOscillator(), g = ctx.createGain();
@@ -93,6 +112,10 @@
     o.start(t); o.stop(t + dur + .02);
   }
 
+  // Warm pad: three detuned oscillators (0, +7, 6 cents) through one low pass
+  // filter. The slight detune makes a chorus like thickness that a single
+  // oscillator cannot produce. Filter cutoff opens over the first 60% of the
+  // note and the gain swells for 450ms, giving a slow breathing pad.
   function pad(f, t, dur, gain) {
     if (!ctx || !master) return;
     [0, 7, -6].forEach(function (cents, i) {
@@ -111,6 +134,9 @@
     });
   }
 
+  // Kick drum: a sine oscillator whose pitch dives from 150 Hz to 42 Hz in
+  // 180ms, the classic "thump" trick. The gain envelope is much shorter than
+  // the pitch sweep so it sounds punchy rather than boomy.
   function kick(t) {
     if (!ctx) return;
     var o = ctx.createOscillator(), g = ctx.createGain();
@@ -123,6 +149,10 @@
     o.start(t); o.stop(t + .26);
   }
 
+  // Percussion hit from the pre rendered noise buffer. A high Q turns the
+  // filter into a tight band pass (metallic tick); a low Q stays high pass,
+  // which reads as a hi hat. `q` is also the switch, so callers pick timbre
+  // purely through the Q value.
   function hit(t, freq, q, gain, dur) {
     if (!ctx || !noise) return;
     var s = ctx.createBufferSource(), bq = ctx.createBiquadFilter(), g = ctx.createGain();
@@ -141,6 +171,7 @@
 
   var MOTIF = [0, 2, 4, 2, 1, 3, 5, 3, 2, 4, 6, 4, 1, 2, 4, 0];
 
+  // Handle bar step logic.
   function barStep(s, t) {
     var th = T(), bar = Math.floor(s / 16) % 4, q = s % 16;
     var chordDeg = th.prog[bar] || 0;
@@ -170,6 +201,7 @@
     }
   }
 
+  // Handle tick logic.
   function tick() {
     if (!ctx || !playing) return;
     if (muted()) {
@@ -187,6 +219,7 @@
   }
 
 
+  // Handle start logic.
   function start() {
     if (playing || !allowed() || !boot()) return;
     try { ctx.resume(); } catch (e) {}
@@ -198,6 +231,7 @@
     timer = setInterval(tick, TICK);
   }
 
+  // Handle stop logic.
   function stop() {
     if (!ctx) { playing = false; return; }
     playing = false;
@@ -208,6 +242,7 @@
     } catch (e) {}
   }
 
+  // Handle set theme logic.
   function setTheme(name) {
     if (!THEMES[name]) name = 'home';
     if (name === cur) return;
@@ -215,11 +250,13 @@
     if (playing && ctx) nextT = ctx.currentTime + .06;
   }
 
+  // Handle set enabled logic.
   function setEnabled(on) {
     try { localStorage.setItem(STORE, on ? '1' : '0'); } catch (e) {}
     if (on) start(); else stop();
   }
 
+  // Handle blip logic.
   function blip(kind) {
     if (!allowed() || muted() || !boot()) return;
     var fx = volF('fx');
@@ -239,6 +276,7 @@
 
 
 
+  // Handle set volume logic.
   function setVolume() {
     if (!ctx || !master || !playing) return;
     try {
@@ -248,15 +286,18 @@
   }
 
 
+  // Handle first gesture logic.
   function firstGesture() {
     if (armed) return;
     armed = true;
     if (allowed()) start();
   }
   ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) {
+    // Register global listener to keep UI state synchronized.
     document.addEventListener(ev, firstGesture, { once: true, passive: true, capture: true });
   });
 
+  // Register global listener to keep UI state synchronized.
   document.addEventListener('visibilitychange', function () {
     if (!ctx || !playing) return;
     try { if (document.hidden) ctx.suspend(); else ctx.resume(); } catch (e) {}
@@ -264,6 +305,7 @@
 
 
 
+  // Register global listener to keep UI state synchronized.
   window.addEventListener('storage', function (e) {
     if (e.key === STORE && !allowed()) stop();
   });
@@ -273,6 +315,7 @@
     if (want && THEMES[want]) cur = want;
   }
 
+  // Expose the public module interface on window.
   window.TLP_MUSIC = {
     start: start, stop: stop,
     setTheme: setTheme, scene: setTheme,
