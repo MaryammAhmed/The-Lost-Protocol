@@ -49,7 +49,7 @@
     answered[inv.code] = ans;
     hide();
     var ch = inv.reply = sb().channel(PRE + 'inbox-' + inv.from);
-    var done = function () { if (ans === 'yes') open(inv.kind, inv.code); };
+    var went = false, done = function () { if (went) return; went = true; if (ans === 'yes') open(inv.kind, inv.code); };
     var t = setTimeout(done, 1500);
     ch.subscribe(function (s) {
       if (s !== 'SUBSCRIBED') return;

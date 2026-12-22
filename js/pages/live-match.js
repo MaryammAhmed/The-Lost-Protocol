@@ -47,7 +47,7 @@
     try { await TLP_AUTH.init(); } catch (e) {}
     const who = window.TLP_PRESENCE && TLP_PRESENCE.me();
     L = {
-      code: c, host, to: o.to || (old && old.to) || null, peer: null, seen: 0, bye: false, end: (old && old.end) || 0, stage: '', full: false,
+      code: c, host, to: o.to || (old && old.to) || null, peer: null, seen: Date.now(), bye: false, end: (old && old.end) || 0, stage: '', full: false,
       me: (old && old.me) || { id: TLP_LIVE.code(10), name: '', ready: 0, res: {}, miss: {} },
       M: host ? ((old && old.M) || newMatch(o.kind, 1)) : null, did: (old && old.did) || {}, resume: old && old.script, sig: '', at: 0, db: null, feed: []
     };
@@ -93,12 +93,13 @@
       L.full = false;
       const was = L.M, end = Date.now() + p.left;
       if (!was || was.phase !== p.phase || was.round !== p.round || was.frozen !== p.frozen || Math.abs(end - L.end) > 400) L.end = end;
-      L.M = p; draw();
+      L.M = p; draw(); if (!was) touch();
     }
     if (p.t === 'p' && p.id !== L.me.id) {
       if (L.host) {
         if (L.M.guestId && L.M.guestId !== p.id) { if (L.M.phase !== 'lobby' || alive()) return; }
-        if (L.M.guestId !== p.id) { L.M.guestId = p.id; L.sig = ''; if (L.inv) { L.inv.stop(); L.inv = null; } L.ringing = ''; }
+        if (L.M.guestId !== p.id) { L.M.guestId = p.id; L.sig = ''; }
+        if (L.inv) { L.inv.stop(); L.inv = null; } L.ringing = '';
       } else if (p.role !== 'host') return;
       const fresh = !L.peer || !alive();
       L.peer = p; L.seen = Date.now(); L.bye = false;
@@ -240,7 +241,7 @@
     const M = L.M, k = curKey(), hearts = n => '<span class="mb-lives" aria-label="' + n + ' hearts left">' + '<i class="on" aria-hidden="true">&#9829;</i>'.repeat(n) + (n ? '' : '<i class="off" aria-hidden="true">&#9829;</i>') + '</span>';
     const who = (p, me) => { const r = p.res[k]; const st = r ? (r.out ? 'out this round' : 'solved') : p.run ? 'running' : (p.n || 0) + ' blocks'; return '<span class="mb-player' + (r && !r.out ? ' on' : '') + '"><b>' + esc(me ? 'You' : p.name) + '</b><small>' + pts(p, M) + ' pts, ' + st + '</small>' + (M.kind === 'duel' ? hearts(lives(p)) : '') + '</span>'; };
     const fx = (M.fx[k] || []).map(f => ({ fog: 'Fog', mirror: 'Mirror', budget: 'Max ' + (GENLV && GENLV.cap) + ' blocks' }[f])).concat(M.dbl[k] ? 'Double points' : []);
-    const html = '<div class="mb-left"><span class="mb-badge mb-' + M.kind + '">' + NAMES_[M.kind] + '</span><span class="mb-stage">Round <b>' + (M.round + 1) + '</b> / ' + M.seeds.length + '</span>' + (M.kind === 'coop' ? hearts(lives()) : '') + '</div><div class="mb-mid"><span class="mb-coop">' + who(L.me, 1) + (L.peer ? who(L.peer) : '') + '</span></div><div class="mb-right">' + fx.map(x => '<span class="mb-mod">' + x + '</span>').join('') + (L.watched ? '<span class="mb-mod">Admin watching</span>' : '') + '<button type="button" class="mb-share" data-live="voice">Voice</button><button type="button" class="mb-share" data-live="leave">Leave</button></div>';
+    const html = '<div class="mb-left"><span class="mb-badge mb-' + M.kind + '">' + NAMES_[M.kind] + '</span><span class="mb-stage">Round <b>' + (M.round + 1) + '</b> / ' + M.seeds.length + '</span>' + (M.kind === 'coop' ? hearts(lives()) : '') + '</div><div class="mb-mid"><span class="mb-coop">' + who(L.me, 1) + (L.peer ? who(L.peer) : '') + '</span></div><div class="mb-right">' + fx.map(x => '<span class="mb-mod">' + x + '</span>').join('') + (L.watched ? '<span class="mb-mod">Admin watching</span>' : '') + '<button type="button" class="mb-share" data-live="voice">' + (L.peer && L.peer.voice && !L.me.voice ? 'Join ' + esc(L.peer.name) + ' in voice' : 'Voice') + '</button><button type="button" class="mb-share" data-live="leave">Leave</button></div>';
     el.hidden = false; el.onclick = click;
     if (el._h !== html || !el.firstChild) { el._h = html; el.innerHTML = html; }
   }
@@ -261,7 +262,9 @@
 
   function tick() {
     if (!L) return;
-    const M0 = L.M && L.M.phase + L.M.round + L.M.frozen;
+    // After this page itself froze, give the friend's messages time to arrive.
+    if (Date.now() - L.last > 3000) L.seen = Date.now();
+    L.last = Date.now();
     if (L.host) hostStep();
     const M = L.M, now = Date.now();
     if (M && M.phase !== 'lobby' && M.phase !== 'over' && !L.full) {
@@ -274,6 +277,7 @@
     }
     if (M && M.phase === 'over' && L.stage) { L.stage = ''; S.run = false; stopMissionTimer(); peek(); }
     if (M) { L.me.pos = pos; L.me.n = L.stage ? count(S.script) : 0; L.me.run = !!S.run; L.me.lines = L.stage ? lines() : []; }
+    L.me.voice = !!commsChan && commsRoom === 'V' + L.code;
     const p = Object.assign({ t: 'p', role: L.host ? 'host' : 'guest' }, L.me);
     if (L.host) { M.left = M.frozen ? M.left : Math.max(0, L.end - now); }
     const sig = JSON.stringify([p, M && L.host ? Object.assign({}, M, { left: 0 }) : 0, L.host && M.cut]);

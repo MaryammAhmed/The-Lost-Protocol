@@ -4787,7 +4787,7 @@ function commsClosePeer(id){
 function commsPeer(id,name){
   if(commsPeers[id])return commsPeers[id];
   const pc=new RTCPeerConnection({iceServers:COMMS_ICE});
-  const peer={id:id,name:name||('Operative '+id.slice(0,3)),pc:pc,audio:null,t0:Date.now(),ice:[],relay:false,next:0};
+  const peer={id:id,name:name||('Operative '+id.slice(0,3)),pc:pc,audio:null,t0:Date.now(),quiet:0,ice:[],relay:false,next:0};
   commsPeers[id]=peer;
   if(commsSend)commsSend.getTracks().forEach(t=>{try{pc.addTrack(t,commsSend)}catch(e){}});
   pc.onicecandidate=e=>{if(e.candidate)commsSendMsg({type:'ice',to:id,candidate:e.candidate.toJSON?e.candidate.toJSON():e.candidate})};
@@ -4823,6 +4823,7 @@ async function commsHandle(p){
   // Calls and match voice are for two people only.
   if(commsPrivate()&&!commsPeers[p.from]&&Object.keys(commsPeers).some(k=>!commsStale(commsPeers[k])))return;
   let peer=commsPeers[p.from];
+  if(peer)peer.quiet=0;
   if(p.type==='hello'||(p.type==='here'&&p.to===commsId)){
     if(peer&&(peer.relay||peer.pc.connectionState==='connected'||Date.now()-peer.t0<12000)){if(p.type==='hello')commsSendMsg({type:'here',to:p.from});return}
     if(peer)commsClosePeer(p.from);
@@ -4852,12 +4853,17 @@ async function commsHandle(p){
 }
 // Network candidates can arrive before the offer or answer they belong to.
 function commsIce(peer){if(!peer.pc.remoteDescription)return;peer.ice.splice(0).forEach(c=>{peer.pc.addIceCandidate(c).catch(()=>{})})}
+window.addEventListener('pagehide',()=>{if(commsChan)commsSendMsg({type:'bye'})});
 function commsPrivate(){return commsRoom.length>=14}
-function commsStale(p){return !p.relay&&p.pc.connectionState!=='connected'&&Date.now()-p.t0>12000}
+// Counts silent check-ins, not time, so a page that froze does not blame its friend.
+function commsStale(p,n){return p.pc.connectionState!=='connected'&&p.quiet>=(n||3)}
 // Keeps saying hello until someone is there, and falls back to relayed sound
 // when two networks will not connect directly.
 function commsCheck(){
+  // A friend who refreshed comes back as a new peer, so drop the silent one.
+  Object.keys(commsPeers).forEach(k=>{commsPeers[k].quiet++;if(commsStale(commsPeers[k],8)){commsStatus(commsPeers[k].name+' lost the connection. Waiting for them to come back.');commsClosePeer(k)}});
   const list=Object.keys(commsPeers).map(k=>commsPeers[k]);
+  if(list.some(p=>p.pc.connectionState!=='connected'))commsSendMsg({type:'ping'});
   if(!list.some(p=>p.relay||p.pc.connectionState==='connected'))commsSendMsg({type:'hello'});
   list.forEach(p=>{if(!p.relay&&p.pc.connectionState!=='connected'&&Date.now()-p.t0>7000)commsRelayOn(p,true)});
 }
