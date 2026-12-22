@@ -3740,26 +3740,26 @@ initGameSession();
 /* ==== Workspace layout studio ==== */
 // Lets a learner resize, reorder and reset the three game columns. The layout
 // is stored locally and re-applied on every visit.
-const LY_KEY='tlp-layout-v1';
+function lyKey(){let id='guest';try{id=localStorage.getItem('tlp-avatar-owner')||'guest'}catch(e){}return 'tlp-layout-v2:'+id}
 const LY_PANELS=['learn','stage','memory','workspace'];
 const LY_PANEL_NAMES={learn:'Lesson',stage:'Stage',memory:'Memory boxes',workspace:'Blocks & script'};
 const LY_DEFAULT={order:[0,1,2],cols:[.95,1.35,1.15],panels:{learn:{col:0,pos:0,h:'m',hidden:false},stage:{col:1,pos:0,h:'m',hidden:false},memory:{col:1,pos:1,h:'s',hidden:false},workspace:{col:2,pos:0,h:'m',hidden:false}}};
-let LY=null,LY_COLS=[],LY_CARDS={},lyDrag=null,lyDragged=null;
+let LY=null,LY_COLS=[],LY_CARDS={},lyDrag=null,lyDragged=null,lyApplying=false,lyResizeObs=null;
 function lyLoad(){
   const out=JSON.parse(JSON.stringify(LY_DEFAULT));
   try{
-    const raw=JSON.parse(localStorage.getItem(LY_KEY)||'null');
+    const raw=JSON.parse(localStorage.getItem(lyKey())||localStorage.getItem('tlp-layout-v1')||'null');
     if(raw&&Array.isArray(raw.order)&&raw.order.length===3&&raw.order.every(n=>n>=0&&n<3)&&Array.isArray(raw.cols)&&raw.cols.length===3&&raw.cols.every(n=>isFinite(n)&&n>0)){
       out.order=raw.order.slice();out.cols=raw.cols.map(Number);
       if(raw.panels)LY_PANELS.forEach(pid=>{
         const p=raw.panels[pid];
-        if(p&&typeof p==='object')out.panels[pid]={col:Math.max(0,Math.min(2,+p.col||0)),pos:Math.max(0,+p.pos||0),h:['s','m','l'].indexOf(p.h)>=0?p.h:'m',hidden:!!p.hidden};
+        if(p&&typeof p==='object')out.panels[pid]={col:Math.max(0,Math.min(2,+p.col||0)),pos:Math.max(0,+p.pos||0),h:['s','m','l'].indexOf(p.h)>=0?p.h:'m',hidden:!!p.hidden,wpx:Math.max(0,+p.wpx||0),hpx:Math.max(0,+p.hpx||0)};
       });
     }
   }catch(e){}
   return out;
 }
-function lySave(){try{localStorage.setItem(LY_KEY,JSON.stringify(LY))}catch(e){}}
+function lySave(){try{localStorage.setItem(lyKey(),JSON.stringify(LY))}catch(e){}}
 function lyVisible(){const g=$('#game');return g&&!g.hidden}
 function lyApply(){
   const game=$('#game');if(!game||!LY)return;
@@ -3774,6 +3774,7 @@ function lyApply(){
 // Moves each workspace card into its chosen column, position and size.
 function lyApplyPanels(){
   const game=$('#game');if(!game||!LY)return;
+  lyApplying=true;
   const cols=[...game.querySelectorAll(':scope > .col')];
   LY_PANELS.forEach(pid=>{
     const cfg=LY.panels[pid],card=LY_CARDS[pid];
@@ -3783,9 +3784,17 @@ function lyApplyPanels(){
     card.hidden=!!cfg.hidden;
     card.classList.remove('ly-h-s','ly-h-m','ly-h-l');
     card.classList.add('ly-h-'+(cfg.h||'m'));
+    if(cfg.wpx||cfg.hpx){
+      card.style.width=cfg.wpx?Math.max(180,cfg.wpx)+'px':'';
+      card.style.height=cfg.hpx?Math.max(120,cfg.hpx)+'px':'';
+      card.style.flex='0 0 auto';
+    }else{
+      card.style.width='';card.style.height='';card.style.flex='';
+    }
     const sibs=[...target.children].filter(x=>x.classList.contains('card')&&x!==card&&x.id!=='boss');
     target.insertBefore(card,sibs[cfg.pos]||null);
   });
+  setTimeout(()=>{lyApplying=false},60);
 }
 function lyEnsureSplitters(){
   const game=$('#game');if(!game)return;
@@ -3908,6 +3917,7 @@ function lyOpenPanel(){
   try{dismissTour()}catch(e){}
   document.body.classList.add('ly-mode');
   lySetDraggable(true);
+  lySetResize(true);
   lyEnsureSplitters();
   const modal=$('#layoutModal');
   if(modal)modal.hidden=false;
@@ -3920,6 +3930,7 @@ function lyOpenPanel(){
 function lyClosePanel(){
   document.body.classList.remove('ly-mode');
   lySetDraggable(false);
+  lySetResize(false);
   const modal=$('#layoutModal');if(modal)modal.hidden=true;
   const game=$('#game');
   if(game)game.querySelectorAll('.ly-split').forEach(x=>{x.style.display='none'});
@@ -3977,6 +3988,30 @@ function lyWireDrag(){
     });
   });
 }
+// Native window-style resizing while the layout studio is open.
+function lySetResize(on){
+  LY_PANELS.forEach(pid=>{
+    const card=LY_CARDS[pid];
+    if(card)card.classList.toggle('ly-resizable',!!on);
+  });
+  if(on&&!lyResizeObs&&window.ResizeObserver){
+    lyResizeObs=new ResizeObserver(entries=>{
+      if(lyApplying||!document.body.classList.contains('ly-mode'))return;
+      entries.forEach(en=>{
+        const card=en.target,pid=card.dataset.pid;
+        if(!pid||!LY.panels[pid])return;
+        const r=card.getBoundingClientRect();
+        LY.panels[pid].wpx=Math.round(r.width);
+        LY.panels[pid].hpx=Math.round(r.height);
+      });
+      lySave();
+    });
+    LY_PANELS.forEach(pid=>{
+      const card=LY_CARDS[pid];
+      if(card){card.dataset.pid=pid;lyResizeObs.observe(card)}
+    });
+  }
+}
 function lyInit(){
   LY_COLS=[...document.querySelectorAll('#game > .col')];
   if(LY_COLS.length!==3)return;
@@ -3996,6 +4031,11 @@ function lyInit(){
   const tg=$('#lyTutGo');
   if(tg)tg.onclick=()=>{const tut=$('#lyTut');if(tut)tut.hidden=true;try{localStorage.setItem('tlp-layout-tut','1')}catch(e){};lyRenderPanel()};
   window.addEventListener('resize',()=>{lyApply();lyPlaceSplitters()});
+  window.addEventListener('storage',e=>{
+    if(e.key!==lyKey())return;
+    LY=lyLoad();lyApply();lyRenderPanel();
+  });
+  window.addEventListener('tlp-auth-ready',()=>{LY=lyLoad();lyApply();lyRenderPanel()});
 }
 lyInit();
 

@@ -3155,3 +3155,74 @@ body.ly-mode #game > .col > .card.ly-dragging {
 @media (prefers-reduced-motion: reduce) {
   .comms-person.speaking .cp-dot, .cd-live, .comms-dock { animation: none !important; }
 }
+
+/* ==========================================================================
+   Play-mode legibility: compact chrome, proportional panels, tighter lesson
+   ========================================================================== */
+@media (min-width: 901px) {
+  /* The in-game HUD keeps only what a player needs mid-mission. */
+  body:has(#game:not([hidden])) .top-brand,
+  body:has(#game:not([hidden])) .top > .tools,
+  body:has(#game:not([hidden])) .top > .themetog,
+  body:has(#game:not([hidden])) #arToggle,
+  body:has(#game:not([hidden])) .ui-entry { display: none !important; }
+
+  body:has(#game:not([hidden])) .top { padding: 6px 10px; gap: 6px; min-height: 0; }
+  body:has(#game:not([hidden])) .hud { flex-wrap: nowrap; gap: 6px; width: 100%; }
+
+  /* Columns share the available height instead of overflowing it. */
+  body:has(#game:not([hidden])) #game > .col {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  body:has(#game:not([hidden])) #game > .col > .card {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: auto;
+  }
+
+  body:has(#game:not([hidden])) #game > .col > .game-stage { flex: 2 1 0; }
+  body:has(#game:not([hidden])) #game > .col > .card.ly-h-l { flex: 3 1 0; }
+  body:has(#game:not([hidden])) #game > .col > .card.ly-h-s { flex: .7 1 0; }
+
+  /* One compact deck row for the companion and message, one for the actions. */
+  .command-deck {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 7px 10px;
+  }
+
+  .command-deck #msg { grid-row: 1; grid-column: 1; min-height: 0; align-self: center; }
+  .command-deck .deck-buddy { grid-row: 1; grid-column: 2; min-height: 0; padding: 2px 4px; }
+  .command-deck .deck-buddy .db-line { max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .command-deck .bar-top { grid-row: 2; grid-column: 1 / -1; }
+}
+
+@media (min-width: 901px) and (max-height: 1000px) {
+  #learn .sec-art { max-height: 76px; overflow: hidden; }
+  #learn .ex { max-height: 150px; overflow: auto; }
+  #learn h2 { margin: 4px 0 6px; font-size: clamp(16px, 1.6vw, 20px); }
+  #learn p { font-size: 12.5px; line-height: 1.5; }
+  #learn .mis { margin: 8px 0; padding: 8px 10px; }
+  #learn .story { font-size: 11px; }
+  #learn #nar { min-height: 30px; padding: 0 10px; font-size: 11px; }
+  #learn .goals { gap: 4px; }
+}
+
+/* ---- Window-style panel resizing in the layout studio ---- */
+body.ly-mode #game > .col { overflow: auto !important; }
+
+body.ly-mode #game > .col > .card.ly-resizable {
+  flex: 0 0 auto !important;
+  resize: both;
+  overflow: auto !important;
+  min-width: 180px;
+  min-height: 120px;
+  max-width: 100%;
+  max-height: 100%;
+}
