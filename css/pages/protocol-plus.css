@@ -689,7 +689,7 @@
 .mb-badge.mb-duel { background: #fb7185; color: #2a0710; }
 
 /* ---- Ghost Racing ---- */
-.ghost {
+.track .ghost {
   position: absolute;
   z-index: 1;
   bottom: 8px;
@@ -702,7 +702,7 @@
   transition: left .12s linear;
 }
 
-.ghost .bd {
+.track .ghost .bd {
   width: 34px;
   height: 30px;
   border: 1.5px dashed color-mix(in srgb, var(--a) 80%, #fff);
@@ -1161,7 +1161,11 @@ body.ly-dragging * {
   transition: color .2s;
 }
 
-.hub-tab.on { color: var(--ink); }
+.hub-tab.on {
+  color: var(--ink);
+  background: linear-gradient(100deg, var(--a), var(--b));
+  box-shadow: 0 6px 20px -6px color-mix(in srgb, var(--a) 65%, transparent);
+}
 .hub-tab:hover { color: var(--fg); }
 .hub-tab.on:hover { color: var(--ink); }
 .hub-tab:focus-visible { outline: 2px solid var(--a); outline-offset: 2px; }
@@ -1659,38 +1663,63 @@ body.ly-dragging * {
 /* ---- Fit the whole workspace on screen while playing ---- */
 @media (min-width: 901px) {
   body:has(#game:not([hidden])) {
-    height: 100dvh;
-    overflow: hidden;
+    min-height: 100dvh;
+    height: auto;
+    overflow-x: hidden;
+    overflow-y: auto;
   }
 
   body:has(#game:not([hidden])) .wrap {
     display: flex;
     flex-direction: column;
-    height: 100dvh;
-    overflow: hidden;
+    min-height: 100dvh;
+    height: auto;
+    overflow: visible;
   }
 
   body:has(#game:not([hidden])) #game {
-    flex: 1 1 auto;
+    flex: 0 0 auto;
+    height: auto;
     min-height: 0;
-    overflow: hidden;
-    grid-template-rows: minmax(0, 1fr) auto;
-    align-content: stretch;
+    overflow: visible;
+    grid-template-columns: minmax(260px, .82fr) minmax(0, 1.08fr) minmax(0, 1.1fr);
+    grid-template-areas: none;
+    grid-template-rows: auto auto;
+    align-items: start;
+    align-content: start;
+    gap: 16px;
   }
 
-  body:has(#game:not([hidden])) #game > .col {
+  body:has(#game:not([hidden])) #game > .col,
+  body:has(#game:not([hidden])) #game > .col:first-child,
+  body:has(#game:not([hidden])) #game > .col.mid,
+  body:has(#game:not([hidden])) #game > .col:nth-child(3) {
+    grid-area: auto;
+    grid-column: auto;
+    position: static;
+    height: auto;
+    max-height: none;
     min-height: 0;
-    overflow: hidden;
+    align-self: start;
+    align-content: start;
+    overflow: visible;
   }
 
   body:has(#game:not([hidden])) #game > .col > .card {
+    height: auto;
     min-height: 0;
+    overflow: visible;
+  }
+
+  body:has(#game:not([hidden])) #game > .command-deck {
+    grid-area: auto;
+    grid-column: 1 / -1;
   }
 
   body:has(#game:not([hidden])) #learn,
   body:has(#game:not([hidden])) .game-stage,
   body:has(#game:not([hidden])) .work {
-    overflow: auto;
+    overflow: visible;
   }
 
   body:has(#game:not([hidden])) .touchnote {
@@ -2861,7 +2890,7 @@ body.ly-mode #game > .col > .card.ly-dragging {
 .tr-group[data-rar="epic"] .tr-rar { color: #f472b6; }
 .tr-group[data-rar="rare"] .tr-rar { color: #a78bfa; }
 
-.tr-badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
+.tr-badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 8px; }
 
 .tr-badge {
   display: flex;
@@ -3013,6 +3042,28 @@ body.ly-mode #game > .col > .card.ly-dragging {
 @media (max-width: 560px) {
   .home-features { grid-template-columns: 1fr; }
   .hero-actions .btn { flex: 1 1 100%; }
+
+/* Fix hero actions and buttons layout to prevent wrapping/overlap issues */
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.hero-actions .btn {
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .hero-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .hero-actions .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
 }
 
 @media (prefers-reduced-motion: reduce) {
