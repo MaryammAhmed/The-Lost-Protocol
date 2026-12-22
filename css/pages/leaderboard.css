@@ -526,3 +526,12 @@ html.reduce-fx .pcard.p2:hover, html.reduce-fx .pcard.p3:hover, html.reduce-fx .
 html.reduce-fx .trow:hover, html.reduce-fx .srrow:hover, html.reduce-fx .tabs2 button:hover,
 html.reduce-fx .lbbtn:hover, html.reduce-fx .today:hover, html.reduce-fx .pg button:hover,
 html.reduce-fx .staff-board-link:hover { transform: none; }
+
+/* Local playtime summary above the boards */
+.lb-playtime {
+  width: min(1120px, 100%);
+  margin: 0 auto 10px;
+  color: var(--mut);
+  font: 700 11px var(--sans);
+  letter-spacing: .04em;
+}
