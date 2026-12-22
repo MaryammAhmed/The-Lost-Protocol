@@ -3729,3 +3729,11 @@ html.reduce-fx .track .chip,html.reduce-fx .dmi.just-claimed,html.reduce-fx .dai
   .daily-payoff-art { width:34px; height:34px; font-size:19px; }
   .daily-payoff .btn { grid-column:2; justify-self:start; }
 }
+
+/* Clean tracked proportions & perfectly centered goal */
+.track:not(.maze) { display: flex !important; align-items: center !important; justify-content: space-between !important; padding: 0 10px !important; }
+.track:not(.maze) i { flex: 1 !important; height: 56px !important; margin: 0 3px !important; border-radius: 12px !important; display: grid !important; place-items: center !important; }
+.track:not(.maze) .chip { display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: center !important; height: 56px !important; bottom: auto !important; top: 50% !important; transform: translateY(-50%) !important; width: calc(100%/9) !important; }
+.track:not(.maze) .chip .goal-marker { font-size: 26px !important; line-height: 1 !important; margin-bottom: -2px !important; display: block !important; }
+.track:not(.maze) .chip small { font-size: 9px !important; letter-spacing: .06em !important; }
+.track:not(.maze) .bot { top: 50% !important; transform: translateY(-50%) !important; }
