@@ -3807,3 +3807,10 @@ html.reduce-fx .track .chip,html.reduce-fx .dmi.just-claimed,html.reduce-fx .dai
 .track:not(.maze) { height: 120px !important; }
 .track:not(.maze) i { height: 90px !important; border-radius: 18px !important; }
 .track:not(.maze) .bot .bd { width: 62px !important; height: 52px !important; }
+
+/* EXACT REFERENCE LAYOUT FIXES */
+.col.mid { display: flex !important; flex-direction: column !important; gap: 20px !important; }
+.game-stage { min-height: 250px !important; padding: 28px 24px !important; background: linear-gradient(150deg, #121824, #0b0f17) !important; border: 1.5px solid color-mix(in srgb, var(--a) 40%, var(--line)) !important; border-radius: 22px !important; box-shadow: 0 20px 40px -15px rgba(0,0,0,.8) !important; }
+.track:not(.maze) { height: 110px !important; margin-top: 18px !important; display: flex !important; align-items: center !important; justify-content: space-between !important; padding: 0 10px !important; background: rgba(0,0,0,.45) !important; border-radius: 16px !important; }
+.track:not(.maze) i { flex: 1 !important; height: 74px !important; margin: 0 4px !important; border-radius: 12px !important; background: rgba(255,255,255,.03) !important; border: 1px solid rgba(255,255,255,.08) !important; }
+.track:not(.maze) .bot .bd { width: 62px !important; height: 54px !important; border-radius: 18px 18px 10px 10px !important; background: var(--a) !important; box-shadow: 0 8px 20px rgba(0,0,0,.6), 0 0 20px var(--a) !important; }
