@@ -3814,3 +3814,12 @@ html.reduce-fx .track .chip,html.reduce-fx .dmi.just-claimed,html.reduce-fx .dai
 .track:not(.maze) { height: 110px !important; margin-top: 18px !important; display: flex !important; align-items: center !important; justify-content: space-between !important; padding: 0 10px !important; background: rgba(0,0,0,.45) !important; border-radius: 16px !important; }
 .track:not(.maze) i { flex: 1 !important; height: 74px !important; margin: 0 4px !important; border-radius: 12px !important; background: rgba(255,255,255,.03) !important; border: 1px solid rgba(255,255,255,.08) !important; }
 .track:not(.maze) .bot .bd { width: 62px !important; height: 54px !important; border-radius: 18px 18px 10px 10px !important; background: var(--a) !important; box-shadow: 0 8px 20px rgba(0,0,0,.6), 0 0 20px var(--a) !important; }
+
+/* ULTIMATE REFERENCE BIG CLEAN LAYOUT */
+#game:not([hidden]) { display: grid !important; grid-template-columns: minmax(320px, 1fr) minmax(540px, 1.6fr) minmax(360px, 1.2fr) !important; gap: 24px !important; align-items: start !important; }
+#game:not([hidden]) .card { background: linear-gradient(155deg, #101522, #0a0d17) !important; border: 1px solid rgba(126,224,255,.22) !important; border-radius: 24px !important; padding: 26px !important; box-shadow: 0 24px 50px -20px rgba(0,0,0,.85) !important; }
+#game:not([hidden]) .game-stage { min-height: 320px !important; padding: 32px !important; }
+#game:not([hidden]) .track:not(.maze) { height: 140px !important; margin-top: 24px !important; background: rgba(0,0,0,.6) !important; border-radius: 20px !important; padding: 0 14px !important; display: flex !important; align-items: center !important; justify-content: space-between !important; }
+#game:not([hidden]) .track:not(.maze) i { flex: 1 !important; height: 96px !important; margin: 0 5px !important; border-radius: 16px !important; background: rgba(255,255,255,.04) !important; border: 1px solid rgba(255,255,255,.08) !important; }
+#game:not([hidden]) .track:not(.maze) .bot .bd { width: 76px !important; height: 64px !important; border-radius: 22px 22px 12px 12px !important; background: var(--a, #0ea5e9) !important; box-shadow: 0 12px 30px rgba(0,0,0,.7), 0 0 25px var(--a, #0ea5e9) !important; }
+#game:not([hidden]) .col.mid .card:has(#mem) { display: none !important; }
