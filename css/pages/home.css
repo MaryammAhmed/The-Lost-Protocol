@@ -45,10 +45,8 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 0;
 }
-#home .home-cta > * { margin: 0; }
-#home .hero-play { margin-top: 26px; min-width: 200px; font-size: 17px; }
 
 #home .home-cta .label {
   margin: 0 0 14px;
@@ -176,6 +174,25 @@
   outline-offset: 3px;
 }
 
+#home .home-cta .playcard {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 22px;
+  padding: 28px 26px;
+}
+
+#home .home-cta .pc-main {
+  flex: none;
+}
+
+#home .home-cta .pc-main h3 {
+  font-size: clamp(27px, 3.2vw, 38px);
+}
+
+#home .home-cta .pc-cta {
+  justify-content: center;
+}
+
 
 
 
@@ -232,6 +249,72 @@
   flex: 1;
   height: 1px;
   background: var(--line);
+}
+
+
+
+
+
+
+
+
+#home .playcard {
+
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+
+#home .playcard:focus-visible {
+  outline: 2px solid var(--a);
+  outline-offset: 6px;
+}
+
+#home .playcard:active {
+  transform: translateY(-1px) scale(.997);
+}
+
+
+#home .pc-cta {
+  border: 1px solid color-mix(in srgb, var(--a) 72%, #fff 28%);
+  border-radius: 14px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--a) 90%, #fff 10%), var(--a) 55%, color-mix(in srgb, var(--b) 82%, #000 18%));
+  font-family: 'Chakra Petch', var(--sans);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .4),
+    0 5px 0 color-mix(in srgb, var(--a) 58%, #000 42%),
+    0 14px 32px -6px color-mix(in srgb, var(--a) 62%, transparent);
+  transition: transform .16s cubic-bezier(.22, 1, .36, 1), box-shadow .16s ease, filter .16s ease;
+}
+
+#home .playcard:hover .pc-cta {
+  transform: translateY(-2px);
+  filter: brightness(1.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .48),
+    0 7px 0 color-mix(in srgb, var(--a) 58%, #000 42%),
+    0 18px 38px -4px color-mix(in srgb, var(--a) 75%, transparent);
+}
+
+#home .playcard:active .pc-cta {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .24),
+    0 2px 0 color-mix(in srgb, var(--a) 58%, #000 42%);
+}
+
+
+#home .playcard:focus-visible .pc-cta i {
+  transform: translateX(6px);
+}
+
+
+#home .pc-main h3 {
+  margin-top: 10px;
+}
+
+#home .pc-main p {
+  line-height: 1.62;
 }
 
 
@@ -493,7 +576,7 @@ html.reduce-fx #home .guards { animation: none; }
 
 #home .facts {
   gap: 14px 26px;
-  margin-top: 30px;
+  margin-top: 42px;
 }
 
 #home .facts span {
@@ -533,6 +616,14 @@ html.reduce-fx #home .guards { animation: none; }
   #home .guards {
     animation: none;
   }
+  #home .playcard:hover,
+  #home .playcard:active {
+    transform: none;
+  }
+  #home .playcard:hover .pc-cta i,
+  #home .playcard:focus-visible .pc-cta i {
+    transform: none;
+  }
 }
 
 
@@ -569,6 +660,16 @@ html.reduce-fx #home .guards { animation: none; }
   #home .home-top {
     padding-top: clamp(28px, 7vh, 48px);
     gap: 24px;
+  }
+
+  #home .playcard {
+    padding: 26px 22px;
+    gap: 20px;
+  }
+
+  #home .pc-cta {
+    width: 100%;
+    justify-content: center;
   }
 
   #home .guards {
@@ -631,7 +732,8 @@ html.reduce-fx #home .guards { animation: none; }
 }
 .home-who b { color: var(--fg); }
 .home-who a { color: var(--a); }
-#homeLife .lifeline { margin: 0; }
+#homeLife { margin-bottom: 14px; }
+#homeLife .lifeline { max-width: 420px; }
 
 
 
@@ -641,7 +743,189 @@ html.reduce-fx #home .guards { animation: none; }
   background: linear-gradient(92deg, var(--a), #9b5cf0 55%, #ff8ba7);
   -webkit-background-clip: text; background-clip: text; color: transparent; font-style: italic;
 }
+#home .playcard {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--a) 14%, transparent), color-mix(in srgb, #9b5cf0 10%, transparent)),
+    color-mix(in srgb, var(--bg) 72%, #fff 2%);
+  border: 1px solid color-mix(in srgb, var(--a) 45%, var(--line));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 24px 50px -28px color-mix(in srgb, var(--a) 55%, #000);
+}
+#home .playcard:hover { border-color: color-mix(in srgb, var(--a) 70%, var(--line)); transform: translateY(-3px); }
 #home .pvcard { background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.015)); border: 1px solid color-mix(in srgb, var(--a) 28%, var(--line)); box-shadow: 0 10px 24px -18px rgba(0,0,0,.6); }
 #home .pvcard:hover { border-color: color-mix(in srgb, var(--a) 55%, var(--line)); }
 #home .todaycard { background: linear-gradient(160deg, color-mix(in srgb, var(--a) 14%, transparent), rgba(255,255,255,.02)); border: 1px solid color-mix(in srgb, var(--a) 40%, var(--line)); }
 #home .cchip { border: 1px solid color-mix(in srgb, var(--a) 28%, var(--line)); background: color-mix(in srgb, var(--a) 7%, transparent); }
+html.reduce-fx #home .playcard:hover { transform: none; }
+
+/* ==== Game-Competition Hero, Intro & Guardian Stage ==== */
+#intro {
+  background:
+    radial-gradient(ellipse 70% 50% at 50% 42%, color-mix(in srgb, var(--a) 22%, transparent), transparent 65%),
+    radial-gradient(circle at 20% 80%, color-mix(in srgb, var(--b) 16%, transparent), transparent 55%),
+    #060a14;
+}
+#intro::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: .35;
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--a) 14%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--a) 14%, transparent) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(circle at 50% 50%, #000 20%, transparent 78%);
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 20%, transparent 78%);
+}
+.intro-crest {
+  width: 112px;
+  height: 112px;
+  margin: 0 auto 14px;
+  filter: drop-shadow(0 0 22px color-mix(in srgb, var(--a) 45%, transparent));
+  animation: crestFloat 3.6s ease-in-out infinite;
+}
+.ic-svg { width: 100%; height: 100%; overflow: visible; }
+.ic-ring {
+  fill: none;
+  stroke: color-mix(in srgb, var(--a) 38%, transparent);
+  stroke-width: 1.5;
+  stroke-dasharray: 10 7;
+  transform-origin: 60px 60px;
+  animation: spin 18s linear infinite;
+}
+.ic-ring-2 {
+  stroke: color-mix(in srgb, var(--b) 45%, transparent);
+  stroke-dasharray: 5 10;
+  animation-direction: reverse;
+  animation-duration: 12s;
+}
+.ic-head {
+  fill: #0d1526;
+  stroke: var(--a);
+  stroke-width: 2.2;
+}
+.ic-eye {
+  fill: var(--a);
+  filter: drop-shadow(0 0 6px var(--a));
+  animation: crestBlink 4.2s infinite;
+}
+.ic-visor { fill: color-mix(in srgb, var(--b) 70%, #fff); opacity: .75; }
+.ic-stalk { stroke: var(--a); stroke-width: 2.4; stroke-linecap: round; }
+.ic-lamp { fill: var(--b); filter: drop-shadow(0 0 8px var(--b)); }
+
+@keyframes crestFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
+@keyframes crestBlink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.15); }
+}
+
+#home .kick {
+  font-family: 'Chakra Petch', var(--sans);
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--a);
+}
+#home .facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 28px;
+}
+#home .facts span {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--a) 26%, var(--surface-line));
+  border-radius: 14px;
+  background: linear-gradient(155deg, color-mix(in srgb, var(--a) 9%, transparent), color-mix(in srgb, var(--surface-1) 86%, transparent));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07);
+  font-size: 12px;
+  color: var(--mut);
+}
+#home .facts b {
+  font-family: 'Chakra Petch', var(--sans);
+  font-size: clamp(22px, 2.4vw, 28px);
+  font-weight: 700;
+  color: var(--fg);
+  text-shadow: 0 0 14px color-mix(in srgb, var(--a) 40%, transparent);
+}
+@media (max-width: 640px) {
+  #home .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Guardian Sector Conduit */
+#home .guards-stage {
+  position: relative;
+  margin: 42px 0 10px;
+  padding: 20px 18px 16px;
+  border: 1px solid color-mix(in srgb, var(--a) 24%, var(--surface-line));
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--a) 12%, transparent), transparent 70%),
+    color-mix(in srgb, var(--surface-1) 82%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 16px 36px -26px rgba(0, 0, 0, .75);
+  overflow: hidden;
+}
+#home .guards-beam {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  top: 44px;
+  height: 2px;
+  background: linear-gradient(90deg, #ef7a8c, #e8a23a, #9b5cf0, #35c9e8, #3ddc84);
+  opacity: .42;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--a) 55%, transparent);
+}
+#home .guards {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  gap: clamp(14px, 3vw, 40px);
+  flex-wrap: wrap;
+}
+#home .gnode {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+#home .gnode:nth-child(1) .gbot { --ec: #ef7a8c; --d: 0s; }
+#home .gnode:nth-child(2) .gbot { --ec: #e8a23a; --d: .6s; }
+#home .gnode:nth-child(3) .gbot { --ec: #9b5cf0; --d: 1.2s; }
+#home .gnode:nth-child(4) .gbot { --ec: #35c9e8; --d: 1.8s; }
+#home .gnode:nth-child(5) .gbot { --ec: #3ddc84; --d: 2.4s; }
+#home .gnode span {
+  font: 700 11px/1 'Chakra Petch', var(--sans);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--mut);
+}
+
+/* Live Console Block Pulse in Preview Cards */
+#home .pvart {
+  background: linear-gradient(160deg, rgba(8, 14, 26, .82), rgba(14, 22, 38, .68));
+  border-color: color-mix(in srgb, var(--a) 26%, var(--surface-line));
+}
+html[data-theme="light"] #home .pvart {
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+}
+#home .pvb-blk {
+  font-family: 'Chakra Petch', var(--sans);
+  animation: blockPulse 3.6s ease-in-out infinite;
+}
+#home .pvb-blk.b { animation-delay: 1.2s; }
+#home .pvb-blk.c { animation-delay: 2.4s; }
+@keyframes blockPulse {
+  0%, 100% { filter: brightness(1); box-shadow: none; }
+  30% { filter: brightness(1.25); box-shadow: 0 0 14px color-mix(in srgb, var(--a) 45%, transparent); }
+}
+html.reduce-fx .intro-crest,
+html.reduce-fx .ic-ring,
+html.reduce-fx .ic-eye,
+html.reduce-fx #home .pvb-blk { animation: none !important; }

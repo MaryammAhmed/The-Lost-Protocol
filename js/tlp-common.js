@@ -1284,8 +1284,7 @@
     return !need[m](st);
   }
   function setupSiteBgBtn() {
-    // The game page offers the same backdrops under Customize.
-    if ($('#siteBgBtn') || $('.gamebar')) return;
+    if ($('#siteBgBtn')) return;
     var btn = document.createElement('button');
     btn.id = 'siteBgBtn'; btn.type = 'button';
     btn.setAttribute('aria-label', 'Choose site background');
@@ -1298,7 +1297,7 @@
     }).join('') +
       '<div class="sbg-sep"></div>' +
       '<button type="button" class="sbgi sbg-motion" id="sbgMotion"><i></i><span id="sbgMotionLbl">Motion</span></button>';
-    var panel = $('#navPanel'), host = (panel && panel.querySelector('.navpanel-tools')) || panel;
+    var panel = $('#navPanel'), host = (panel && panel.querySelector('.navpanel-tools')) || panel || $('.gamebar .top-prefs');
     if (!host) { btn.classList.add('floating'); menu.classList.add('floating'); }
     (host || document.body).appendChild(btn);
     (host || document.body).appendChild(menu);

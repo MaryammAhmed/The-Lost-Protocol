@@ -334,15 +334,34 @@ function renderGamerHud(){
   const lvl=gamerLevel(GAMER.xp),rank=gamerRank(GAMER.xp),next=gamerNext(GAMER.xp);
   const prev=lvl>1?GAMER_RANKS[lvl-1].xp:0;
   const pct=next?Math.max(0,Math.min(100,(GAMER.xp-prev)/(next.xp-prev)*100)):100;
-  const rk=$('#ghRank');if(rk)rk.innerHTML='<b>Lv '+lvl+'</b><small>'+rank.name+'</small>';
+  const rk=$('#ghRank');
+  const tier=lvl>=6?'Diamond':lvl>=5?'Platinum':lvl>=4?'Gold':lvl>=3?'Silver':'Bronze';
+  if(rk)rk.innerHTML='<b>Lv '+lvl+'</b><small>'+rank.name+'</small><em class="gh-league t-'+tier.toLowerCase()+'">'+tier+'</em>';
+  const hr=$('#heroRank');
+  if(hr){
+    hr.className='hero-rank t-'+tier.toLowerCase();
+    const lvEl=hr.querySelector('.hr-level'),nmEl=hr.querySelector('.hr-name'),lgEl=hr.querySelector('.hr-league'),hf=$('#heroXpFill');
+    if(lvEl)lvEl.textContent='Lv '+lvl;
+    if(nmEl)nmEl.textContent=rank.name;
+    if(lgEl)lgEl.textContent=tier;
+    if(hf)hf.style.width=pct.toFixed(1)+'%';
+  }
   const fill=$('#ghXpFill');if(fill)fill.style.width=pct.toFixed(1)+'%';
   const lab=$('#ghXpLabel');if(lab)lab.textContent=next?(GAMER.xp+' / '+next.xp+' XP'):(GAMER.xp+' XP · max');
   const cb=$('#ghCombo');
   if(cb){cb.innerHTML='<b>x'+(GAMER.combo||0)+'</b><small>combo</small>';cb.classList.toggle('hot',(GAMER.combo||0)>=2)}
   const gr=$('#ghGrade');if(gr&&S.lastGrade)gr.textContent=S.lastGrade;
 }
-function gamerPop(text){
-  const box=document.createElement('div');
+// The little companion in the command deck reacts to what happens.
+function buddySay(text,mood){
+  const line=$('#dbLine'),face=$('#deckBuddy');
+  if(!line||!face)return;
+  line.textContent=text;
+  face.className='deck-buddy '+(mood||'');
+  void face.offsetWidth;
+  face.classList.add('talk');
+}
+function gamerPop(text){  const box=document.createElement('div');
   box.className='combo-callout';
   box.innerHTML='<b>'+(GAMER.combo>=2?'COMBO x'+GAMER.combo:'MISSION CLEAR')+'</b><span>'+text+'</span>';
   document.body.appendChild(box);
@@ -351,16 +370,18 @@ function gamerPop(text){
 }
 function gamerOnWin(st,meta){
   meta=meta||{};
-  const grade=meta.grade||(st>=3?((meta.noHit||(meta.blocks!=null&&meta.par!=null&&meta.blocks<=meta.par&&!(meta.hints>0)))?'S':'A'):st===2?'B':'C');
+  const perfect=st>=3&&(meta.noHit||(meta.blocks!=null&&meta.par!=null&&meta.blocks<=meta.par&&!(meta.hints>0)));
+  const grade=meta.grade||(perfect?(meta.first===false?'S':'S+'):st>=3?'A':st===2?'B':'C');
   GAMER.combo=(GAMER.combo||0)+1;
   GAMER.wins=(GAMER.wins||0)+1;
   GAMER.bestCombo=Math.max(GAMER.bestCombo||0,GAMER.combo);
   const before=gamerLevel(GAMER.xp);
-  const base={S:80,A:50,B:30,C:15}[grade]||15;
+  const base={S:80,'S+':110,A:50,B:30,C:15}[grade]||15;
   const gain=Math.max(5,Math.round((meta.first===false?base*.35:base)+Math.min(30,(GAMER.combo-1)*5)));
   GAMER.xp+=gain;saveGamer();
   S.lastGrade=grade;S.lastXp=gain;
   renderGamerHud();
+  buddySay(GAMER.combo>=3?('Combo x'+GAMER.combo+'! You are on fire!'):grade==='S'?'Perfect solve. Flawless.':'Stage cleared. Keep the chain alive!',GAMER.combo>=3?'hype':'happy');
   gamerPop(grade+' grade &middot; +'+gain+' XP');
   try{if(window.TLP_ECONOMY&&TLP_ECONOMY.award)TLP_ECONOMY.award(2+GAMER.combo*2,'Combo x'+GAMER.combo)}catch(e){}
   const after=gamerLevel(GAMER.xp);
@@ -369,6 +390,7 @@ function gamerOnWin(st,meta){
 function breakCombo(){
   if(!GAMER.combo)return;
   GAMER.combo=0;saveGamer();renderGamerHud();
+  buddySay('Chain broken. Shake it off and go again.','worried');
   const cb=$('#ghCombo');
   if(cb){cb.classList.remove('pop');cb.classList.add('broke');setTimeout(()=>cb.classList.remove('broke'),650)}
 }
@@ -378,6 +400,7 @@ function gamerLevelUp(level){
   ov.className='levelup';
   ov.innerHTML='<div class="lu-card"><span class="lu-kick">level up</span><b class="lu-lvl">'+level+'</b><h2>'+rank.name+'</h2><p>A new rank unlocked. Keep the combo alive and climb higher.</p><button class="btn" type="button">Continue</button></div>';
   document.body.appendChild(ov);
+  buddySay('New rank unlocked. Look at you go!','hype');
   try{snd('win')}catch(e){}
   try{confetti()}catch(e){}
   const close=()=>{ov.classList.add('out');setTimeout(()=>ov.remove(),380)};
@@ -385,6 +408,41 @@ function gamerLevelUp(level){
   setTimeout(close,4800);
 }
 loadGamer();renderGamerHud();
+/* ==== Playtime tracking ==== */
+// Accumulates active time per learner in this browser. The server-side part
+// (leaderboard playtime) is staged in the playtime migration.
+const PT_KEY='tlp-playtime:';
+let ptTotal=0,ptLast=0,ptTimer=null;
+function ptLearner(){let id='guest';try{id=localStorage.getItem('tlp-avatar-owner')||'guest'}catch(e){}return id}
+function ptLoad(){try{ptTotal=Number(localStorage.getItem(PT_KEY+ptLearner()))||0}catch(e){ptTotal=0}}
+function ptSave(){try{localStorage.setItem(PT_KEY+ptLearner(),String(Math.round(ptTotal)))}catch(e){}}
+function ptFmt(ms){ms=Math.max(0,ms||0);const h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000);return h?h+'h '+m+'m':m+'m'}
+function renderPlaytime(){
+  const el=$('#profilePlaytime');if(el)el.textContent=ptFmt(ptTotal);
+  const h=$('#heroPlaytime');if(h)h.textContent=ptFmt(ptTotal);
+}
+function ptStart(){
+  ptLoad();ptLast=Date.now();
+  if(ptTimer)clearInterval(ptTimer);
+  ptTimer=setInterval(()=>{
+    const now=Date.now();
+    if(document.visibilityState==='visible')ptTotal+=now-ptLast;
+    ptLast=now;ptSave();renderPlaytime();
+  },15000);
+  document.addEventListener('visibilitychange',()=>{
+    const now=Date.now();
+    if(document.visibilityState==='hidden'){ptTotal+=now-ptLast;ptLast=now;ptSave()}
+    else ptLast=now;
+  });
+  window.addEventListener('beforeunload',()=>{
+    if(document.visibilityState==='visible')ptTotal+=Date.now()-ptLast;
+    ptSave();
+  });
+  renderPlaytime();
+}
+ptStart();
+// Persists progress and name locally, then mirrors them to the cloud when a
+// signed in learner is active. Cloud sync is best effort and never blocks play.
 const save=()=>{try{localStorage.setItem('tlp-prog',JSON.stringify(S.prog));localStorage.setItem('tlp-name',S.name)}catch(e){}try{syncCurrentToCloud()}catch(e){}};
 const key=(c,l)=>c+'-'+l;
 
@@ -1228,11 +1286,11 @@ async function run(){if(S.run)return;if(modeRun&&modeRun.seedMode&&(modeRun.over
      if(X.goal!=null&&pos!==X.goal){miss.push(`${t}stopped at cell ${pos}, but it needed cell ${X.goal}.`);badGoal=true}
      if(X.say!=null&&said!==X.say){miss.push(said==null?`${t}never said anything.`:`${t}said "${said}", but needed "${X.say}".`);badSay=true}
      if(miss.length)break}}
-  const was=S.run;S.run=false;$('#run').disabled=false;if(!was){breakCombo();if(S.err){markBad(S.errId,null);bot.classList.add('oops');snd('err');msg(S.err,'bad');S.err=null;S.errId=null}return}
+  const was=S.run;S.run=false;$('#run').disabled=false;if(!was){breakCombo();if(S.err){markBad(S.errId,null);bot.classList.add('oops');snd('err');const errText=S.err;S.err=null;S.errId=null;const errNote=(modeRun&&modeRun.seedMode&&!modeRun.over)?seededLoseLife():'';msg(errText+errNote,'bad')}return}
 
   if(L.needs&&!has(S.script,'rep'))miss.push('This mission wants a loop. Try using a repeat block.');
   if(L.rule&&!L.rule.f(S.script))miss.push('Round rule not met: '+L.rule.txt+'.');
-  if(miss.length){breakCombo();if(badSay)markBad(lastSay&&lastSay.id,null);else if(badGoal)markBad(lastMove&&lastMove.id,pos);bot.classList.add('oops');snd('err');const tries=runRec(key(S.ci,S.li)).tries||0;let lifeNote='';if(!modeRun&&window.TLP_LIFE){if(tries>=3&&(tries-3)%3===0)lifeNote=' Careful: one more failed try on this mission will cost 1 lifeline. Take a breath or use a hint.';else if(tries>=4&&(tries-4)%3===0){if(TLP_LIFE.state().left>0){TLP_LIFE.drain('retries');lifeNote=' You lost 1 lifeline after repeated tries. It refills at the daily reset.'}else lifeNote=' Your lifeline is empty. It refills at the daily reset.'}}msg(miss.join(' ')+' '+(kidMode()?'Almost! Take a breath, change one block and try again. You can do it!':(DIFF==='beg'?'Check your blocks and try again, or ask for a hint. You are doing great!'+((PATH==='g16'||PATH==='g710')?' The Coach steps can help.':''):'Check your blocks and try again, or ask for a hint.'))+lifeNote+storyFail(),'bad');return}
+  if(miss.length){breakCombo();if(badSay)markBad(lastSay&&lastSay.id,null);else if(badGoal)markBad(lastMove&&lastMove.id,pos);bot.classList.add('oops');snd('err');const tries=runRec(key(S.ci,S.li)).tries||0;let lifeNote='';if(!modeRun&&window.TLP_LIFE){if(tries>=3&&(tries-3)%3===0)lifeNote=' Careful: one more failed try on this mission will cost 1 lifeline. Take a breath or use a hint.';else if(tries>=4&&(tries-4)%3===0){if(TLP_LIFE.state().left>0){TLP_LIFE.drain('retries');lifeNote=' You lost 1 lifeline after repeated tries. It refills at the daily reset.'}else lifeNote=' Your lifeline is empty. It refills at the daily reset.'}}const modeNote=(modeRun&&modeRun.seedMode)?seededLoseLife():'';msg(miss.join(' ')+' '+(kidMode()?'Almost! Take a breath, change one block and try again. You can do it!':(DIFF==='beg'?'Check your blocks and try again, or ask for a hint. You are doing great!'+((PATH==='g16'||PATH==='g710')?' The Coach steps can help.':''):'Check your blocks and try again, or ask for a hint.'))+lifeNote+storyFail()+modeNote,'bad');return}
   if(L.boss)return bossHit();
   if(modeRun){bot.classList.add('win');sparks();snd('win');stopMissionTimer();const mn=count(S.script),ms=mn<=L.par+PB()?3:mn<=L.par+PB()+1?2:1;msg('<b>Challenge solved.</b> Your campaign record was not changed.','good');await sleep(650);completeModeStage(ms,mn);return}
 
@@ -1339,7 +1397,7 @@ function finish(st,n){hideToast();victoryFx(st);try{localStorage.removeItem('tlp
   const ds=dailyState(),dl=ds.ids.filter(id=>(ds.prog[id]||0)>=(ds.goals&&ds.goals[id]||Infinity)).length;
   const payoff=`<div class="payoff"><span><small>This run</small><b>+${S.lastRunPts||st*100} points</b></span><span><small>Stars here</small><b>${st} / 3</b></span><span><small>Daily goals</small><b>${dl} of 3</b></span></div>`;
   const nextLine=nextName?`<p class="nextup"><span>Next up</span> <b>${nextName}</b></p>`:'';
-  $('#pan').innerHTML=`<span class="hand">${lv().boss?'Boss defeated':n+' blocks'} · +${S.lastPts||st*100} points</span><h2>${title}</h2><div class="stars">${'★'.repeat(st)}${'☆'.repeat(3-st)}</div>${S.lastGrade?`<div class="grade-stamp g-${S.lastGrade}" aria-label="Mission grade ${S.lastGrade}"><b>${S.lastGrade}</b><span>grade</span></div>`:''}${payoff}<p>${txt}</p>${whyHTML()}${showLearned?learnedHTML(S.ci):''}${nextLine}<div class="bar" style="justify-content:center"><button class="btn" id="nx">${go}</button><button class="btn ghost" id="rt">Play again</button></div>`;
+  $('#pan').innerHTML=`<span class="hand">${lv().boss?'Boss defeated':n+' blocks'} · +${S.lastPts||st*100} points</span><h2>${title}</h2><div class="stars">${'★'.repeat(st)}${'☆'.repeat(3-st)}</div>${S.lastGrade?`<div class="grade-stamp g-${String(S.lastGrade).replace('+','plus')}" aria-label="Mission grade ${S.lastGrade}"><b>${S.lastGrade}</b><span>grade</span></div>`:''}${victoryAvatar()}${n<=(lv().par||0)?'<div class="golf-medal" title="Bolt Golf: par or better">&#9971; Bolt Golf &middot; par or better</div>':''}${payoff}<p>${txt}</p>${last?`<div class="why-card"><b>Why this matters</b><p>${whyMatters(S.ci)}</p></div>`:''}${whyHTML()}${showLearned?learnedHTML(S.ci):''}${nextLine}<div class="bar" style="justify-content:center"><button class="btn" id="nx">${go}</button><button class="btn ghost" id="rt">Play again</button></div>`;
   $('#pan').classList.toggle('big',true);storyOutcome(last,!!actEnd);$('#res').hidden=false;$('#nx').onclick=()=>{stopSay();$('#res').hidden=true;nx()};$('#rt').onclick=()=>{stopSay();$('#res').hidden=true;reset()}
 
   const botRect = bot.getBoundingClientRect();
@@ -1536,7 +1594,9 @@ function initBinaryLab(){
   if(example)example.onclick=()=>{const values={'+':[7,3],'<<':[64,1],'>>':[13,1],'&':[5,3],'|':[5,2],'^':[5,3]};[a.value,b.value]=values[op.value];draw()};
   binaryArabicDraw=draw;draw();
 }
-function lessonCard(L,c){const ex=(!L.boss&&window.TLP_EXPLAIN)?TLP_EXPLAIN.html(c):'';return `${S.li===0?sectionArt(c):''}<span class="hand">${CH[c].n} · ${CH[c].t}</span><span class="diff">${L.df}</span><h2>${L.t}</h2><div class="mis"><b>Mission:</b> ${L.mis}</div>${ex}<p>${L.learn}</p>${binaryLab(c)}<button class="btn ghost sm" id="nar">Narrate lesson</button><ul class="goals" id="goals"></ul>`}
+// Handle lesson card logic.
+function lessonCard(L,c){const gen=!!(L.gen||GENLV);const ex=(!L.boss&&!gen&&window.TLP_EXPLAIN)?TLP_EXPLAIN.html(c):'';const sub=L.genSub!=null?L.genSub:((window.TLP_SEEDED&&TLP_SEEDED.familyNames[L.family])||'Seeded');const hand=gen?`<span class="hand">${L.genLabel||(modeRun?modeRun.title:'Challenge')} · ${sub}</span>`:`<span class="hand">${CH[c].n} · ${CH[c].t}</span>`;return `${S.li===0&&!gen?sectionArt(c):''}${hand}<span class="diff">${L.df}</span><h2>${L.t}</h2><div class="mis"><b>Mission:</b> ${L.mis}</div>${ex}<p>${L.learn}</p>${gen?'':binaryLab(c)}<button class="btn ghost sm" id="nar">Narrate lesson</button><button class="btn ghost sm lesson-expand" id="lessonExpand" type="button" aria-expanded="false">Expand briefing</button><ul class="goals" id="goals"></ul>`}
+// Handle mount lesson logic.
 function mountLesson(c){const f=$('#ex');if(f&&window.TLP_EXPLAIN)TLP_EXPLAIN.mount(f,c);initBinaryLab()}
 // Handle narration label logic.
 function narrationLabel(){const b=$('#nar');if(!b)return;b.textContent=narrating?'Stop narration':'Narrate lesson';b.setAttribute('aria-pressed',narrating?'true':'false');b.classList.toggle('on',narrating)}
@@ -1577,9 +1637,27 @@ $('#reset').onclick=()=>{const resetBtn=$('#reset');if(resetBtn){pulse(resetBtn,
 $('#adminPrev').onclick=openAdminPreview;
 $('#bugOpen').onclick=()=>TLP.openBugReport('Game');
 $('#exit').onclick=()=>{S.run=false;menu()};
-$('#friendsBtn').onclick=()=>{location.href='friends.html'};
-$('#hint').onclick=()=>{if(hardMode()){msg('Hardcore mode has no hints. Trust your own logic.','bad');return}const h=lv().hints,mx=Math.max(1,Math.min(DIFF==='pro'?1:h.length,{g16:99,g710:99,g1112:2,adult:1}[PATH]||99,h.length));if(S.hint<mx){S.hint++;const hintBtn = $('#hint');if(hintBtn){pulse(hintBtn,1.1,200);const rect=hintBtn.getBoundingClientRect();burst(rect.left+rect.width/2,rect.top+rect.height/2,10,['var(--b)','var(--a)','#ffd36a']);ringBurst(rect.left+rect.width/2,rect.top+rect.height/2,'var(--b)',2)}msg(`<b>Hint ${S.hint}/${mx}:</b> ${h[S.hint-1]}`,'hint')}};
-$('#chs').onclick=e=>{const b=e.target.closest('.lb');if(b&&!b.disabled){if(b){pulse(b,1.1,150);const rect=b.getBoundingClientRect();burst(rect.left+rect.width/2,rect.top+rect.height/2,10,['var(--a)','var(--b)','var(--ok)'])}play(+b.dataset.c,+b.dataset.l)}};
+const friendsBtn=$('#friendsBtn');if(friendsBtn)friendsBtn.onclick=()=>{location.href='friends.html'};
+$('#hint').onclick=()=>{if(hardMode()){msg('Hardcore mode has no hints. Trust your own logic.','bad');return}const h=lv().hints,mx=Math.max(1,Math.min(DIFF==='pro'?1:h.length,{g16:99,g710:99,g1112:2,adult:1}[PATH]||99,h.length));if(S.hint<mx){S.hint++;buddySay('Hint taken. No shame in it.','happy');const hintBtn = $('#hint');if(hintBtn){pulse(hintBtn,1.1,200);const rect=hintBtn.getBoundingClientRect();burst(rect.left+rect.width/2,rect.top+rect.height/2,10,['var(--b)','var(--a)','#ffd36a']);ringBurst(rect.left+rect.width/2,rect.top+rect.height/2,'var(--b)',2)}if(modeRun&&modeRun.seedMode){modeRun.rules.hints=(modeRun.rules.hints||0)+1;modeRun.rules.hintsTotal=(modeRun.rules.hintsTotal||0)+1;msg(`<b>Hint ${S.hint}/${mx}:</b> ${h[S.hint-1]} <span class="hint-cost">-${modeRun.rules.hintCost} pts</span>`,'hint')}else msg(`<b>Hint ${S.hint}/${mx}:</b> ${h[S.hint-1]}`,'hint')}};
+// Shows a mission briefing before entering a campaign level.
+function openBriefing(c,l){
+  const L=CH[c]&&CH[c].L[l];
+  const modal=$('#briefModal');
+  if(!L||!modal){if(L)play(c,l);return}
+  $('#briefKicker').textContent=CH[c].n?CH[c].n+' · mission briefing':'Mission briefing';
+  $('#briefTitle').textContent=L.t;
+  $('#briefMeta').innerHTML='<span><small>Chapter</small><b>'+CH[c].t+'</b></span><span><small>Difficulty</small><b>'+(L.df||'Normal')+'</b></span><span><small>Par</small><b>'+(L.par!=null?L.par+' blocks':'--')+'</b></span>';
+  $('#briefObj').innerHTML='<b>Mission:</b> '+L.mis;
+  const blocks=(L.allow||[]).map(t=>'<span class="brief-chip">'+((NAMES&&NAMES[t])||t)+'</span>').join('');
+  $('#briefBlocks').innerHTML=blocks?'<small>Blocks available</small><div>'+blocks+'</div>':'';
+  $('#briefRewards').innerHTML='<span>&#9733; Up to 3 stars</span><span>+'+'XP and combo on a clean solve</span><span>Efficiency bonus at par</span>';
+  modal.hidden=false;
+  const go=$('#briefGo'),cancel=$('#briefCancel');
+  if(go)go.onclick=()=>{modal.hidden=true;play(c,l)};
+  if(cancel)cancel.onclick=()=>{modal.hidden=true};
+}
+{const _bm=$('#briefModal');if(_bm){_bm.addEventListener('click',e=>{if(e.target===_bm)_bm.hidden=true});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!_bm.hidden){e.preventDefault();_bm.hidden=true}})}}
+$('#chs').onclick=e=>{const b=e.target.closest('.lb');if(b&&!b.disabled){if(b){pulse(b,1.1,150);const rect=b.getBoundingClientRect();burst(rect.left+rect.width/2,rect.top+rect.height/2,10,['var(--a)','var(--b)','var(--ok)'])}openBriefing(+b.dataset.c,+b.dataset.l)}};
 $('#name').oninput=e=>{S.name=e.target.value.trim()||'Player';save();hud()};
 const any=(a,f)=>a.some(b=>f(b)||any(kids(b),f));
 const LEARN=(window.TLP_STORY&&TLP_STORY.learnAll())||[];
@@ -1754,6 +1832,8 @@ function vig(){                                                             }
 function taunt(t){tauntT=t;const e=$('#tnt');if(e)e.textContent=t;clearTimeout(tauntX);tauntX=setTimeout(()=>{tauntT='';const e=$('#tnt');if(e)e.textContent=''},4200)}
 const bossBot=(cls,st,id)=>`<div${id?` id="${id}"`:''} class="bb ${cls||''}"${st?` style="${st}"`:''}><i class="ant"></i><i class="ant r"></i><div class="bh2"><i class="eye"></i><i class="eye"></i><i class="mouth"></i></div></div>`;
 const hearts=(n,brk)=>Array.from({length:B.max||3},(_,i)=>i).map(i=>`<span class="h ${i<n?'':(i===n&&brk?'brk':'empty')}"><i>♥</i><i>♥</i></span>`).join('');
+// Handle hud fit logic.
+// Handle cine logic.
 function cine(html,cls){uncine();const c=document.createElement('div');c.id='cine';c.className=cls||'';c.innerHTML=html;document.body.appendChild(c);return c}
 // Handle uncine logic.
 function uncine(){const c=$('#cine');if(c)c.remove()}
@@ -2005,8 +2085,8 @@ function goalFx(){
 }
 // Handle set light logic.
 function setLight(){try{const k=mainSecs().filter(s=>done(s.boss)).length;document.documentElement.style.setProperty('--dim',[.5,.42,.34,.26,.18,0][k])}catch(e){}}
-function chGrid(ids){const o=ids.filter(isOpen),l=ids.filter(c=>!isOpen(c));return (o.length?`<div class="chs">${o.map(chCard).join('')}</div>`:'')+(l.length?`<div class="chs chs-locked">${l.map(chCard).join('')}</div>`:'')}
-function chCard(ci){const c=CH[ci],open=isOpen(ci);return `<div class="card ch ${c.L[0].boss?'bossc ':''}${open?'':'lock'}"><span class="hand">${c.n}${open?'':' · locked'}</span><h3>${c.t}</h3><p>${c.d}</p>${open?`<div class="lvls">${c.L.map((l,li)=>`<button class="lb" data-c="${ci}" data-l="${li}" ${open&&(window.__adminPreview||li===0||S.prog[key(ci,li-1)])?'':'disabled'}>${li+1}. ${l.t}<small>${'★'.repeat(S.prog[key(ci,li)]||0)||l.df}</small></button>`).join('')}</div>`:''}</div>`}
+// Handle ch card logic.
+function chCard(ci){const c=CH[ci],open=isOpen(ci);return `<div class="card ch ${c.L[0].boss?'bossc ':''}${open?'':'lock'}"><span class="hand">${c.n}${open?'':' · locked'}</span><h3>${c.t}</h3><p>${c.d}</p><div class="lvls">${c.L.map((l,li)=>`<button class="lb" data-c="${ci}" data-l="${li}" ${open&&(window.__adminPreview||li===0||S.prog[key(ci,li-1)])?'':'disabled'}>${li+1}. ${l.t}<small>${'★'.repeat(S.prog[key(ci,li)]||0)||l.df}</small></button>`).join('')}</div></div>`}
 
 
 // Handle render streak logic.
@@ -2172,6 +2252,8 @@ function renderDaily(){
 }
 (function(){const el=$('#daily');if(!el)return;el.addEventListener('click',e=>{const b=e.target.closest('[data-claim]');if(b)claimDaily(b.dataset.claim)})})();
 
+// Handle toggle menu logic.
+// Handle mode month logic.
 function modeMonth(){const d=new Date();return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')}
 // ISO week label ("2026-W51") used as the shared Weekly Sprint seed.
 function weeklySeed(){const d=new Date();const t=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate());const day=(new Date(t).getUTCDay()+6)%7;const thu=new Date(t+(3-day)*86400000);const y=thu.getUTCFullYear();const one=new Date(Date.UTC(y,0,4));const wk=1+Math.round(((thu-one)/86400000-3+((one.getUTCDay()+6)%7))/7);return y+'-W'+String(wk).padStart(2,'0')}
@@ -2185,17 +2267,564 @@ function modeShuffle(list,seed){let h=0;for(let i=0;i<seed.length;i++)h=(h*31+se
 function modeCandidates(kind){const all=[];CH.forEach((chapter,c)=>chapter.L.forEach((level,l)=>{if(level.boss||!Array.isArray(level.allow))return;if(kind==='debug'&&!level.start)return;if(kind==='loop'&&!(level.needs||level.allow.includes('rep')||level.allow.includes('while')))return;if(kind==='monthly'&&level.start)return;all.push({c:c,l:l,allow:level.allow.slice()})}));return all}
 // Handle mode levels logic.
 function modeLevels(kind){const month=modeMonth(),items=modeCandidates(kind);return modeShuffle(items,month+':'+kind).slice(0,3)}
-function modeRecordKey(kind){return 'tlp-mode-best:'+kind+':'+modeMonth()+':'+PATH+':'+DIFF}
-function readModeBest(kind){try{return JSON.parse(localStorage.getItem(modeRecordKey(kind))||'null')}catch(e){return null}}
-function renderModeHall(){const defs=[['debug','modeDebug','modeDebugCommands'],['loop','modeLoop','modeLoopCommands'],['monthly','modeMonthly','modeMonthlyCommands']];defs.forEach(([kind,buttonId,commandsId])=>{const button=document.getElementById(buttonId),commands=document.getElementById(commandsId);if(!button)return;button.onclick=()=>startMode(kind,false);const levels=modeLevels(kind),set=[...new Set(levels.flatMap(x=>x.allow))].sort();if(commands)commands.innerHTML=set.slice(0,6).map(x=>'<i>'+((NAMES&&NAMES[x])||x)+'</i>').join('')});const reset=document.getElementById('modeResetLabel');if(reset)reset.textContent='Rotation '+modeMonth()+' UTC';const best=document.getElementById('modeBestLine');if(best){const b=readModeBest('monthly');best.textContent=b?'Monthly Protocol personal best: '+b.points+' points. Best run saved on this device.':'Monthly puzzles rotate for everyone; personal bests and replays are saved on this device.'}}
-function startMode(kind,replay){try{sessionStorage.removeItem('tlp-resume')}catch(e){}const saved=replay?readModeBest(kind):null;const queue=replay&&saved&&Array.isArray(saved.levels)?saved.levels:modeLevels(kind);if(!queue.length){msg('This challenge set is not available yet.','bad');return}modeRun={kind:kind,title:{debug:'Debug Rush',loop:'Loop Lab',monthly:'Monthly Protocol'}[kind]||'Challenge',queue:queue,index:0,points:0,scripts:[],replay:!!replay,saved:saved,returnSpot:{c:S.ci,l:S.li}};showModeStage()}
-function showModeStage(){if(!modeRun)return;const item=modeRun.queue[modeRun.index];S.ci=item.c;S.li=item.l;play(item.c,item.l,true);if(modeRun.replay&&modeRun.saved&&modeRun.saved.scripts&&modeRun.saved.scripts[modeRun.index]){S.script=JSON.parse(JSON.stringify(modeRun.saved.scripts[modeRun.index]));const ids=(function walk(a){return a.flatMap(b=>[b.id,...walk(b.c||[]),...walk(b.e||[])])})(S.script);S.id=Math.max(S.id,...ids,0);render()}}
-function completeModeStage(st,n){if(!modeRun)return;const current=modeRun;current.scripts.push(JSON.parse(JSON.stringify(S.script)));current.points+=Math.max(50,500-n*25+st*50);if(++current.index<current.queue.length){showModeStage();return}if(current.replay){S.ci=current.returnSpot.c;S.li=current.returnSpot.l;modeRun=null;menu();toast('Best-run replay complete. No campaign score changed.');return}const old=readModeBest(current.kind),record={points:current.points,month:modeMonth(),path:PATH,diff:DIFF,levels:current.queue,scripts:current.scripts},newBest=!old||record.points>old.points;if(newBest){try{localStorage.setItem(modeRecordKey(current.kind),JSON.stringify(record))}catch(e){}}const best=readModeBest(current.kind);S.ci=current.returnSpot.c;S.li=current.returnSpot.l;modeRun=null;const replayButton=best&&best.scripts?'<button type="button" id="modeReplayBest">Replay best run</button>':'';$('#pan').innerHTML='<span class="hand">'+current.title+' - '+current.queue.length+' puzzles</span><h2>'+(newBest?'New personal best':'Challenge complete')+'</h2><div class="payoff"><span><small>This run</small><b>'+record.points+' points</b></span><span><small>Personal best</small><b>'+(best?best.points:record.points)+' points</b></span><span><small>Season</small><b>'+modeMonth()+'</b></span></div><p>Every puzzle is solved. Campaign stars, scores, and chapter unlocks were left unchanged.</p><div class="mode-result"><button class="primary" id="modeAgain">Play this mode again</button>'+replayButton+'<button id="modeMap">Chapter map</button></div>';$('#pan').classList.add('big');$('#res').hidden=false;document.getElementById('modeAgain').onclick=()=>{document.getElementById('res').hidden=true;startMode(current.kind,false)};document.getElementById('modeMap').onclick=()=>{document.getElementById('res').hidden=true;menu()};const replay=document.getElementById('modeReplayBest');if(replay)replay.onclick=()=>{document.getElementById('res').hidden=true;startMode(current.kind,true)};renderModeHall()}
-function menu(){if(modeRun){S.ci=modeRun.returnSpot.c;S.li=modeRun.returnSpot.l}modeRun=null;try{sessionStorage.removeItem('tlp-resume')}catch(e){}try{localStorage.removeItem('tlp-bossend'+S.ci)}catch(e){}stopBossClock();stopNarration();stopMissionTimer();document.querySelectorAll('.coach').forEach(x=>x.remove());try{window.TLP_MUSIC&&TLP_MUSIC.setTheme(PATH)}catch(e){};const hudEl=$('#hud');if(hudEl)hudEl.hidden=false;$('#menu').hidden=false;$('#game').hidden=true;window.scrollTo({top:0,left:0,behavior:'instant'});$('#exit').hidden=true;$('#name').value=S.name;delete document.body.dataset.sec;{const how=$('#menu .how');if(how)how.hidden=!!Object.keys(S.prog).length}hud();renderPick();renderModeHall();renderContinue();renderTally();renderStreak();renderDaily();renderStatusStrip();mountAvatarLife();if(window.TLP_PRESENCE)TLP_PRESENCE.setActivity('On the chapter map · '+(PATHS_CFG[PATH]?PATHS_CFG[PATH].n:''));
+// Handle mode record key logic.
+function modeRecordKey(kind,seed){if(kind==='daily')return 'tlp-mode-best:daily:'+(seed||'')+':'+PATH+':'+DIFF;if(kind==='weekly')return 'tlp-mode-best:weekly:'+(seed||weeklySeed())+':'+PATH+':'+DIFF;if(kind==='seed')return 'tlp-mode-best:seed:'+((window.TLP_SEEDED?TLP_SEEDED.normalizeSeed(seed):String(seed||'').toUpperCase()))+':'+PATH+':'+DIFF;if(kind==='bug')return 'tlp-mode-best:bug:'+modeMonth()+':'+PATH+':'+DIFF;return 'tlp-mode-best:'+kind+':'+modeMonth()+':'+PATH+':'+DIFF}
+// Handle read mode best logic.
+function readModeBest(kind,seed){try{return JSON.parse(localStorage.getItem(modeRecordKey(kind,seed))||'null')}catch(e){return null}}
+/* ==== Seeded challenge modes: Daily Protocol, Seed Run, Bug Hunter, Wildcard and Co-op ==== */
+const SEEDED_TITLES={daily:'Daily Protocol',seed:'Seed Run',bug:'Bug Hunter',random:'Wildcard Protocol',coop:'Co-op Protocol',weekly:'Weekly Sprint',duel:'Duel Protocol'};
+const SEEDED_RULES={daily:{count:3,lives:3,timeLimitMs:110000,hintCost:40},seed:{count:5,lives:3,timeLimitMs:100000,hintCost:40},bug:{count:3,lives:3,timeLimitMs:90000,hintCost:40},random:{count:3,lives:3,timeLimitMs:120000,hintCost:40,rewardMult:2},coop:{count:3,lives:4,timeLimitMs:120000,hintCost:20},weekly:{count:3,lives:3,timeLimitMs:120000,hintCost:20},duel:{count:1,lives:3,timeLimitMs:120000,hintCost:20}};
+function isSeededKind(kind){return kind==='daily'||kind==='seed'||kind==='bug'||kind==='random'||kind==='coop'||kind==='weekly'||kind==='duel'}
+function seedEsc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+// Concepts tracked by the mastery map. Each one maps to the block types that
+// practise it, so progress can be summarised without new data.
+const CONCEPTS=[
+  {id:'variables',label:'Variables',types:['set','change'],color:'#60a5fa'},
+  {id:'loops',label:'Loops',types:['rep','while'],color:'#4ade80'},
+  {id:'conditions',label:'If / Else',types:['if'],color:'#fbbf24'},
+  {id:'functions',label:'Functions',types:['def','call'],color:'#c084fc'},
+  {id:'arrays',label:'Arrays',types:['pick'],color:'#fb7185'},
+  {id:'binary',label:'Binary & Bits',types:['bit','base'],color:'#38bdf8'},
+  {id:'text',label:'Text & Types',types:['join','cast'],color:'#f472b6'},
+  {id:'input',label:'Input & Output',types:['ask','say'],color:'#34d399'}
+];
+// Sums available stars per concept from campaign progress.
+function conceptStats(){
+  const stats={};
+  CONCEPTS.forEach(cp=>{stats[cp.id]={total:0,stars:0}});
+  CH.forEach((chapter,c)=>chapter.L.forEach((level,l)=>{
+    if(level.boss||!Array.isArray(level.allow))return;
+    const st=S.prog[key(c,l)]||0;
+    CONCEPTS.forEach(cp=>{
+      if(cp.types.some(t=>level.allow.includes(t))){stats[cp.id].total++;stats[cp.id].stars+=st}
+    });
+  }));
+  return stats;
+}
+function seededMult(streak){return 1+Math.min(Math.max((streak||1)-1,0),4)*0.25}
+function seededFmtMult(m){return 'x'+(Math.round(m*100)/100)}
+function seededShareLink(kind,seed){try{const u=new URL(location.href);u.search='';u.hash='';if(kind==='daily'){u.searchParams.set('mode','daily')}else if(kind==='weekly'){u.searchParams.set('mode','weekly')}else if(kind==='coop'){u.searchParams.set('coop','1');u.searchParams.set('seed',seed)}else if(kind==='random'){u.searchParams.set('mode','random')}else if(kind==='duel'){u.searchParams.set('mode','duel')}else{u.searchParams.set('seed',seed);if(kind==='bug')u.searchParams.set('mode','bug')}return u.toString()}catch(e){return location.href}}
+let _toastTimer=null;
+function toast(t){try{showToast(t,'ok','OK');if(_toastTimer)clearTimeout(_toastTimer);_toastTimer=setTimeout(hideToast,3200)}catch(e){}}
+function modeShareText(data){const kind=data.kind,seed=data.seed,mult=seededMult(data.maxStreak||1);const lines=['The Lost Protocol - '+SEEDED_TITLES[kind]+' ('+seed+')','Score '+data.points+' - '+data.cleared+'/'+data.total+' stages'+(mult>1?' - best streak '+seededFmtMult(mult):''),(kind==='daily'?('Daily seed '+seed+' - '):'')+seededShareLink(kind,seed)];return lines.join('\n')}
+function copyText(text,okMsg){const done=()=>{if(okMsg)toast(okMsg)};const fallback=()=>{try{const ta=document.createElement('textarea');ta.value=text;ta.style.cssText='position:fixed;left:-9999px;top:0;opacity:0';document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();done()}catch(e){toast('Copy failed. Select the text and copy it manually.')}};if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done).catch(fallback)}else fallback()}
+// Renders the compact HUD strip shown above the game during seeded challenge runs.
+function renderModeBar(){
+  const bar=$('#modeBar');if(!bar)return;
+  if(!modeRun||!modeRun.seedMode||!$('#game')||$('#game').hidden){bar.hidden=true;bar.innerHTML='';return}
+  const R=modeRun.rules,total=modeRun.queue.length,cur=modeRun.index+1,co=modeRun.coop||modeRun.duel||null;
+  const hearts=Array.from({length:R.maxLives},function(_,i){return '<i class="'+(i<R.lives?'on':'off')+'" aria-hidden="true">&#9829;</i>'}).join('');
+  const mult=seededMult(Math.max(1,R.streak||0));
+  const icon={daily:'&#9788;',seed:'&#9881;',bug:'&#128027;',random:'&#127922;',coop:'&#129309;',weekly:'&#127937;',duel:'&#9876;'}[modeRun.kind]||'&#9733;';
+  const x2=modeRun.kind==='random'?'<span class="mb-x2" title="Wildcard stages pay double">x2 reward</span>':'';
+  const mod=modeRun.modifier?'<span class="mb-mod" title="'+seedEsc(modeRun.modifier.name+': '+modeRun.modifier.desc)+'">'+modeRun.modifier.icon+' '+modeRun.modifier.name+'</span>':'';
+  const mid=co
+    ? '<span class="mb-stage">'+(modeRun.duel?'Puzzle':'Round')+' <b>'+cur+'</b> / '+total+'</span><span class="mb-lives" aria-label="'+R.lives+' of '+R.maxLives+(modeRun.coop?' team lives':' lives')+' left">'+hearts+'</span><span class="mb-coop">'+co.players.map(function(p,i){return '<span class="mb-player'+(i===co.active?' on':'')+'" title="'+seedEsc(p)+'\'s turn"><b>'+seedEsc(p)+'</b><small>'+co.scores[i]+'</small></span>'}).join('')+'</span>'
+    : '<span class="mb-stage">Stage <b>'+cur+'</b> / '+total+'</span><span class="mb-lives" aria-label="'+R.lives+' of '+R.maxLives+' lives left">'+hearts+'</span><span class="mb-streak'+(R.streak>1?' hot':'')+'">Streak <b>'+(R.streak||0)+'</b> &middot; <b>'+seededFmtMult(mult)+'</b></span>';
+  bar.hidden=false;
+  bar.innerHTML='<div class="mb-left"><span class="mb-badge mb-'+modeRun.kind+'">'+icon+' '+modeRun.title+'</span><span class="mb-seed"><small>seed</small><b>'+modeRun.seed+'</b><button type="button" class="mb-copy" id="mbCopy" title="Copy seed">Copy</button></span></div>'+
+    '<div class="mb-mid">'+mid+'</div>'+
+    '<div class="mb-right">'+mod+x2+'<span class="mb-pts">'+modeRun.points+' pts</span><button type="button" class="mb-share" id="mbShare">Share</button></div>';
+  const cp=bar.querySelector('#mbCopy');if(cp)cp.onclick=function(){if(modeRun)copyText(modeRun.seed,'Seed copied: '+modeRun.seed)};
+  const sh=bar.querySelector('#mbShare');if(sh)sh.onclick=shareSeededRun;
+}
+function shareSeededRun(){if(!modeRun||!modeRun.seedMode)return;const R=modeRun.rules;const data={kind:modeRun.kind,seed:modeRun.seed,points:modeRun.points,cleared:modeRun.index,total:modeRun.queue.length,maxStreak:R.maxStreak||0};copyText(modeShareText(data),'Score and link copied. Challenge a friend!')}
+// Removes one life in a seeded run and returns a short note to append to the message.
+function seededLoseLife(){
+  if(!modeRun||!modeRun.seedMode||modeRun.over)return '';
+  const R=modeRun.rules;R.lives=Math.max(0,(R.lives||0)-1);R.streak=0;R.misses=(R.misses||0)+1;
+  breakCombo();
+  const bar=$('#modeBar');if(bar){bar.classList.remove('mb-hit');void bar.offsetWidth;bar.classList.add('mb-hit')}
+  renderModeBar();
+  if(R.lives<=0){const current=modeRun;current.over=true;S.run=false;stopMissionTimer();setTimeout(function(){if(modeRun===current)endSeededRun(false)},1200);return ' <b>No lives left.</b> Run over.'}
+  return ' <b>-1 life</b> ('+R.lives+' left). Streak reset.';
+}
+// Handles a stage timer reaching zero during a seeded run.
+function modeStageTimeout(){
+  if(!modeRun||!modeRun.seedMode||modeRun.over)return;
+  S.run=false;const btn=$('#run');if(btn)btn.disabled=false;
+  const note=seededLoseLife();
+  if(!modeRun||modeRun.over){msg('<b>Time ran out!</b>'+note,'bad');return}
+  reset(true);S.hint=0;modeRun.rules.hints=0;
+  msg('<b>Time ran out!</b>'+note+' Fresh timer started - keep going.','bad');
+  renderModeBar();
+  startMissionTimer(modeRun.rules.timeLimitMs);
+  startGhost();
+}
+// Scores a solved seeded stage, advancing streak and showing stage feedback.
+function completeSeededStage(st,n){
+  const current=modeRun;if(!current||!current.seedMode||current.stageLock)return;
+  current.stageLock=true;
+  const R=current.rules,item=current.queue[current.index],L=item.gen;
+  const timeLeft=Math.max(0,Number(S.missionTimeLeft)||0);
+  const timeBonus=Math.min(150,Math.round(timeLeft/1000)*2);
+  R.streak=(R.streak||0)+1;R.maxStreak=Math.max(R.maxStreak||0,R.streak);
+  const mult=seededMult(R.streak);
+  const hints=R.hints||0;
+  const base=Math.max(50,500-n*25+st*50);
+  const rewardMult=current.kind==='random'?2:1;
+  const earned=Math.max(20,Math.round((base+timeBonus-hints*R.hintCost)*mult))*rewardMult;
+  const elapsed=current.stageT0?Date.now()-current.stageT0:0;
+  R.totalTimeMs=(R.totalTimeMs||0)+elapsed;
+  const player=current.coop?current.coop.players[current.coop.active]:current.duel?current.duel.players[current.duel.active]:'';
+  if(current.coop){current.coop.scores[current.coop.active]=(current.coop.scores[current.coop.active]||0)+earned;current.coop.rounds=(current.coop.rounds||0)+1}
+  current.points+=earned;
+  gamerOnWin(st,{blocks:n,par:L.par,hints:hints,mode:true});
+  current.scripts.push(JSON.parse(JSON.stringify(S.script)));
+  current.stageLog.push({family:L.genSub||L.family,title:L.t,player:player,stars:st,blocks:n,points:earned,hints:hints,timeLeft:timeLeft,streak:R.streak,mult:mult,fixNote:L.fixNote||''});
+  const bugNote=(current.kind==='bug'&&L.fixNote)?' Rival\'s bug: '+L.fixNote:'';
+  const ghostNote=ghostMs?(' '+(elapsed<ghostMs?'You beat the ghost by '+Math.max(1,Math.round((ghostMs-elapsed)/1000))+'s!':'The ghost was '+Math.max(1,Math.round((elapsed-ghostMs)/1000))+'s faster.')):'';
+  stopMissionTimer();
+  stopGhost();
+  try{confetti()}catch(e){}
+  msg('<b>'+(player?seedEsc(player)+' cleared the round!':'Stage '+(current.index+1)+' cleared!')+'</b> +'+earned+' pts &middot; '+n+' blocks'+(rewardMult>1?' &middot; x2 wildcard bonus':'')+(player?' &middot; '+seedEsc(player)+'\'s round':'')+' &middot; streak '+R.streak+' ('+seededFmtMult(mult)+')'+(hints?' &middot; '+hints+' hint'+(hints>1?'s':'')+' used':'')+'.'+bugNote+ghostNote,'good');
+  if(current.duel){
+    const du=current.duel;
+    du.scores[du.active]=earned;
+    if(du.active===0){
+      du.active=1;current.rules.lives=current.rules.maxLives;current.rules.streak=0;
+      renderModeBar();
+      setTimeout(function(){if(modeRun===current){current.stageLock=false;showModeStage()}},1600);
+      return;
+    }
+    current.index++;
+    renderModeBar();
+    setTimeout(function(){if(modeRun===current)endSeededRun(true)},1600);
+    return;
+  }
+  current.index++;
+  renderModeBar();
+  setTimeout(function(){if(modeRun!==current)return;if(current.index<current.queue.length)showModeStage();else endSeededRun(true)},1800);
+}
+// Ends a seeded run, saves the personal best, and shows the result modal.
+function endSeededRun(completed){
+  const current=modeRun;if(!current||!current.seedMode)return;
+  stopMissionTimer();S.run=false;
+  const R=current.rules,total=current.queue.length;
+  const cleared=completed?total:current.index;
+  const durationMs=(R.totalTimeMs||0)+(completed?0:(current.stageT0?Date.now()-current.stageT0:0));
+  current.over=true;
+  const record={kind:current.kind,seed:current.seed,points:current.points,cleared:cleared,total:total,completed:!!completed,maxStreak:R.maxStreak||0,misses:R.misses||0,hintsUsed:R.hintsTotal||0,durationMs:durationMs,path:PATH,diff:DIFF,month:modeMonth(),date:new Date().toISOString().slice(0,10),stages:current.stageLog,scripts:current.scripts,blocksUsed:current.stageLog.reduce(function(sum,s){return sum+(s.blocks||0)},0),fewestStageBlocks:current.stageLog.reduce(function(m,s){return m==null?s.blocks:(s.blocks<m?s.blocks:m)},null),ts:Date.now()};
+  const old=readModeBest(current.kind,current.seed);
+  const better=(record.points>0||record.cleared>0||record.completed)&&(!old||record.points>old.points||(record.points===old.points&&record.completed&&!old.completed));
+  if(better){try{localStorage.setItem(modeRecordKey(current.kind,current.seed),JSON.stringify(record))}catch(e){}}
+  const best=readModeBest(current.kind,current.seed)||record;
+  const kind=current.kind,seed=current.seed,titleTxt=current.title;
+  let weeklyRows='';
+  if(kind==='weekly'){
+    const board=readWeeklyBoard(seed);
+    board.push({points:record.points,time:durationMs,blocks:record.blocksUsed||0,completed:!!completed,date:record.date});
+    board.sort(function(a,b){return (b.completed?1:0)-(a.completed?1:0)||a.time-b.time||a.blocks-b.blocks});
+    const top=board.slice(0,5);
+    writeWeeklyBoard(seed,top);
+    weeklyRows='<div class="weekly-board"><b>This week\'s local board</b>'+top.map(function(x,i){return '<div class="wb-row'+(x.time===durationMs?' me':'')+'"><span>#'+(i+1)+'</span><b>'+fmtDuration(x.time)+'</b><small>'+x.blocks+' blocks</small></div>'}).join('')+'</div>';
+  }
+  menu();
+  const secs=Math.max(1,Math.round(durationMs/1000));
+  const timeTxt=Math.floor(secs/60)+'m '+String(secs%60).padStart(2,'0')+'s';
+  const mult=seededMult(record.maxStreak||1);
+  const co=current.coop||null;
+  const du=current.duel||null;
+  const topScore=co?Math.max(co.scores[0],co.scores[1]):du?Math.max(du.scores[0],du.scores[1]):0;
+  const title=kind==='weekly'?(completed?'Weekly sprint complete!':'Run over'):kind==='duel'?(completed?(du.scores[0]===du.scores[1]?'Perfect tie!':(du.scores[0]>du.scores[1]?du.players[0]:du.players[1])+' wins!'):'Run over'):kind==='coop'?(completed?(co&&co.scores[0]===co.scores[1]?'Perfect tie!':'Co-op complete!'):'Run over'):(completed?(better?'New personal best!':(kind==='daily'&&old&&old.completed?'Daily complete again':'Run complete!')):'Run over');
+  const sub=kind==='duel'?(completed?'Both players faced the same puzzle. Campaign stars, scores and chapter unlocks were left unchanged.':'The duel ended early. Try again for a full comparison.'):kind==='coop'?(completed?'All rounds cleared together. Campaign stars, scores and chapter unlocks were left unchanged.':'You ran out of shared hearts. Try again - you make a great team.'):(completed?'Every stage cleared. Campaign stars, scores and chapter unlocks were left unchanged.':'You ran out of lives. The score you reached is kept as your personal best if it beat your record.');
+  const stageRows=record.stages.map(function(s,i){return '<li><span>'+(i+1)+'. '+(s.player?seedEsc(s.player)+' &middot; ':'')+((window.TLP_SEEDED&&TLP_SEEDED.familyNames[s.family])||s.family)+(s.blocks?' &middot; '+s.blocks+' blocks':'')+'</span><b>+'+s.points+' pts</b></li>'}).join('');
+  const duelLead=du?(du.scores[0]===du.scores[1]?-1:(du.scores[0]>du.scores[1]?0:1)):-1;
+  const duelPayoff=du?'<div class="payoff seeded-payoff coop-payoff">'+du.players.map(function(p,i){return '<span'+(i===duelLead?' class="lead"':'')+'><small>'+seedEsc(p)+'</small><b>'+du.scores[i]+' points</b></span>'}).join('')+'<span><small>Puzzle</small><b>1 / 1</b></span><span><small>Time</small><b>'+timeTxt+'</b></span></div>':'';
+  const payoff=co
+    ? '<div class="payoff seeded-payoff coop-payoff">'+co.players.map(function(p,i){return '<span'+(co.scores[i]===topScore?' class="lead"':'')+'><small>'+seedEsc(p)+'</small><b>'+co.scores[i]+' points</b></span>'}).join('')+'<span><small>Rounds</small><b>'+cleared+' / '+total+'</b></span><span><small>Time</small><b>'+timeTxt+'</b></span><span><small>Hints used</small><b>'+record.hintsUsed+'</b></span></div>'
+    : du ? duelPayoff
+    : '<div class="payoff seeded-payoff"><span><small>This run</small><b>'+record.points+' points</b></span><span><small>Stages cleared</small><b>'+cleared+' / '+total+'</b></span><span><small>Best streak</small><b>'+seededFmtMult(mult)+'</b></span><span><small>Time</small><b>'+timeTxt+'</b></span><span><small>Hints used</small><b>'+record.hintsUsed+'</b></span><span><small>Blocks used</small><b>'+record.blocksUsed+'</b></span><span><small>Personal best</small><b>'+(best?best.points:record.points)+' pts</b></span></div>';
+  $('#pan').innerHTML='<span class="hand">'+titleTxt+' &middot; '+seed+'</span><h2>'+title+'</h2>'+
+    payoff+
+    (stageRows?'<ul class="seeded-stages">'+stageRows+'</ul>':'')+weeklyRows+
+    '<p>'+sub+'</p>'+
+    '<div class="mode-result"><button class="primary" id="srAgain">'+(kind==='coop'?'Rematch':kind==='duel'?'Rematch':kind==='weekly'?'Replay this week':kind==='random'?'New wildcard run':kind==='bug'?'New Bug Hunter run':kind==='seed'?'Replay this seed':'Try again today')+'</button><button type="button" id="srShare">Copy result</button><button type="button" id="srSeed">Copy seed</button><button type="button" id="srMap">Chapter map</button></div>';
+  $('#pan').classList.add('big');$('#res').hidden=false;
+  const again=document.getElementById('srAgain');if(again)again.onclick=function(){$('#res').hidden=true;if(kind==='coop')startMode('coop',false,seed,{partner:co?co.players[1]:'A friend'});else if(kind==='duel')startMode('duel',false,seed);else startMode(kind,false,(kind==='bug'||kind==='random'||kind==='weekly')?null:seed)};
+  const share=document.getElementById('srShare');if(share)share.onclick=function(){copyText(modeShareText(record),'Result copied to clipboard.');share.textContent='Copied!';setTimeout(function(){if(share)share.textContent='Copy result'},1500)};
+  const cs=document.getElementById('srSeed');if(cs)cs.onclick=function(){copyText(seed,'Seed copied: '+seed);cs.textContent='Copied!';setTimeout(function(){if(cs)cs.textContent='Copy seed'},1500)};
+  const map=document.getElementById('srMap');if(map)map.onclick=function(){$('#res').hidden=true};
+}
+// Seed entry modal for Seed Run.
+function openSeedModal(){const m=$('#seedModal'),inp=$('#seedInput');if(!m||!inp)return;let last='';try{last=localStorage.getItem('tlp-seed-last')||''}catch(e){}inp.value=(window.TLP_SEEDED&&TLP_SEEDED.normalizeSeed(last))||'';if(!inp.value&&window.TLP_SEEDED)inp.value=TLP_SEEDED.randomSeed();m.hidden=false;setTimeout(function(){inp.focus();inp.select()},40)}
+function closeSeedModal(){const m=$('#seedModal');if(m)m.hidden=true}
+function submitSeedModal(){const inp=$('#seedInput');let seed=inp?String(inp.value||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12):'';if(!seed&&window.TLP_SEEDED)seed=TLP_SEEDED.randomSeed();closeSeedModal();if(seed)startMode('seed',false,seed)}
+/* ==== Wildcard and co-op helpers ==== */
+// Deep clone that keeps functions (levels can carry rule callbacks).
+function cloneLevel(x){if(Array.isArray(x))return x.map(cloneLevel);if(x&&typeof x==='object'){const o={};for(const k in x)o[k]=cloneLevel(x[k]);return o}return x}
+// Every playable (non-boss) campaign mission, locked or not.
+function wildcardPool(){const pool=[];CH.forEach(function(chapter,c){chapter.L.forEach(function(level,l){if(level.boss||!Array.isArray(level.allow))return;pool.push({c:c,l:l})})});return pool}
+// Builds random stages from the whole game, reusing campaign level data
+// without ever touching CH or the player's progress.
+function buildWildcardQueue(seed,count){
+  const all=modeShuffle(wildcardPool(),'wild:'+seed);
+  const stats=conceptStats();
+  const masteryOf=cp=>{const s=stats[cp.id];return s&&s.total?s.stars/(s.total*3):0};
+  const needs=it=>{const L=CH[it.c].L[it.l];return CONCEPTS.some(cp=>cp.types.some(t=>(L.allow||[]).includes(t))&&masteryOf(cp)<.5)};
+  const weak=all.filter(needs),strong=all.filter(x=>!needs(x));
+  const n=count||3,wantWeak=Math.max(1,Math.min(2,n-1)),picked=[];
+  for(let i=0;i<wantWeak&&i<weak.length;i++)picked.push(weak[i]);
+  for(let i=0;picked.length<n&&i<strong.length;i++)picked.push(strong[i]);
+  for(let i=0;picked.length<n&&i<weak.length;i++)if(picked.indexOf(weak[i])<0)picked.push(weak[i]);
+  return picked.map(function(it){
+    const L=cloneLevel(CH[it.c].L[it.l]);
+    L.gen=true;L.wild=true;L.genLabel='Wildcard Protocol';L.genSub=CH[it.c].t;L.family='wildcard';
+    return {seedMode:true,gen:L,timeLimitMs:SEEDED_RULES.random.timeLimitMs,c:it.c,l:it.l};
+  });
+}
+// Optional twists applied to Wildcard runs. One is picked deterministically
+// from the run seed so a shared seed always plays the same way.
+const CODE_MODS=[
+  {id:'fog',name:'Fog of War',icon:'&#127787;',desc:'Cells you have not visited fade away.'},
+  {id:'budget',name:'Block Budget',icon:'&#128290;',desc:'You must solve it within par blocks.'},
+  {id:'bomb',name:'Time Bomb',icon:'&#128163;',desc:'The timer is much shorter.'},
+  {id:'mirror',name:'Mirror Palette',icon:'&#127912;',desc:'The block palette is reversed.'}
+];
+function hashStr(s){s=String(s);let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;return h}
+function pickModifier(seed){return CODE_MODS[hashStr('mod:'+seed)%CODE_MODS.length]}
+/* ==== Ghost racing ==== */
+// Races the pace of your best run on the same seed: a translucent robot moves
+// toward the goal over the time your best attempt took on this stage.
+let ghostTimer=null,ghostMs=0,ghostT0=0;
+function stopGhost(){
+  if(ghostTimer){clearInterval(ghostTimer);ghostTimer=null}
+  const g=document.getElementById('ghost');if(g)g.remove();
+}
+function startGhost(){
+  stopGhost();
+  ghostMs=0;
+  if(!modeRun||modeRun.coop||modeRun.duel)return;
+  if(['daily','seed','bug','weekly'].indexOf(modeRun.kind)<0)return;
+  const best=readModeBest(modeRun.kind,modeRun.seed);
+  const st=best&&best.stages&&best.stages[modeRun.index];
+  const goal=lv().goal;
+  if(!st||goal==null||goal<=0)return;
+  const limit=(SEEDED_RULES[modeRun.kind]||{}).timeLimitMs||120000;
+  ghostMs=Math.max(4000,limit-(Number(st.timeLeft)||0));
+  const trackEl=$('#track');if(!trackEl)return;
+  const g=document.createElement('div');
+  g.id='ghost';g.className='ghost';g.setAttribute('aria-hidden','true');
+  g.innerHTML='<div class="bd"></div>';
+  trackEl.appendChild(g);
+  ghostT0=Date.now();
+  g.style.setProperty('--gp','0');
+  ghostTimer=setInterval(function(){
+    const k=Math.min(1,(Date.now()-ghostT0)/ghostMs);
+    g.style.setProperty('--gp',(k*goal).toFixed(2));
+    if(k>=1){clearInterval(ghostTimer);ghostTimer=null}
+  },120);
+}
+// Shows the pass-the-device overlay before a co-op round and starts its timer
+// only when the active player says they are ready.
+function prepareCoopStage(){
+  const co=modeRun&&modeRun.coop;if(!co)return;
+  co.active=modeRun.index%co.players.length;
+  renderModeBar();
+  const ov=$('#coopPass');
+  if(!ov){modeRun.stageT0=Date.now();startMissionTimer(modeRun.rules.timeLimitMs);return}
+  const p=co.players[co.active];
+  const kick=$('#cpKicker');if(kick)kick.textContent='Co-op Protocol';
+  $('#cpPlayers').innerHTML=co.players.map(function(n,i){return '<span class="cp-player'+(i===co.active?' on':'')+'"><b>'+seedEsc(n)+'</b><small>'+co.scores[i]+' pts</small></span>'}).join('<span class="cp-vs" aria-hidden="true">&#8652;</span>');
+  $('#cpTitle').innerHTML=(modeRun.index?'Pass to ':'')+'<em>'+seedEsc(p)+'</em>'+(modeRun.index?'':' starts!');
+  $('#cpSub').textContent=modeRun.index?('Hand the device to '+p+'. Round '+(modeRun.index+1)+' of '+modeRun.queue.length+' - you share the hearts, so help each other.'):('Round 1 of '+modeRun.queue.length+'. You share the hearts and take turns. Have fun!');
+  ov.hidden=false;
+  const btn=$('#cpReady');
+  if(btn){btn.textContent=modeRun.index?"I'm "+p+" - ready":"Let's go";btn.onclick=function(){ov.hidden=true;modeRun.stageT0=Date.now();startMissionTimer(modeRun.rules.timeLimitMs)}}
+}
+// Same pass-the-device card, but for a 1v1 duel on the identical puzzle.
+function prepareDuelStage(){
+  const du=modeRun&&modeRun.duel;if(!du)return;
+  renderModeBar();
+  const ov=$('#coopPass');
+  if(!ov){modeRun.stageT0=Date.now();startMissionTimer(modeRun.rules.timeLimitMs);return}
+  const p=du.players[du.active];
+  const kick=$('#cpKicker');if(kick)kick.textContent='Duel Protocol';
+  $('#cpPlayers').innerHTML=du.players.map(function(n,i){return '<span class="cp-player'+(i===du.active?' on':'')+'"><b>'+seedEsc(n)+'</b><small>'+du.scores[i]+' pts</small></span>'}).join('<span class="cp-vs" aria-hidden="true">&#9876;</span>');
+  $('#cpTitle').innerHTML='<em>'+seedEsc(p)+'</em>, your turn!';
+  $('#cpSub').textContent='Same puzzle, same rules. Player 1 plays first, then Player 2 gets a fresh timer and fresh hearts. Highest score wins.';
+  ov.hidden=false;
+  const btn=$('#cpReady');
+  if(btn){btn.textContent="I'm "+p+" - ready";btn.onclick=function(){ov.hidden=true;modeRun.stageT0=Date.now();startMissionTimer(modeRun.rules.timeLimitMs)}}
+}
+// First-run tutorial for Wildcard. Everything is explained before playing.
+function maybeWildTutorial(){
+  let seen=false;try{seen=!!localStorage.getItem('tlp-wild-seen')}catch(e){}
+  const modal=$('#modeTut');if(seen||!modal)return;
+  const steps=[
+    ['&#127922;','Any mission','A random mission from anywhere in the game can appear - even one you have not unlocked yet.'],
+    ['&#10024;','Double reward','Every Wildcard stage pays x2 points. Streaks stack on top of that.'],
+    ['&#128737;','Your progress is safe','Stars, unlocks and your campaign record never change from a Wildcard run.']
+  ];
+  $('#tutTitle').textContent='Wildcard Protocol';
+  $('#tutKicker').textContent='Quick tutorial';
+  $('#tutSteps').innerHTML=steps.map(function(s,i){return '<div class="tut-step" style="--i:'+i+'"><span class="tut-ico" aria-hidden="true">'+s[0]+'</span><div><b>'+s[1]+'</b><p>'+s[2]+'</p></div></div>'}).join('');
+  modal.hidden=false;
+  const dismiss=function(){modal.hidden=true;try{localStorage.setItem('tlp-wild-seen','1')}catch(e){}};
+  const go=$('#tutGo');if(go)go.onclick=dismiss;
+  const close=$('#tutClose');if(close)close.onclick=dismiss;
+}
+/* ==== Time-travel debugger UI ==== */
+let ttIndex=0,ttTimer=null,ttResumeTimer=false;
+function ttEsc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function ttStopPlay(){if(ttTimer){clearInterval(ttTimer);ttTimer=null}const b=$('#ttPlay');if(b)b.innerHTML='&#9654; Play'}
+function ttClose(){ttStopPlay();const modal=$('#ttModal');if(modal)modal.hidden=true;$$('.blk.tt-hi').forEach(function(x){x.classList.remove('tt-hi')});if(ttResumeTimer){ttResumeTimer=false;if(modeRun&&modeRun.seedMode&&!modeRun.over&&S.missionTimeLeft>0&&!missionTimerInterval)startMissionTimer(S.missionTimeLeft)}}
+function ttOpen(){
+  const modal=$('#ttModal'),body=$('#ttBody');if(!modal||!body)return;
+  if(S.run){toast('Wait for the current run to finish, then open Time-travel.');return}
+  ttIndex=0;ttStopPlay();
+  const tr=lastTrace||[];
+  if(!tr.length){
+    body.innerHTML='<div class="tt-empty"><b>No trace to replay yet.</b><p>Press <b>Run</b> once. After the robot moves, open Time-travel to scrub through every block step by step, inspect the memory boxes and see exactly where it went wrong.</p></div>';
+  }else{
+    if(modeRun&&modeRun.seedMode&&missionTimerInterval){ttResumeTimer=true;clearInterval(missionTimerInterval);missionTimerInterval=null}
+    const max=tr.length-1,hasErr=tr.some(function(s){return !!s.err});
+    body.innerHTML='<div class="tt-scene"><div class="tt-track" id="ttTrack" aria-hidden="true">'+
+      Array.from({length:9},function(_,i){return '<i data-c="'+i+'"></i>'}).join('')+
+      '<div class="tt-chip" id="ttChip"><span>&#10022;</span></div><div class="tt-bot" id="ttBot"><div class="bd"></div></div></div>'+
+      '<div class="tt-side"><div class="tt-label">Robot says</div><div class="tt-said" id="ttSaid"></div><div class="tt-label">Memory boxes</div><div class="tt-mem" id="ttMem"></div></div></div>'+
+      '<div class="tt-info" id="ttInfo"></div>'+
+      '<div class="tt-controls"><button type="button" id="ttPrev" class="tt-btn">&#9664; Prev</button><button type="button" id="ttPlay" class="tt-btn primary">&#9654; Play</button><button type="button" id="ttNext" class="tt-btn">Next &#9654;</button></div>'+
+      '<label class="tt-slider"><span>Step <b id="ttStepNo">1</b> / '+tr.length+'</span><input type="range" id="ttRange" min="0" max="'+max+'" value="0" step="1"></label>'+
+      '<div class="tt-legend"><span><i class="tt-dot ok"></i>State after each block</span>'+(hasErr?'<span><i class="tt-dot bad"></i>Error stop</span><button type="button" class="tt-jump" id="ttJumpErr">Jump to error</button>':'')+'</div>';
+    const prev=$('#ttPrev'),next=$('#ttNext'),play=$('#ttPlay'),range=$('#ttRange');
+    if(prev)prev.onclick=function(){ttStopPlay();ttIndex=Math.max(0,ttIndex-1);ttRender()};
+    if(next)next.onclick=function(){ttStopPlay();ttIndex=Math.min(tr.length-1,ttIndex+1);ttRender()};
+    if(play)play.onclick=ttTogglePlay;
+    if(range)range.oninput=function(){ttStopPlay();ttIndex=Math.min(tr.length-1,Math.max(0,Number(range.value)||0));ttRender()};
+    const jmp=$('#ttJumpErr');if(jmp)jmp.onclick=function(){ttStopPlay();const ix=tr.findIndex(function(s){return !!s.err});if(ix>=0){ttIndex=ix;ttRender()}};
+    ttRender();
+  }
+  modal.hidden=false;
+}
+function ttTogglePlay(){
+  const tr=lastTrace||[];if(!tr.length)return;
+  if(ttTimer){ttStopPlay();return}
+  if(ttIndex>=tr.length-1)ttIndex=0;
+  const b=$('#ttPlay');if(b)b.innerHTML='&#10074;&#10074; Pause';
+  ttRender();
+  ttTimer=setInterval(function(){if(ttIndex>=tr.length-1){ttStopPlay();return}ttIndex++;ttRender()},850);
+}
+function ttRender(){
+  const tr=lastTrace||[],s=tr[ttIndex];if(!s)return;
+  const trackEl=$('#ttTrack');if(!trackEl)return;
+  trackEl.style.setProperty('--tt-p',s.pos);
+  trackEl.querySelectorAll('i').forEach(function(el){const c=Number(el.dataset.c);el.classList.toggle('vis',c>=0&&c<=s.pos)});
+  const goal=(s.goal==null||s.goal<0)?-1:s.goal;trackEl.style.setProperty('--tt-g',goal);trackEl.classList.toggle('no-chip',goal<0);
+  const saidEl=$('#ttSaid');if(saidEl){if(s.said==null||s.said===''){saidEl.textContent='(silent)';saidEl.classList.add('quiet')}else{saidEl.textContent=s.said;saidEl.classList.remove('quiet')}}
+  const memEl=$('#ttMem');if(memEl){const prev=ttIndex>0?tr[ttIndex-1]:null;const prevEnv=prev&&prev.test===s.test?prev.env:null;const keys=Object.keys(s.env||{});if(!keys.length){memEl.innerHTML='<span class="tt-muted">No variables in this mission.</span>'}else{memEl.innerHTML=keys.map(function(k){const changed=prevEnv&&String(prevEnv[k])!==String(s.env[k]);return '<div class="tt-box'+(changed?' chg':'')+'"><small>'+ttEsc(k)+'</small><b>'+ttEsc(s.env[k])+'</b></div>'}).join('')}}
+  $$('.blk.tt-hi').forEach(function(x){x.classList.remove('tt-hi')});
+  if(s.b!=null&&s.b!==undefined){const blkEl=document.querySelector('.blk[data-id="'+s.b+'"]');if(blkEl)blkEl.classList.add('tt-hi')}
+  const infoEl=$('#ttInfo');if(infoEl){const err=s.err?'<span class="tt-err">'+ttEsc(s.err)+'</span>':'';infoEl.innerHTML='<span class="tt-step">Step '+(ttIndex+1)+' / '+tr.length+'</span><span class="tt-test">Test '+(s.test+1)+'</span><b>'+(s.t==='start'?'Start of test':s.t==='error'?'Error':'After: '+ttEsc(s.d||s.t))+'</b> '+err}
+  const stepNo=$('#ttStepNo');if(stepNo)stepNo.textContent=String(ttIndex+1);
+  const range=$('#ttRange');if(range&&Number(range.value)!==ttIndex)range.value=String(ttIndex);
+}
+// Wires the seed-entry modal and the Time-travel debugger.
+(function(){
+  const ttM=$('#ttModal');if(ttM)ttM.addEventListener('click',function(e){if(e.target===ttM)ttClose()});
+  const ttC=$('#ttClose');if(ttC)ttC.onclick=ttClose;
+  const ttO=$('#ttOpen');if(ttO)ttO.onclick=ttOpen;
+  document.addEventListener('keydown',function(e){const m=$('#ttModal');if(!m||m.hidden)return;const tag=(document.activeElement&&document.activeElement.tagName)||'';if(e.key==='Escape'){e.preventDefault();ttClose()}else if(e.key==='ArrowLeft'){e.preventDefault();ttStopPlay();ttIndex=Math.max(0,ttIndex-1);ttRender()}else if(e.key==='ArrowRight'){e.preventDefault();ttStopPlay();ttIndex=Math.min(Math.max(0,(lastTrace||[]).length-1),ttIndex+1);ttRender()}else if(e.key===' '&&!/INPUT|TEXTAREA|SELECT|BUTTON/.test(tag)){e.preventDefault();ttTogglePlay()}});
+  const sg=$('#seedGo');if(sg)sg.onclick=submitSeedModal;
+  const sr=$('#seedRand');if(sr)sr.onclick=function(){const inp=$('#seedInput');if(inp&&window.TLP_SEEDED){inp.value=TLP_SEEDED.randomSeed();inp.focus();inp.select()}};
+  const sc=$('#seedCancel');if(sc)sc.onclick=closeSeedModal;
+  const si=$('#seedInput');if(si){si.addEventListener('input',function(){const p=si.selectionStart;const v=String(si.value||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12);if(v!==si.value){si.value=v;try{const q=Math.min(p==null?v.length:p,v.length);si.setSelectionRange(q,q)}catch(e){}}});si.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();submitSeedModal()}else if(e.key==='Escape'){closeSeedModal()}})}
+  const sm=$('#seedModal');if(sm)sm.addEventListener('click',function(e){if(e.target===sm)closeSeedModal()});
+})();
+// Handle render mode hall logic.
+/* ==== Arcade machine art ==== */
+// Each machine gets its own little robot and prop, drawn as SVG so it can
+// animate without image assets.
+const MODE_ROBOT_ACC={
+  debug:'<g><path d="M92 20l12 12-5 5-12-12z" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="87" cy="15" r="6" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M16 22h18M10 32h18M18 42h14" stroke="#fb7185" stroke-width="2.6" stroke-linecap="round"/></g>',
+  loop:'<g><path d="M16 52a44 44 0 1 1 13 31" fill="none" stroke="currentColor" stroke-width="2.4" stroke-dasharray="7 6"/><path d="M24 80l5 9 9-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></g>',
+  monthly:'<g><rect x="12" y="20" width="30" height="28" rx="4" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 28h30M20 16v8M34 16v8" stroke="currentColor" stroke-width="2.2"/><g fill="currentColor" opacity=".7"><circle cx="20" cy="36" r="1.8"/><circle cx="27" cy="36" r="1.8"/><circle cx="34" cy="36" r="1.8"/><circle cx="20" cy="42" r="1.8"/><circle cx="27" cy="42" r="1.8"/></g></g>',
+  daily:'<g><circle cx="94" cy="24" r="11" fill="none" stroke="currentColor" stroke-width="2.2"/><g stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M94 4v6M94 38v6M74 24h6M108 24h6M80 10l4 4M104 34l4 4M108 10l-4 4M84 34l-4 4"/></g></g>',
+  seed:'<g><path d="M14 78c0-16 10-26 24-26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M38 52c-2-10 4-18 14-20 2 10-4 18-14 20z" fill="currentColor" opacity=".35" stroke="currentColor" stroke-width="2"/><path d="M24 70c-8-2-12-8-10-16 8 0 12 6 10 16z" fill="currentColor" opacity=".25" stroke="currentColor" stroke-width="2"/></g>',
+  bug:'<g><circle cx="92" cy="26" r="12" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M101 35l10 10" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><g transform="translate(14 52)" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="0" cy="0" rx="8" ry="6"/><path d="M-8 -4l-6-4M-8 4l-6 4M8 -4l6-4M8 4l6 4M0 -6v-5"/></g></g>',
+  random:'<g><rect x="84" y="14" width="26" height="26" rx="6" fill="none" stroke="currentColor" stroke-width="2.4"/><g fill="currentColor"><circle cx="91" cy="21" r="2"/><circle cx="103" cy="21" r="2"/><circle cx="97" cy="27" r="2"/><circle cx="91" cy="33" r="2"/><circle cx="103" cy="33" r="2"/></g><g fill="currentColor" opacity=".7"><path d="M16 30l5-8 5 8-5 8z"/><path d="M30 30l5-8 5 8-5 8z"/></g></g>',
+  weekly:'<g><path d="M14 18v46" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M14 18h26v18H14z" fill="currentColor" opacity=".3" stroke="currentColor" stroke-width="2"/><g fill="currentColor"><rect x="18" y="22" width="6" height="6"/><rect x="30" y="22" width="6" height="6"/><rect x="24" y="28" width="6" height="6"/></g></g>',
+  duel:'<g><g stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M78 14l20 20M98 14L78 34"/><path d="M74 30l8 8M102 30l-8 8"/></g><path d="M86 40l8-8" stroke="#fb7185" stroke-width="3" stroke-linecap="round"/></g>'
+};
+function modeRobotSvg(kind){
+  return '<svg viewBox="0 0 120 96" class="ms-svg" aria-hidden="true">'+
+    '<g class="ms-acc">'+(MODE_ROBOT_ACC[kind]||'')+'</g>'+
+    '<g class="ms-bot">'+
+      '<rect x="38" y="34" width="44" height="38" rx="12" fill="currentColor" opacity=".16" stroke="currentColor" stroke-width="2.4"/>'+
+      '<circle class="ms-eye" cx="52" cy="50" r="4.4" fill="currentColor"/>'+
+      '<circle class="ms-eye" cx="68" cy="50" r="4.4" fill="currentColor"/>'+
+      '<path d="M52 61h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'+
+      '<line x1="60" y1="34" x2="60" y2="25" stroke="currentColor" stroke-width="2.4"/>'+
+      '<circle class="ms-antenna" cx="60" cy="22" r="4" fill="#fb7185"/>'+
+    '</g></svg>';
+}
+// Adds the robot scene to each machine card once.
+function initModeScenes(){
+  [['modeDebug','debug'],['modeLoop','loop'],['modeMonthly','monthly'],['modeDaily','daily'],['modeSeed','seed'],['modeBug','bug'],['modeRandom','random'],['modeWeekly','weekly'],['modeDuel','duel']].forEach(function(pair){
+    const btn=document.getElementById(pair[0]);
+    if(!btn||btn.querySelector('.mode-scene'))return;
+    btn.insertAdjacentHTML('afterbegin','<span class="mode-scene" aria-hidden="true">'+modeRobotSvg(pair[1])+'</span>');
+  });
+}
+function renderModeHall(){
+  initModeScenes();
+  const defs=[['debug','modeDebug','modeDebugCommands'],['loop','modeLoop','modeLoopCommands'],['monthly','modeMonthly','modeMonthlyCommands']];
+  defs.forEach(([kind,buttonId,commandsId])=>{const button=document.getElementById(buttonId),commands=document.getElementById(commandsId);if(!button)return;button.onclick=()=>startMode(kind,false);const levels=modeLevels(kind),set=[...new Set(levels.flatMap(x=>x.allow))].sort();if(commands)commands.innerHTML=set.slice(0,6).map(x=>'<i>'+((NAMES&&NAMES[x])||x)+'</i>').join('')});
+  let dailySeed='',dailyLevels=null;
+  if(window.TLP_SEEDED){dailySeed=TLP_SEEDED.dailySeed();try{dailyLevels=TLP_SEEDED.createRun('daily',dailySeed)}catch(e){dailyLevels=null}}
+  const bind=(id,cmdId,chips,fn)=>{const b=document.getElementById(id),c=document.getElementById(cmdId);if(!b)return;b.onclick=fn;if(c)c.innerHTML=chips.map(x=>'<i>'+x+'</i>').join('')};
+  const dFam=dailyLevels?dailyLevels.stages.map(s=>(TLP_SEEDED.familyNames&&TLP_SEEDED.familyNames[s.gen.family])||s.gen.family):['3 puzzles','3 lives','Timer'];
+  bind('modeDaily','modeDailyCommands',dFam,()=>startMode('daily',false));
+  let lastSeed='';try{lastSeed=window.TLP_SEEDED?TLP_SEEDED.normalizeSeed(localStorage.getItem('tlp-seed-last')||''):''}catch(e){}
+  bind('modeSeed','modeSeedCommands',lastSeed?['Last: '+lastSeed,'5 puzzles','Share a link']:['Any seed','5 puzzles','Share a link'],openSeedModal);
+  bind('modeBug','modeBugCommands',['Reverse coding','3 stages','3 lives'],()=>startMode('bug',false));
+  bind('modeRandom','modeRandomCommands',['Any mission','Even locked','x2 points'],()=>startMode('random',false));
+  bind('modeWeekly','modeWeeklyCommands',['One seed a week','Fastest time','Fewest blocks'],()=>startMode('weekly',false));
+  bind('modeDuel','modeDuelCommands',['2 players','Same puzzle','Hot-seat'],()=>startMode('duel',false));
+  const reset=document.getElementById('modeResetLabel');if(reset)reset.textContent='Rotation '+modeMonth()+' UTC'+(dailySeed?' - Daily '+dailySeed:'');
+  const best=document.getElementById('modeBestLine');
+  if(best){
+    const b=readModeBest('monthly'),dBug=readModeBest('bug'),dWild=readModeBest('random'),dDaily=dailySeed?readModeBest('daily',dailySeed):null;
+    const wkSeed=weeklySeed(),wkBoard=readWeeklyBoard(wkSeed);
+    const parts=[];
+    if(dDaily)parts.push('Today\'s Daily Protocol best: '+dDaily.points+' pts ('+dDaily.cleared+'/'+(dDaily.total||3)+' stages'+(dDaily.blocksUsed?' - '+dDaily.blocksUsed+' blocks':'')+(dDaily.completed?'':' - unfinished')+').');
+    else if(dailySeed)parts.push('Today\'s Daily Protocol ('+dailySeed+') has not been played yet.');
+    if(dBug)parts.push('Bug Hunter best this month: '+dBug.points+' pts.');
+    if(dWild)parts.push('Wildcard best this month: '+dWild.points+' pts.');
+    if(wkBoard.length)parts.push('Weekly Sprint best: '+fmtDuration(wkBoard[0].time)+' ('+wkBoard[0].blocks+' blocks).');
+    if(b)parts.push('Monthly Protocol best: '+b.points+' pts.');
+    if(!parts.length)parts.push('Monthly puzzles rotate for everyone; personal bests and replays are saved on this device.');
+    best.textContent=parts.join(' ');
+  }
+}
+// Renders the local mastery heatmap: stars earned per concept out of all
+// available stars, with a gentle nudge toward the weakest area.
+function renderMasteryMap(){
+  const box=$('#masteryMap');if(!box)return;
+  const stats=conceptStats();
+  let best=null,weakest=null;
+  const items=CONCEPTS.map(cp=>{
+    const s=stats[cp.id]||{total:0,stars:0},ratio=s.total?s.stars/(s.total*3):0,pct=Math.round(ratio*100);
+    const band=ratio>=.75?'high':ratio>=.45?'mid':ratio>0?'low':'none';
+    if(s.total&&(!best||ratio>best.ratio))best={cp:cp,ratio:ratio};
+    if(s.total&&(!weakest||ratio<weakest.ratio))weakest={cp:cp,ratio:ratio};
+    return '<div class="mm-cell '+band+'" style="--mm:'+pct+'%;--mm-c:'+cp.color+'" title="'+cp.label+': '+pct+'% of available stars"><span class="mm-label">'+cp.label+'</span><span class="mm-pct">'+pct+'%</span><i class="mm-bar"><b></b></i></div>';
+  }).join('');
+  const hasStars=Object.keys(stats).some(id=>stats[id].stars>0);
+  box.innerHTML='<div class="mm-head"><div><span class="hand">mastery map</span><h3>Where you shine, and what to practise next</h3></div><span class="mm-legend"><span><i class="none"></i>new</span><span><i class="low"></i>learning</span><span><i class="mid"></i>good</span><span><i class="high"></i>mastered</span></span></div>'+
+    '<div class="mm-grid">'+items+'</div>'+
+    (!hasStars?'<p class="mm-tip">Play a few missions and your concept map will fill in here. Wildcard runs favour whichever concepts need practice.</p>':(weakest&&weakest.ratio<.75?'<p class="mm-tip">Suggested next: <b>'+weakest.cp.label+'</b>. Wildcard runs now favour missions that practise your weaker concepts.</p>':'<p class="mm-tip">Strongest area: <b>'+best.cp.label+'</b>. Keep it sharp!</p>'));
+}
+
+// The homepage hero uses the same canonical avatar as every other display.
+function renderHeroAvatar(){
+  const box=$('#heroAvatar');
+  if(!box||!window.TLP_AVATAR||!TLP_AVATAR.svg)return;
+  try{
+    const cfg=TLP_AVATAR.get();
+    const cls=TLP_AVATAR.animClass?TLP_AVATAR.animClass(cfg,true):'';
+    box.innerHTML='<span class="hero-av-anim '+cls+'">'+TLP_AVATAR.svg(cfg,210)+'</span>';
+  }catch(e){}
+}
+// Fills the hub teasers with real campaign, daily and reward data.
+function renderHomeCards(){
+  const c=nextTarget(),txt=$('#hfContText'),btn=$('#hfContinue');
+  if(txt){
+    if(c>=0){const l=nextLevel(c),L=CH[c].L[l];txt.textContent=CH[c].t+' - '+L.t}
+    else txt.textContent='Every main mission is complete. Try a bonus or an arcade run.'
+  }
+  if(btn)btn.textContent=c>=0?'Continue \u2192':'Open campaign';
+  const total=ORDER.reduce((n,ch)=>n+CH[ch].L.filter(l=>!isBonus(l)).length,0);
+  const cleared=ORDER.reduce((n,ch)=>n+CH[ch].L.filter((l,i)=>!isBonus(l)&&S.prog[key(ch,i)]).length,0);
+  const stars=Object.values(S.prog).reduce((a,b)=>a+(+b||0),0);
+  const pct=total?Math.round(cleared/total*100):0;
+  const fill=$('#hfCampFill');if(fill)fill.style.width=pct+'%';
+  const ct=$('#hfCampText');if(ct)ct.textContent=cleared+' / '+total+' missions \u00b7 '+stars+' stars \u00b7 '+pct+'%';
+  const chal=$('#hfChalText');
+  if(chal&&window.TLP_SEEDED){try{const seed=TLP_SEEDED.dailySeed();const run=TLP_SEEDED.createRun('daily',seed,{count:3});chal.innerHTML='Seed <b>'+seed+'</b> \u00b7 '+run.stages.map(s=>TLP_SEEDED.familyNames[s.gen.family]||s.gen.family).join(', ')}catch(e){}}
+  const rw=$('#hfRewText');
+  if(rw){let sp=0;try{if(window.TLP_ECONOMY)sp=TLP_ECONOMY.sparks()}catch(e){}rw.textContent=sp+' Sparks \u00b7 the weekly wheel is waiting.'}
+}
+// Renders the skill tree: one branch per concept, levelling up with stars.
+function renderSkillTree(){
+  const box=$('#skillTree');if(!box)return;
+  const stats=conceptStats();
+  let levels=0;
+  const items=CONCEPTS.map(cp=>{
+    const s=stats[cp.id]||{total:0,stars:0},ratio=s.total?s.stars/(s.total*3):0;
+    const lvl=s.total?Math.max(1,Math.ceil(ratio*5)):0;
+    levels+=lvl;
+    const pips=Array.from({length:5},function(_,i){return '<i class="'+(i<lvl?'on':'')+'"></i>'}).join('');
+    return '<div class="sk-node'+(lvl?' on':'')+'" style="--sk-c:'+cp.color+'"><div class="sk-top"><span class="sk-badge">'+(lvl?'Lv '+lvl:'--')+'</span><b>'+cp.label+'</b></div><div class="sk-pips" aria-hidden="true">'+pips+'</div><i class="sk-track"><span style="width:'+Math.round(ratio*100)+'%"></span></i><small>'+(lvl>=5?'Mastered':lvl?Math.round(ratio*100)+'% of stars':'Not started yet')+'</small></div>';
+  }).join('');
+  box.innerHTML='<div class="sk-head"><div><span class="hand">skill tree</span><h3>Your powers, one branch at a time</h3></div><span class="sk-total">'+levels+' skill levels</span></div><div class="sk-grid">'+items+'</div>';
+}
+
+// Launch a timed or constrained challenge queue (Debug Rush, Loop Lab, or Monthly Protocol).
+function startMode(kind,replay,seed,opts){
+  try{sessionStorage.removeItem('tlp-resume')}catch(e){}
+  try{dismissTour()}catch(e){}
+  if(isSeededKind(kind)&&window.TLP_SEEDED){
+    const rules=SEEDED_RULES[kind]||SEEDED_RULES.seed;
+    let runSeed;
+    if(kind==='daily')runSeed=TLP_SEEDED.dailySeed(seed||undefined);
+    else if(kind==='weekly')runSeed=seed||weeklySeed();
+    else if(kind==='seed'){let last='';try{last=localStorage.getItem('tlp-seed-last')||''}catch(e){}runSeed=TLP_SEEDED.normalizeSeed(seed||'')||TLP_SEEDED.normalizeSeed(last)||TLP_SEEDED.randomSeed();try{localStorage.setItem('tlp-seed-last',runSeed)}catch(e){}}
+    else runSeed=TLP_SEEDED.normalizeSeed(seed||'')||TLP_SEEDED.randomSeed();
+    let queue;
+    if(kind==='random')queue=buildWildcardQueue(runSeed,rules.count);
+    else{
+      const run=TLP_SEEDED.createRun(kind==='coop'||kind==='weekly'||kind==='duel'?'seed':kind,runSeed,{count:rules.count});
+      queue=run.stages.map(function(s){return {seedMode:true,gen:s.gen,timeLimitMs:rules.timeLimitMs}});
+    }
+    modeRun={kind:kind,seedMode:true,title:SEEDED_TITLES[kind],seed:runSeed,queue:queue,index:0,points:0,scripts:[],stageLog:[],replay:false,saved:null,returnSpot:{c:S.ci,l:S.li},coop:kind==='coop'?{players:['You',(opts&&opts.partner)||'A friend'],active:0,scores:[0,0],rounds:0}:null,duel:kind==='duel'?{players:['Player 1','Player 2'],active:0,scores:[0,0]}:null,modifier:kind==='random'?pickModifier(runSeed):null,rules:{lives:rules.lives,maxLives:rules.lives,timeLimitMs:rules.timeLimitMs,hintCost:rules.hintCost,streak:0,maxStreak:0,hints:0,hintsTotal:0,misses:0,runT0:Date.now(),totalTimeMs:0,stageT0:0}};
+    showModeStage();
+    if(kind==='random')maybeWildTutorial();
+    return;
+  }
+  GENLV=null;
+  const saved=replay?readModeBest(kind):null;const queue=replay&&saved&&Array.isArray(saved.levels)?saved.levels:modeLevels(kind);if(!queue.length){msg('This challenge set is not available yet.','bad');return}modeRun={kind:kind,title:{debug:'Debug Rush',loop:'Loop Lab',monthly:'Monthly Protocol'}[kind]||'Challenge',queue:queue,index:0,points:0,scripts:[],replay:!!replay,saved:saved,returnSpot:{c:S.ci,l:S.li}};showModeStage();
+}
+// Handle show mode stage logic.
+function showModeStage(){
+  if(!modeRun)return;
+  const item=modeRun.queue[modeRun.index];
+  if(modeRun.seedMode){
+    stopMissionTimer();
+    stopGhost();
+    try{track.classList.remove('fogmod')}catch(e){}
+    GENLV=item.gen;
+    const labels={daily:'Daily Protocol',seed:'Seed Run',bug:'Bug Hunter',random:'Wildcard',coop:'Co-op',weekly:'Weekly Sprint'};
+    item.gen.genLabel=modeRun.kind==='bug'?('Bug Hunter - Stage '+(modeRun.index+1)):modeRun.kind==='random'?('Wildcard - Stage '+(modeRun.index+1)):modeRun.kind==='coop'?('Co-op - Round '+(modeRun.index+1)):(labels[modeRun.kind]||'Challenge')+' - '+modeRun.seed;
+    S.ci=modeRun.returnSpot.c;S.li=0;
+    play(S.ci,S.li,true);
+    if(modeRun.kind==='bug'&&item.gen.broken&&window.TLP_SEEDED){const mat=TLP_SEEDED.materialize(item.gen.broken,0);S.script=mat.script;S.id=Math.max(S.id,mat.maxId);render()}
+    modeRun.rules.hints=0;modeRun.stageLock=false;
+    const mod=modeRun.modifier;
+    if(mod){
+      if(mod.id==='fog'){try{track.classList.add('fogmod')}catch(e){}}
+      else if(mod.id==='budget'){GENLV.cap=Math.max(3,GENLV.par||4)}
+      else if(mod.id==='bomb'){modeRun.rules.timeLimitMs=60000}
+      else if(mod.id==='mirror'){GENLV.allow=(GENLV.allow||[]).slice().reverse()}
+    }
+    renderModeBar();
+    if(modeRun.coop){modeRun.stageT0=0;prepareCoopStage()}
+    else if(modeRun.duel){modeRun.stageT0=0;prepareDuelStage()}
+    else{modeRun.stageT0=Date.now();startMissionTimer(modeRun.rules.timeLimitMs);startGhost()}
+    return;
+  }
+  GENLV=null;renderModeBar();
+  S.ci=item.c;S.li=item.l;play(item.c,item.l,true);
+  if(modeRun.replay&&modeRun.saved&&modeRun.saved.scripts&&modeRun.saved.scripts[modeRun.index]){S.script=JSON.parse(JSON.stringify(modeRun.saved.scripts[modeRun.index]));const ids=(function walk(a){return a.flatMap(b=>[b.id,...walk(b.c||[]),...walk(b.e||[])])})(S.script);S.id=Math.max(S.id,...ids,0);render()}
+}
+// Handle complete mode stage logic.
+function completeModeStage(st,n){if(!modeRun)return;if(modeRun.seedMode){completeSeededStage(st,n);return}const current=modeRun;current.scripts.push(JSON.parse(JSON.stringify(S.script)));current.points+=Math.max(50,500-n*25+st*50);if(++current.index<current.queue.length){showModeStage();return}if(current.replay){S.ci=current.returnSpot.c;S.li=current.returnSpot.l;modeRun=null;menu();toast('Best-run replay complete. No campaign score changed.');return}const old=readModeBest(current.kind),record={points:current.points,month:modeMonth(),path:PATH,diff:DIFF,levels:current.queue,scripts:current.scripts},newBest=!old||record.points>old.points;if(newBest){try{localStorage.setItem(modeRecordKey(current.kind),JSON.stringify(record))}catch(e){}}const best=readModeBest(current.kind);S.ci=current.returnSpot.c;S.li=current.returnSpot.l;modeRun=null;const replayButton=best&&best.scripts?'<button type="button" id="modeReplayBest">Replay best run</button>':'';$('#pan').innerHTML='<span class="hand">'+current.title+' - '+current.queue.length+' puzzles</span><h2>'+(newBest?'New personal best':'Challenge complete')+'</h2><div class="payoff"><span><small>This run</small><b>'+record.points+' points</b></span><span><small>Personal best</small><b>'+(best?best.points:record.points)+' points</b></span><span><small>Season</small><b>'+modeMonth()+'</b></span></div><p>Every puzzle is solved. Campaign stars, scores, and chapter unlocks were left unchanged.</p><div class="mode-result"><button class="primary" id="modeAgain">Play this mode again</button>'+replayButton+'<button id="modeMap">Chapter map</button></div>';$('#pan').classList.add('big');$('#res').hidden=false;document.getElementById('modeAgain').onclick=()=>{document.getElementById('res').hidden=true;startMode(current.kind,false)};document.getElementById('modeMap').onclick=()=>{document.getElementById('res').hidden=true;menu()};const replay=document.getElementById('modeReplayBest');if(replay)replay.onclick=()=>{document.getElementById('res').hidden=true;startMode(current.kind,true)};renderModeHall()}
+// Renders the main chapter map, mode hall, and learner dashboard.
+function menu(){if(modeRun){S.ci=modeRun.returnSpot.c;S.li=modeRun.returnSpot.l}modeRun=null;GENLV=null;stopGhost();try{track.classList.remove('fogmod')}catch(e){}const _cp=$('#coopPass');if(_cp)_cp.hidden=true;const _lm=$('#layoutModal');if(_lm)_lm.hidden=true;document.body.classList.remove('ly-mode');renderModeBar();try{sessionStorage.removeItem('tlp-resume')}catch(e){}try{localStorage.removeItem('tlp-bossend'+S.ci)}catch(e){}stopBossClock();stopNarration();stopMissionTimer();document.querySelectorAll('.coach').forEach(x=>x.remove());try{window.TLP_MUSIC&&TLP_MUSIC.setTheme(PATH)}catch(e){};const hudEl=$('#hud');if(hudEl)hudEl.hidden=false;$('#menu').hidden=false;setHubTab(hubTab||'home',true);$('#game').hidden=true;window.scrollTo({top:0,left:0,behavior:'instant'});$('#exit').hidden=true;$('#name').value=S.name;delete document.body.dataset.sec;hud();renderPick();renderModeHall();renderMasteryMap();renderSkillTree();renderProfileCard();renderHeroAvatar();renderHomeCards();renderContinue();renderTally();renderStreak();renderDaily();renderStatusStrip();mountAvatarLife();if(window.TLP_PRESENCE)TLP_PRESENCE.setActivity('On the chapter map · '+(PATHS_CFG[PATH]?PATHS_CFG[PATH].n:''));
 
 
   const MS=mainSecs(),kd=MS.filter(s=>done(s.boss)).length;
-  $('#chs').innerHTML=`<div class="guard">${MS.map(s=>`<div class="gd ${done(s.boss)?'dead':''}">${bossBot(done(s.boss)?'dead k'+s.id:'sil','--s:5px;--ec:'+BC[s.id])}<small>${done(s.boss)?'defeated':'watching'}</small></div>`).join('')}<div class="gtxt"><b>${MS.length-kd} of ${MS.length} guardians alive</b><span>Light restored: ${kd} of ${MS.length}</span></div></div>`+MS.map((s,si)=>`<section class="sec"><h2><span class="hand">Section ${si+1}</span> ${s.t}</h2><p class="sd">${s.d}</p>${chGrid([...s.ch,s.boss])}</section>`).join('')}
+  $('#chs').innerHTML=`<div class="guard">${MS.map(s=>`<div class="gd ${done(s.boss)?'dead':''}">${bossBot(done(s.boss)?'dead k'+s.id:'sil','--s:5px;--ec:'+BC[s.id])}<small>${done(s.boss)?'defeated':'watching'}</small></div>`).join('')}<div class="gtxt"><b>${MS.length-kd} of ${MS.length} guardians alive</b><span>Light restored: ${kd} of ${MS.length}</span></div></div>`+MS.map((s,si)=>`<section class="sec"><h2><span class="hand">Section ${si+1}</span> ${s.t}</h2><p class="sd">${s.d}</p><div class="chs">${[...s.ch,s.boss].map(chCard).join('')}</div></section>`).join('')}
 const bi=()=>BOSSES[S.ci],bkey=()=>S.ci===3?'tlp-boss':'tlp-boss'+S.ci;
 
 
@@ -2244,7 +2873,9 @@ function bossRound(k){if(!k){let o=null;try{o=JSON.parse(localStorage.getItem(bk
 function bossDraw(brk,pre){try{if(B.hp<=0||B.me<=0){localStorage.removeItem(bkey());localStorage.removeItem('tlp-bossend'+S.ci)}else localStorage.setItem(bkey(),JSON.stringify(B))}catch(e){}
  $('#boss').innerHTML=`${bossBot('k'+bi().k,'--s:7px','bb')}<div class="nm"><b>${bi().name}</b><small>Round ${Math.min(B.r+1,4)} of 4 · ${Math.max(B.hp,0)} / 100 HP</small>${bossTimerOn()?'<span class="btime" id="btime"></span>':''}<div class="hpb"><i style="width:${Math.max(B.hp,0)}%"></i></div><div class="tnt" id="tnt">${tauntT}</div></div><div><div class="lab" style="margin:0 0 4px">Your HP</div><span class="hrt" id="hearts">${hearts(B.me+(pre?1:0),brk)}</span></div><div class="mw"><div class="lab" style="margin:0 0 4px">${nice(bi().name)} remembers</div><div class="mcs">${B.mem.length?B.mem.map(m=>`<span class="mc" title="Round ${m.r}: ${m.t}"><b>R${m.r}</b> ${m.t}</span>`).join(''):'<span class="mc">nothing yet</span>'}</div></div><button class="btn sm ghost" id="snd">Sound: ${mute?'off':'on'}</button>`;
  $('#snd').onclick=toggleMute}
+// Handle boss ui logic.
 function bossUI(){const on=!!lv().boss;$('#boss').hidden=!on;try{window.TLP_MUSIC&&TLP_MUSIC.setTheme(on?'boss':PATH)}catch(e){}if(on){tauntT=bi().taunts[B.r]||'';bossDraw();if(introPending){introPending=false;bossIntro()}}}
+// Handle boss intro logic.
 function bossIntro(){snd('intro');cine(`<div class="stage"><div class="intro-bot">${bossBot('k'+bi().k,'--s:16px')}</div><h2 class="ctitle">${bi().name}</h2><p class="csub">${bi().intro} It has 100 HP and it <b>remembers every attack that lands</b>. Use the same attack twice and it strikes back and breaks one of your hearts. There are 4 rounds, so be creative and use everything you have learned.</p><button class="btn" id="cgo">Fight!</button></div>`,'c-intro');$('#cgo').onclick=()=>{snd('hit');uncine()}}
 // Evaluates the player solution against the current boss round.
 async function bossHit(){bossWait=true;const left=bossRemaining();stopBossClock();try{const n=count(S.script);B.mem.push({r:B.r+1,g:sig(S.script),t:S.script.map(tx).join('; ')});try{localStorage.removeItem('tlp-draft')}catch(e){}
@@ -2840,7 +3471,8 @@ function setDiff(d){
 }
 // Reset contextual coaching state at the start of a mission.
 function coachInit(){if(!pref('guide',true)||hardMode())return;const L0=$('#learn');if(!L0||document.querySelector('.coach'))return;const h=lv().hints||[];let n=1;
- const box=document.createElement('div');box.className='coach';box.innerHTML='<div class="cface"><span class="bface" data-m="ok"><i class="ant"></i><i class="eye"></i><i class="eye"></i></span></div><div class="cbody"><b>Coach says:</b><ol class="csteps"></ol><button class="btn sm" id="cnext">Show me the next step</button><button class="coach-off" id="coff" type="button">Don\'t show tips</button></div>';L0.after(box);
+  const box=document.createElement('div');box.className='coach';box.innerHTML='<div class="cface"><span class="bface" data-m="ok"><i class="ant"></i><i class="eye"></i><i class="eye"></i></span></div><div class="cbody"><b>Coach says:</b><ol class="csteps"></ol><div class="coach-btns"><button class="btn sm" id="cnext" type="button">Show me the next step</button><button class="coach-off" id="coff" type="button">Don\'t show tips</button></div></div>';L0.after(box);
+
  const ol=box.querySelector('.csteps'),nx=box.querySelector('#cnext'),add=()=>{if(n>h.length)return;const li=document.createElement('li');li.textContent=h[n-1];ol.appendChild(li);n++;if(n>h.length)nx.hidden=true;snd('tick')};
  const intro=document.createElement('li');intro.innerHTML='Read the mission above. Then drag the <b>glowing</b> blocks into your script and press Run.';ol.appendChild(intro);add();nx.onclick=add;
  const off=box.querySelector('#coff');if(off)off.onclick=()=>{setPref('guide',false);document.querySelectorAll('.coach').forEach(x=>x.remove());msg('Guided steps are off. You can turn them back on in Settings.','hint')};
@@ -3377,6 +4009,7 @@ function lyWireDrag(){
   LY_PANELS.forEach(function(pid){
     const card=LY_CARDS[pid];if(!card)return;
     card.addEventListener('dragstart',function(e){
+      if(e.target!==card)return; // a block inside the panel, not the panel itself
       if(!document.body.classList.contains('ly-mode')){e.preventDefault();return}
       lyDragged=pid;
       card.classList.add('ly-dragging');

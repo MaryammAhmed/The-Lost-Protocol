@@ -1,4 +1,11 @@
-const CACHE = 'tlp-2026-12-22-ui-refresh-v1';
+/*
+ * Module: Progressive Web App Service Worker
+ * Caches the static application shell during install, deletes outdated cache
+ * generations on activation, serves HTML navigations network first with
+ * offline fallback, and serves cached scripts and styles with revalidation.
+ */
+
+const CACHE = 'tlp-2026-12-22-ui-v12';
 const CDN = /^https:\/\/(fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net)\//;
 const SHELL = [
   'index.html', 'webgame.html', 'bonus.html', 'auth.html', 'parent.html',
@@ -6,7 +13,9 @@ const SHELL = [
   'tutor.html',
   'manifest.webmanifest',
   'css/style.css',
-  'css/premium.css',
+  'css/premium.css', 'css/facility.css',
+  'css/pages/game-layout.css', 'css/pages/protocol-plus.css', 'css/pages/about-us.css',
+  'css/pages/archives.css', 'css/pages/history.css',
   'css/pages/admin.css', 'css/pages/auth.css', 'css/pages/bonus.css',
   'css/pages/friends.css', 'css/pages/home.css', 'css/pages/chat.css',
   'css/pages/tutor.css',
@@ -20,7 +29,7 @@ const SHELL = [
   'js/pages/admin.js', 'js/pages/auth.js', 'js/pages/bonus.js',
   'js/pages/friends.js', 'js/pages/leaderboard.js',
   'js/pages/parent.js', 'js/pages/progress.js', 'js/pages/webgame.js',
-  'js/pages/tutor.js',
+  'js/pages/tutor.js', 'js/pages/archives.js', 'js/pages/history.js', 'js/tlp-seeded.js',
   'assets/brand/icon.svg', 'assets/brand/icon-192.png',
   'assets/brand/icon-512.png', 'assets/brand/maskable-512.png',
   'assets/brand/apple-touch-icon.png', 'assets/brand/favicon-32.png',
