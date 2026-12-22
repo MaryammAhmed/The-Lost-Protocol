@@ -3256,3 +3256,7 @@ body.ly-mode #game > .col > .card.ly-resizable {
 .whack-hole.hit { background: color-mix(in srgb, #4ade80 25%, transparent); }
 .whack-hole.hit .whack-bug { transform: translateX(-50%) scale(1.25) rotate(18deg); }
 .whack-timer { margin: 10px 0 0; color: var(--a); font: 800 14px var(--serif); text-align: center; }
+
+/* Touch-friendly header mood swatches (loaded after webgame.css). */
+.top .sw { width: 26px; height: 26px; }
+@media (max-width: 620px) { .top .sw { width: 30px; height: 30px; } }

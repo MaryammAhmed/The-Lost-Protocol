@@ -2903,3 +2903,11 @@ html[data-theme="light"] body.page-home::before {
 
 body.page-home #rain,
 body.page-home #scan { display: none !important; }
+
+/* Touch-friendly mood swatches */
+.sw { width: 26px; height: 26px; }
+@media (max-width: 620px) { .sw { width: 30px; height: 30px; } }
+
+/* The header mood row uses its own selector; keep it touch friendly too. */
+.top .sw { width: 26px; height: 26px; }
+@media (max-width: 620px) { .top .sw { width: 30px; height: 30px; } }
