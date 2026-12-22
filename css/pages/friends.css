@@ -269,3 +269,45 @@ html.reduce-fx .fcard.on::after,html.reduce-fx .fcard.on .fdot i{animation:none!
 @media (prefers-reduced-motion: reduce) {
   .coop-modal, .coop-pan, .coop-step, .coop-invite { animation: none !important; transition: none !important; }
 }
+
+/* ---- Chat emoji picker ---- */
+.chat-emoji-btn {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--fg);
+  font-size: 17px;
+  cursor: pointer;
+}
+
+.chat-emoji-btn:hover { border-color: var(--a); }
+
+.chat-emoji-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-height: 140px;
+  overflow: auto;
+  margin-bottom: 6px;
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg) 94%, #101826);
+}
+
+.chat-emoji-palette[hidden] { display: none; }
+
+.chat-emoji-palette button {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.chat-emoji-palette button:hover { background: color-mix(in srgb, var(--a) 14%, transparent); }

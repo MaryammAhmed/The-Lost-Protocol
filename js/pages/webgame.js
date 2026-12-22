@@ -3675,6 +3675,13 @@ async function initGameSession(){
   const want=Number(params.get('bonus')||0);
   const wantContinue=params.get('continue')==='1';
   const wantWatch=params.get('watch');
+  const wantComms=params.get('comms');
+  if(wantComms)setTimeout(function(){
+    const m=$('#commsModal');if(m)m.hidden=false;
+    const inp=$('#commsRoom');
+    if(inp)inp.value=String(wantComms).toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);
+    commsStatus('Press Join voice to accept the call.');
+  },600);
   try{
     if(wantWatch){
       contHandled=true;
@@ -4931,3 +4938,34 @@ function initComms(){
   commsApplyMic();
 }
 initComms();
+
+/* ==== Friend call notifications ==== */
+// A friend's call room travels through presence, so it can reach the game
+// without loading chat. Do-not-disturb, away and invisible states suppress it.
+const _seenCalls={};
+function commsMyStatus(){try{return window.TLP_PRESENCE?TLP_PRESENCE.status():'online'}catch(e){return 'online'}}
+function openCommsRoom(room){
+  const m=$('#commsModal');if(m)m.hidden=false;
+  const inp=$('#commsRoom');if(inp)inp.value=String(room||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);
+  if(typeof commsJoin==='function')commsJoin();
+}
+function showCallToast(f){
+  const el=$('#callToast');if(!el)return;
+  el.innerHTML='<span class="ct-ico" aria-hidden="true">&#128222;</span><div class="ct-copy"><b>'+seedEsc(f.name)+' is calling</b><small>Live Comms &middot; room '+seedEsc(f.call)+'</small></div><button class="btn sm" type="button" id="ctJoin">Join</button><button class="ct-x" type="button" id="ctX" aria-label="Dismiss call">&#215;</button>';
+  el.hidden=false;
+  const j=$('#ctJoin');if(j)j.onclick=()=>{el.hidden=true;openCommsRoom(f.call)};
+  const x=$('#ctX');if(x)x.onclick=()=>{el.hidden=true};
+  clearTimeout(showCallToast._t);
+  showCallToast._t=setTimeout(()=>{el.hidden=true},12000);
+}
+function checkFriendCalls(){
+  if(['dnd','away','invisible','sleeping','busy'].indexOf(commsMyStatus())>=0)return;
+  if(!window.TLP_PRESENCE||!TLP_PRESENCE.friends)return;
+  let list=[];try{list=TLP_PRESENCE.friends()}catch(e){return}
+  const hit=list.filter(f=>f.online&&f.call&&!_seenCalls[f.call])[0];
+  if(!hit)return;
+  _seenCalls[hit.call]=1;
+  showCallToast(hit);
+}
+setInterval(checkFriendCalls,6000);
+try{if(window.TLP_PRESENCE&&TLP_PRESENCE.onChange)TLP_PRESENCE.onChange(checkFriendCalls)}catch(e){}
