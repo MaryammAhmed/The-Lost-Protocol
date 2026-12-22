@@ -3226,3 +3226,33 @@ body.ly-mode #game > .col > .card.ly-resizable {
   max-width: 100%;
   max-height: 100%;
 }
+
+/* ---- Bug Blaster mini-game ---- */
+.whack-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: min(300px, 100%); }
+
+.whack-hole {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 1;
+  border: 1px solid var(--line);
+  border-radius: 50% 50% 12px 12px;
+  background:
+    radial-gradient(ellipse at 50% 78%, color-mix(in srgb, var(--a) 12%, transparent), transparent 70%),
+    color-mix(in srgb, var(--fg) 4%, transparent);
+  cursor: pointer;
+}
+
+.whack-bug {
+  position: absolute;
+  bottom: -12px;
+  left: 50%;
+  opacity: 0;
+  font-size: 26px;
+  transform: translateX(-50%) scale(.6);
+  transition: bottom .18s cubic-bezier(.2, 1.4, .4, 1), opacity .18s, transform .18s;
+}
+
+.whack-hole.up .whack-bug { bottom: 18%; opacity: 1; transform: translateX(-50%) scale(1); }
+.whack-hole.hit { background: color-mix(in srgb, #4ade80 25%, transparent); }
+.whack-hole.hit .whack-bug { transform: translateX(-50%) scale(1.25) rotate(18deg); }
+.whack-timer { margin: 10px 0 0; color: var(--a); font: 800 14px var(--serif); text-align: center; }

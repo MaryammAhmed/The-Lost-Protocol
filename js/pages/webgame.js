@@ -4236,7 +4236,8 @@ const MINI_KEY='tlp-mini-best';
 const MINI_META={
   memory:{title:'Memory Grid',help:'Flip two cards at a time. Matching pairs stay face up. Fewer flips is better.',bestLabel:v=>v?v+' moves':'-',better:(a,b)=>a<b},
   reaction:{title:'Reflex Circuit',help:'Five rounds. Tap the pad the instant it turns green - not before.',bestLabel:v=>v?v+' ms':'-',better:(a,b)=>a<b},
-  sequence:{title:'Signal Echo',help:'Watch the pads light up, then repeat the pattern. It grows by one every round.',bestLabel:v=>v?'Level '+v:'-',better:(a,b)=>a>b}
+  sequence:{title:'Signal Echo',help:'Watch the pads light up, then repeat the pattern. It grows by one every round.',bestLabel:v=>v?'Level '+v:'-',better:(a,b)=>a>b},
+  whack:{title:'Bug Blaster',help:'Bugs crawl out of the grid. Tap as many as you can before the timer runs out.',bestLabel:v=>v?v+' hits':'-',better:(a,b)=>a>b}
 };
 let MINI_BEST={},miniKind=null,miniTimers=[];
 try{MINI_BEST=JSON.parse(localStorage.getItem(MINI_KEY)||'{}')||{}}catch(e){}
@@ -4244,7 +4245,7 @@ function miniLater(fn,ms){const t=setTimeout(fn,ms);miniTimers.push(t);return t}
 function miniClear(){miniTimers.forEach(clearTimeout);miniTimers=[]}
 function miniBestValue(kind){return Number(MINI_BEST[kind])||0}
 function renderMiniBests(){
-  const map={memory:'bestMemory',reaction:'bestReaction',sequence:'bestSequence'};
+  const map={memory:'bestMemory',reaction:'bestReaction',sequence:'bestSequence',whack:'bestWhack'};
   Object.keys(map).forEach(function(kind){
     const el=document.getElementById(map[kind]);
     if(el)el.textContent=MINI_META[kind].bestLabel(miniBestValue(kind));
@@ -4283,6 +4284,7 @@ function restartMini(){
   if(miniKind==='memory')startMemory();
   else if(miniKind==='reaction')startReaction();
   else if(miniKind==='sequence')startSequence();
+  else if(miniKind==='whack')startWhack();
 }
 function startMemory(){
   const stage=$('#miniStage');
@@ -4403,8 +4405,38 @@ function startSequence(){
   });
   next();
 }
-function initMini(){
-  document.querySelectorAll('[data-mini]').forEach(function(b){b.onclick=()=>openMini(b.dataset.mini)});
+function startWhack(){
+  const stage=$('#miniStage');
+  stage.innerHTML='<div class="whack-grid">'+Array.from({length:9},function(_,i){return '<button type="button" class="whack-hole" data-h="'+i+'" aria-label="Hole '+(i+1)+'"><span class="whack-bug" aria-hidden="true">&#128027;</span></button>'}).join('')+'</div><p class="whack-timer" id="whackTimer">20s</p>';
+  let score=0,left=20,over=false;
+  const holes=[...stage.querySelectorAll('.whack-hole')];
+  const timer=$('#whackTimer');
+  const spawn=function(){
+    if(over)return;
+    holes.forEach(h=>h.classList.remove('up'));
+    const n=Math.floor(Math.random()*holes.length);
+    holes[n].classList.add('up');
+    miniLater(spawn,700+Math.random()*500);
+  };
+  holes.forEach(h=>h.onclick=function(){
+    if(over||!h.classList.contains('up'))return;
+    h.classList.remove('up');h.classList.add('hit');
+    miniLater(()=>h.classList.remove('hit'),200);
+    score++;
+    $('#miniScore').textContent=score+' hits';
+    snd('tick');
+  });
+  const tick=function(){
+    if(over)return;
+    left--;
+    if(timer)timer.textContent=left+'s';
+    if(left<=0){over=true;holes.forEach(h=>h.classList.remove('up'));$('#miniStatus').textContent='Time!';miniFinish('whack',score);return}
+    miniLater(tick,1000);
+  };
+  spawn();
+  miniLater(tick,1000);
+}
+function initMini(){  document.querySelectorAll('[data-mini]').forEach(function(b){b.onclick=()=>openMini(b.dataset.mini)});
   const close=$('#miniClose'),done=$('#miniDone'),again=$('#miniRestart');
   if(close)close.onclick=closeMini;
   if(done)done.onclick=closeMini;
