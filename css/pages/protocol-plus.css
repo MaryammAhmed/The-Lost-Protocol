@@ -3406,3 +3406,14 @@ body:has(#game:not([hidden])) #game > .col {
   #learn.lesson-full { inset: 8px; column-count: 1; padding: 18px 15px 24px; }
   #learn.lesson-full .sec-art { max-height: 70px; }
 }
+
+/* The active hub tab carries its own fill so it never depends on the
+   separately positioned sliding glow being measured yet. */
+.hub-tab.on {
+  color: var(--ink);
+  background: linear-gradient(100deg, var(--a), var(--b));
+}
+
+.hub-tab.on:hover { color: var(--ink); }
+
+.hub-tab-glow { display: none; }
