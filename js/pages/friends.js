@@ -73,9 +73,9 @@ function card(f) {
     '<span class="fdot"><i></i>' + status + '</span>' +
     '<p class="fact">' + esc(detail) + '</p>' +
     '<div class="fcard-actions"><span class="flocal">' + (f.legacy ? 'On this device' : 'Synced friend') + '</span><span class="fcard-buttons">' +
-    '<button class="btn sm coop-invite" type="button" data-coop="' + esc(f.pid) + '" data-name="' + esc(f.name) + '" aria-label="Invite ' + esc(f.name) + ' to co-op">Invite to co-op</button>' +
-    (f.online ? '<button class="btn ghost sm call-btn" type="button" data-call="' + esc(f.pid) + '" data-name="' + esc(f.name) + '" aria-label="Call ' + esc(f.name) + '">Call</button>' : '') +
-    (f.online && f.call ? '<button class="btn sm call-join" type="button" data-join-call="' + esc(f.call) + '" data-name="' + esc(f.name) + '">Join call</button>' : '') +
+    (f.online && liveId(f) ? '<button class="btn sm" type="button" data-live="duel" data-pid="' + esc(f.pid) + '" aria-label="Duel ' + esc(f.name) + '">Duel</button><button class="btn sm" type="button" data-live="coop" data-pid="' + esc(f.pid) + '" aria-label="Play co-op with ' + esc(f.name) + '">Co-op</button>' +
+      '<button class="btn ghost sm" type="button" data-live="call" data-pid="' + esc(f.pid) + '" aria-label="Call ' + esc(f.name) + '">Call</button>' : '') +
+    '<button class="btn ghost sm coop-invite" type="button" data-coop="' + esc(f.pid) + '" data-name="' + esc(f.name) + '" aria-label="Play with ' + esc(f.name) + ' on this device">Same device</button>' +
     (f.learner_id && window.TLP_CHAT && TLP_CHAT.isEnabled() ? '<button class="btn ghost sm" type="button" data-message="' + esc(f.learner_id) + '" data-name="' + esc(f.name) + '" aria-label="Message ' + esc(f.name) + '">Message</button>' : '') +
     '<button class="btn ghost sm danger" type="button" data-del="' + esc(f.pid) + '" data-name="' + esc(f.name) + '" aria-label="Remove ' + esc(f.name) + ' from friends">Remove</button>' +
     '<button class="btn ghost sm" type="button" data-block="' + esc(f.pid) + '" data-name="' + esc(f.name) + '" aria-label="Block ' + esc(f.name) + ' on this device">Block</button>' +
@@ -113,7 +113,7 @@ function renderFriends(list) {
     keep[f.pid] = 1;
     let el = existing[f.pid];
     const html = card(f);
-    const sig = [f.online ? 1 : 0, f.name, f.activity, f.at, f.legacy ? 1 : 0, f.status || '', f.call || '', JSON.stringify(f.avatar || {})].join('|');
+    const sig = [f.online ? 1 : 0, f.name, f.activity, f.at, f.legacy ? 1 : 0, f.status || '', JSON.stringify(f.avatar || {})].join('|');
     if (!el) {
       el = document.createElement('div');
       el.className = 'fcard-wrap enter';
@@ -393,15 +393,17 @@ function coopSeed() {
   }
   return out;
 }
-// Starts a Live Comms room for a friend and announces it through presence.
-function startFriendCall(pid, name) {
-  const room = ('C' + String(pid).replace(/[^A-Z0-9]/gi, '').slice(-4) + Math.random().toString(36).slice(2, 5)).toUpperCase().slice(0, 8);
-  try { if (window.TLP_PRESENCE && TLP_PRESENCE.setCall) TLP_PRESENCE.setCall(room); } catch (e) {}
-  location.href = 'webgame.html?comms=' + encodeURIComponent(room);
+// The learner id a friend can be reached on. Older friends only have it while online.
+function liveId(f) {
+  const o = P().onlineMap()[f.pid];
+  return f.learner_id || (o && o.learner_id) || '';
 }
-function joinFriendCall(room) {
-  if (!room) return;
-  location.href = 'webgame.html?comms=' + encodeURIComponent(room);
+// Opens a live match or a call and rings the friend from there.
+function startLive(kind, pid) {
+  const f = P().friends().find((x) => x.pid === pid);
+  if (!f || !liveId(f)) { toast('This friend just went offline.'); return; }
+  const q = new URLSearchParams(kind === 'call' ? { comms: TLP_LIVE.code(), call: liveId(f), name: f.name } : { live: TLP_LIVE.code(), host: kind, to: liveId(f), name: f.name });
+  location.href = 'webgame.html?' + q;
 }
 function openCoopTutorial(name) {
   coopPending = name || 'your friend';
@@ -428,9 +430,8 @@ if ($('#coopCancel')) $('#coopCancel').onclick = closeCoopTutorial;
 if ($('#coopStart')) $('#coopStart').onclick = startCoop;
 
 $('#frList').addEventListener('click', (e) => {
-  const del = e.target.closest('[data-del]'), block = e.target.closest('[data-block]'), report = e.target.closest('[data-report]'), message = e.target.closest('[data-message]'), coop = e.target.closest('[data-coop]'), call = e.target.closest('[data-call]'), joinCall = e.target.closest('[data-join-call]');
-  if (call) startFriendCall(call.dataset.call, call.dataset.name);
-  else if (joinCall) joinFriendCall(joinCall.dataset.joinCall);
+  const del = e.target.closest('[data-del]'), block = e.target.closest('[data-block]'), report = e.target.closest('[data-report]'), message = e.target.closest('[data-message]'), coop = e.target.closest('[data-coop]'), live = e.target.closest('[data-live]');
+  if (live) startLive(live.dataset.live, live.dataset.pid);
   else if (coop) openCoopTutorial(coop.dataset.name || 'your friend');
   else if (message && window.TLP_CHAT) TLP_CHAT.openDm(message.dataset.message).catch((err) => toast(err && err.message ? err.message : 'Could not open chat.'));
   else if (del) openSafety('remove', del.dataset.del, del.dataset.name);

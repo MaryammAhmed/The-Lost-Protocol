@@ -1253,8 +1253,8 @@ async function run(){if(S.run)return;if(modeRun&&modeRun.seedMode&&(modeRun.over
     S.fewestBlocksTarget = L.fewestBlocks || null;
     S.reverseEngineerData = L.reverseEngineer || null;
   }
-  if(DIFF==='pro'&&!L.boss&&count(S.script)>L.par+2){msg('Professional rules: use at most '+(L.par+2)+' blocks for this mission.','bad');return}
-  if(hardMode()&&!L.boss&&count(S.script)>L.par+1){msg('Hardcore rule: this mission allows at most '+(L.par+1)+' blocks. Try a tighter solution.','bad');return}
+  const live=!!(modeRun&&modeRun.live);if(!live&&DIFF==='pro'&&!L.boss&&count(S.script)>L.par+2){msg('Professional rules: use at most '+(L.par+2)+' blocks for this mission.','bad');return}
+  if(!live&&hardMode()&&!L.boss&&count(S.script)>L.par+1){msg('Hardcore rule: this mission allows at most '+(L.par+1)+' blocks. Try a tighter solution.','bad');return}
   if(L.cap&&count(S.script)>L.cap){msg('This mission allows at most '+L.cap+' blocks. Try a loop.','bad');return}
   if(L.boss&&(bossWait||bossRepeat()))return;
   if(!modeRun)bumpTry(key(S.ci,S.li));S.runT0=Date.now();traceInit();
@@ -1411,7 +1411,7 @@ function goals(){const L=lv(),CS=cases(),X=CS[cc],g=[];
   if(X.say!=null)g.push(['say','Say "'+X.say+'"']);
   if(L.needs)g.push(['loop','Use a repeat block']);
   if(L.rule)g.push(['rule',(L.boss?'Round rule: ':'Also: ')+L.rule.txt]);
-  g.push(['tip',L.boss?'Stars come from your hearts. Keep your hearts for more stars.':'For 3 stars use '+(L.par+PB())+' blocks or fewer'+(DIFF==='pro'?' (limit: '+(L.par+2)+')':'')]);
+  g.push(['tip',L.boss?'Stars come from your hearts. Keep your hearts for more stars.':'For 3 stars use '+(L.par+PB())+' blocks or fewer'+(DIFF==='pro'&&!(modeRun&&modeRun.live)?' (limit: '+(L.par+2)+')':'')]);
 
   const html = g.map(([k,t])=>`<li class="${k==='tip'?'tip':''}" data-g="${k}">${t}</li>`).join('');
   if (PATH === 'g16') {
@@ -1621,7 +1621,7 @@ $('#adminPrev').onclick=openAdminPreview;
 $('#bugOpen').onclick=()=>TLP.openBugReport('Game');
 $('#exit').onclick=()=>{S.run=false;menu()};
 const friendsBtn=$('#friendsBtn');if(friendsBtn)friendsBtn.onclick=()=>{location.href='friends.html'};
-$('#hint').onclick=()=>{if(hardMode()){msg('Hardcore mode has no hints. Trust your own logic.','bad');return}const h=lv().hints,mx=Math.max(1,Math.min(DIFF==='pro'?1:h.length,{g16:99,g710:99,g1112:2,adult:1}[PATH]||99,h.length));if(S.hint<mx){S.hint++;buddySay('Hint taken. No shame in it.','happy');const hintBtn = $('#hint');if(hintBtn){pulse(hintBtn,1.1,200);const rect=hintBtn.getBoundingClientRect();burst(rect.left+rect.width/2,rect.top+rect.height/2,10,['var(--b)','var(--a)','#ffd36a']);ringBurst(rect.left+rect.width/2,rect.top+rect.height/2,'var(--b)',2)}if(modeRun&&modeRun.seedMode){modeRun.rules.hints=(modeRun.rules.hints||0)+1;modeRun.rules.hintsTotal=(modeRun.rules.hintsTotal||0)+1;msg(`<b>Hint ${S.hint}/${mx}:</b> ${h[S.hint-1]} <span class="hint-cost">-${modeRun.rules.hintCost} pts</span>`,'hint')}else msg(`<b>Hint ${S.hint}/${mx}:</b> ${h[S.hint-1]}`,'hint')}};
+$('#hint').onclick=()=>{const live=!!(modeRun&&modeRun.live);if(live&&modeRun.stageLock)return;if(!live&&hardMode()){msg('Hardcore mode has no hints. Trust your own logic.','bad');return}const h=lv().hints,mx=live?h.length:Math.max(1,Math.min(DIFF==='pro'?1:h.length,{g16:99,g710:99,g1112:2,adult:1}[PATH]||99,h.length));if(S.hint<mx){S.hint++;buddySay('Hint taken. No shame in it.','happy');const hintBtn = $('#hint');if(hintBtn){pulse(hintBtn,1.1,200);const rect=hintBtn.getBoundingClientRect();burst(rect.left+rect.width/2,rect.top+rect.height/2,10,['var(--b)','var(--a)','#ffd36a']);ringBurst(rect.left+rect.width/2,rect.top+rect.height/2,'var(--b)',2)}if(modeRun&&modeRun.seedMode){modeRun.rules.hints=(modeRun.rules.hints||0)+1;modeRun.rules.hintsTotal=(modeRun.rules.hintsTotal||0)+1;msg(`<b>Hint ${S.hint}/${mx}:</b> ${h[S.hint-1]} <span class="hint-cost">-${modeRun.rules.hintCost} pts</span>`,'hint')}else msg(`<b>Hint ${S.hint}/${mx}:</b> ${h[S.hint-1]}`,'hint')}};
 // Shows a mission briefing before entering a campaign level.
 function openBriefing(c,l){
   const L=CH[c]&&CH[c].L[l];
@@ -2294,6 +2294,8 @@ function copyText(text,okMsg){const done=()=>{if(okMsg)toast(okMsg)};const fallb
 // Renders the compact HUD strip shown above the game during seeded challenge runs.
 function renderModeBar(){
   const bar=$('#modeBar');if(!bar)return;
+  if(modeRun&&modeRun.live&&$('#game')&&!$('#game').hidden){modeRun.live.bar(bar);return}
+  bar.onclick=null;bar._h='';
   if(!modeRun||!modeRun.seedMode||!$('#game')||$('#game').hidden){bar.hidden=true;bar.innerHTML='';return}
   const R=modeRun.rules,total=modeRun.queue.length,cur=modeRun.index+1,co=modeRun.coop||modeRun.duel||null;
   const hearts=Array.from({length:R.maxLives},function(_,i){return '<i class="'+(i<R.lives?'on':'off')+'" aria-hidden="true">&#9829;</i>'}).join('');
@@ -2315,6 +2317,7 @@ function shareSeededRun(){if(!modeRun||!modeRun.seedMode)return;const R=modeRun.
 // Removes one life in a seeded run and returns a short note to append to the message.
 function seededLoseLife(){
   if(!modeRun||!modeRun.seedMode||modeRun.over)return '';
+  if(modeRun.live){breakCombo();return modeRun.live.miss()}
   const R=modeRun.rules;R.lives=Math.max(0,(R.lives||0)-1);R.streak=0;R.misses=(R.misses||0)+1;
   breakCombo();
   const bar=$('#modeBar');if(bar){bar.classList.remove('mb-hit');void bar.offsetWidth;bar.classList.add('mb-hit')}
@@ -2324,6 +2327,7 @@ function seededLoseLife(){
 }
 // Handles a stage timer reaching zero during a seeded run.
 function modeStageTimeout(){
+  if(modeRun&&modeRun.live)return;
   if(!modeRun||!modeRun.seedMode||modeRun.over)return;
   S.run=false;const btn=$('#run');if(btn)btn.disabled=false;
   const note=seededLoseLife();
@@ -2337,6 +2341,7 @@ function modeStageTimeout(){
 // Scores a solved seeded stage, advancing streak and showing stage feedback.
 function completeSeededStage(st,n){
   const current=modeRun;if(!current||!current.seedMode||current.stageLock)return;
+  if(current.live){current.live.solved(n);return}
   current.stageLock=true;
   const R=current.rules,item=current.queue[current.index],L=item.gen;
   const timeLeft=Math.max(0,Number(S.missionTimeLeft)||0);
@@ -2791,7 +2796,8 @@ function showModeStage(){
       else if(mod.id==='mirror'){GENLV.allow=(GENLV.allow||[]).slice().reverse()}
     }
     renderModeBar();
-    if(modeRun.coop){modeRun.stageT0=0;prepareCoopStage()}
+    if(modeRun.live)modeRun.stageT0=Date.now();
+    else if(modeRun.coop){modeRun.stageT0=0;prepareCoopStage()}
     else if(modeRun.duel){modeRun.stageT0=0;prepareDuelStage()}
     else{modeRun.stageT0=Date.now();startMissionTimer(modeRun.rules.timeLimitMs);startGhost()}
     return;
@@ -2803,7 +2809,7 @@ function showModeStage(){
 // Handle complete mode stage logic.
 function completeModeStage(st,n){if(!modeRun)return;if(modeRun.seedMode){completeSeededStage(st,n);return}const current=modeRun;current.scripts.push(JSON.parse(JSON.stringify(S.script)));current.points+=Math.max(50,500-n*25+st*50);if(++current.index<current.queue.length){showModeStage();return}if(current.replay){S.ci=current.returnSpot.c;S.li=current.returnSpot.l;modeRun=null;menu();toast('Best-run replay complete. No campaign score changed.');return}const old=readModeBest(current.kind),record={points:current.points,month:modeMonth(),path:PATH,diff:DIFF,levels:current.queue,scripts:current.scripts},newBest=!old||record.points>old.points;if(newBest){try{localStorage.setItem(modeRecordKey(current.kind),JSON.stringify(record))}catch(e){}}const best=readModeBest(current.kind);S.ci=current.returnSpot.c;S.li=current.returnSpot.l;modeRun=null;const replayButton=best&&best.scripts?'<button type="button" id="modeReplayBest">Replay best run</button>':'';$('#pan').innerHTML='<span class="hand">'+current.title+' - '+current.queue.length+' puzzles</span><h2>'+(newBest?'New personal best':'Challenge complete')+'</h2><div class="payoff"><span><small>This run</small><b>'+record.points+' points</b></span><span><small>Personal best</small><b>'+(best?best.points:record.points)+' points</b></span><span><small>Season</small><b>'+modeMonth()+'</b></span></div><p>Every puzzle is solved. Campaign stars, scores, and chapter unlocks were left unchanged.</p><div class="mode-result"><button class="primary" id="modeAgain">Play this mode again</button>'+replayButton+'<button id="modeMap">Chapter map</button></div>';$('#pan').classList.add('big');$('#res').hidden=false;document.getElementById('modeAgain').onclick=()=>{document.getElementById('res').hidden=true;startMode(current.kind,false)};document.getElementById('modeMap').onclick=()=>{document.getElementById('res').hidden=true;menu()};const replay=document.getElementById('modeReplayBest');if(replay)replay.onclick=()=>{document.getElementById('res').hidden=true;startMode(current.kind,true)};renderModeHall()}
 // Renders the main chapter map, mode hall, and learner dashboard.
-function menu(){if(modeRun){S.ci=modeRun.returnSpot.c;S.li=modeRun.returnSpot.l}modeRun=null;GENLV=null;stopGhost();try{track.classList.remove('fogmod')}catch(e){}const _cp=$('#coopPass');if(_cp)_cp.hidden=true;const _lm=$('#layoutModal');if(_lm)_lm.hidden=true;document.body.classList.remove('ly-mode');renderModeBar();try{sessionStorage.removeItem('tlp-resume')}catch(e){}try{localStorage.removeItem('tlp-bossend'+S.ci)}catch(e){}stopBossClock();stopNarration();stopMissionTimer();document.querySelectorAll('.coach').forEach(x=>x.remove());try{window.TLP_MUSIC&&TLP_MUSIC.setTheme(PATH)}catch(e){};const hudEl=$('#hud');if(hudEl)hudEl.hidden=false;$('#menu').hidden=false;setHubTab(hubTab||'home',true);$('#game').hidden=true;window.scrollTo({top:0,left:0,behavior:'instant'});$('#exit').hidden=true;$('#name').value=S.name;delete document.body.dataset.sec;hud();renderPick();renderModeHall();renderMasteryMap();renderSkillTree();renderProfileCard();renderHeroAvatar();renderHomeCards();renderContinue();renderTally();renderStreak();renderDaily();renderStatusStrip();mountAvatarLife();if(window.TLP_PRESENCE)TLP_PRESENCE.setActivity('On the chapter map · '+(PATHS_CFG[PATH]?PATHS_CFG[PATH].n:''));
+function menu(){if(modeRun&&modeRun.live){const live=modeRun.live;modeRun.live=null;live.leave()}try{$('#pal').classList.remove('mirrored')}catch(e){}if(modeRun){S.ci=modeRun.returnSpot.c;S.li=modeRun.returnSpot.l}modeRun=null;GENLV=null;stopGhost();try{track.classList.remove('fogmod')}catch(e){}const _cp=$('#coopPass');if(_cp)_cp.hidden=true;const _lm=$('#layoutModal');if(_lm)_lm.hidden=true;document.body.classList.remove('ly-mode');renderModeBar();try{sessionStorage.removeItem('tlp-resume')}catch(e){}try{localStorage.removeItem('tlp-bossend'+S.ci)}catch(e){}stopBossClock();stopNarration();stopMissionTimer();document.querySelectorAll('.coach').forEach(x=>x.remove());try{window.TLP_MUSIC&&TLP_MUSIC.setTheme(PATH)}catch(e){};const hudEl=$('#hud');if(hudEl)hudEl.hidden=false;$('#menu').hidden=false;setHubTab(hubTab||'home',true);$('#game').hidden=true;window.scrollTo({top:0,left:0,behavior:'instant'});$('#exit').hidden=true;$('#name').value=S.name;delete document.body.dataset.sec;hud();renderPick();renderModeHall();renderMasteryMap();renderSkillTree();renderProfileCard();renderHeroAvatar();renderHomeCards();renderContinue();renderTally();renderStreak();renderDaily();renderStatusStrip();mountAvatarLife();if(window.TLP_PRESENCE)TLP_PRESENCE.setActivity('On the chapter map · '+(PATHS_CFG[PATH]?PATHS_CFG[PATH].n:''));
 
 
   const MS=mainSecs(),kd=MS.filter(s=>done(s.boss)).length;
@@ -3221,7 +3227,7 @@ function kidBurst(){
  }
 }
 try{DIFF=localStorage.getItem('tlp-diff')||'int'}catch(e){}
-const DH=()=>hardMode()?1:((DIFF==='beg'?5:DIFF==='pro'?2:3)+({g16:2,g710:1}[PATH]||0)),PB=()=>(DIFF==='beg'?2:0)+({g16:2,g710:1}[PATH]||0);
+const DH=()=>hardMode()?1:((DIFF==='beg'?5:DIFF==='pro'?2:3)+({g16:2,g710:1}[PATH]||0)),PB=()=>modeRun&&modeRun.live?0:(DIFF==='beg'?2:0)+({g16:2,g710:1}[PATH]||0);
 
 
 
@@ -3625,14 +3631,14 @@ async function initGameSession(){
   const wantContinue=params.get('continue')==='1';
   const wantWatch=params.get('watch');
   const wantComms=params.get('comms');
-  if(wantComms)setTimeout(function(){
-    const m=$('#commsModal');if(m)m.hidden=false;
-    const inp=$('#commsRoom');
-    if(inp)inp.value=String(wantComms).toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);
-    commsStatus('Press Join voice to accept the call.');
-  },600);
+  if(wantComms){
+    contHandled=true;
+    setTimeout(()=>startCall(wantComms,params.get('call'),params.get('name')),600);
+    try{history.replaceState(null,'',location.pathname)}catch(e){}
+  }
   try{
-    if(wantWatch){
+    if(params.get('live')||wantComms){contHandled=true}
+    else if(wantWatch){
       contHandled=true;
       try{history.replaceState(null,'',location.pathname)}catch(e){}
       setTimeout(()=>{if(!$('#sc-body'))watchStory(wantWatch,params.get('path'))},80);
@@ -4659,9 +4665,10 @@ let commsChan=null,commsRoom='',commsId='',commsRaw=null,commsSend=null,commsCtx
 let commsMuted=false,commsDeafened=false,commsOpen=false,commsPTTHeld=false,commsTeamVol=1,commsMicVol=1,commsPeers={},commsAudio=[];
 function commsSupported(){return !!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.RTCPeerConnection&&window.MediaStream)}
 function commsStatus(t){const el=$('#commsStatus');if(el)el.textContent=t}
+function commsMyName(){let m=null;try{m=TLP_PRESENCE.me()}catch(e){}return String((m&&m.name)||S.name||'Player').slice(0,24)}
 function commsSendMsg(obj){
   if(!commsChan)return;
-  try{commsChan.send({type:'broadcast',event:'comms',payload:Object.assign({from:commsId,name:S.name||'Player'},obj)})}catch(e){}
+  try{commsChan.send({type:'broadcast',event:'comms',payload:Object.assign({from:commsId,name:commsMyName()},obj)})}catch(e){}
 }
 function commsMicEnabled(){return !commsMuted&&(commsOpen||commsPTTHeld)}
 function commsApplyMic(){
@@ -4689,6 +4696,10 @@ async function commsStartMic(deviceId){
   commsRaw=raw;
   try{
     if(!commsCtx)commsCtx=new (window.AudioContext||window.webkitAudioContext)();
+    // A paused audio context would send silence, so send the plain microphone then.
+    if(commsCtx.state!=='running')await Promise.race([commsCtx.resume(),new Promise(r=>setTimeout(r,500))]).catch(()=>{});
+    commsRelayTap(raw);
+    if(commsCtx.state!=='running')throw new Error('paused');
     const src=commsCtx.createMediaStreamSource(raw);
     commsGain=commsCtx.createGain();commsGain.gain.value=commsMicVol;
     const dest=commsCtx.createMediaStreamDestination();
@@ -4717,7 +4728,7 @@ async function commsJoin(){
   if(commsChan){return}
   if(!commsSupported()){commsStatus('Voice needs a browser with microphone and WebRTC support.');return}
   const inp=$('#commsRoom');
-  const room=String(inp&&inp.value||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);
+  const room=String(inp&&inp.value||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,24);
   if(room.length<3){commsStatus('Enter a room code of at least 3 letters or numbers.');if(inp)inp.focus();return}
   const sb=window.TLP_AUTH&&TLP_AUTH.supabase;
   if(!sb){commsStatus('Realtime is unavailable right now.');return}
@@ -4730,7 +4741,8 @@ async function commsJoin(){
     commsChan.subscribe(st=>{
       if(st==='SUBSCRIBED'){
         commsSendMsg({type:'hello'});
-        commsStatus('In room '+room+'. Hold "Hold to talk" or turn on Open mic.');
+        clearInterval(commsWatch);commsWatch=setInterval(commsCheck,1500);
+        commsStatus(commsPrivate()?(commsWho?'Waiting for '+commsWho+' to join.':'Waiting for the other player to join.'):'In room '+room+'. '+(commsOpen?'Your mic is on.':'Hold "Hold to talk" or turn on Open mic.'));
       }else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'){
         commsStatus('Could not connect to the voice room. Check your connection and try again.');
       }
@@ -4749,6 +4761,8 @@ function commsLeave(){
   try{commsSendMsg({type:'bye'})}catch(e){}
   Object.keys(commsPeers).forEach(k=>commsClosePeer(k));
   if(commsChan){try{commsChan.unsubscribe()}catch(e){}}
+  clearInterval(commsWatch);if(commsRing){commsRing.stop();commsRing=null}commsWho='';
+  if(commsTap){try{commsTap.disconnect()}catch(e){}commsTap=null}
   commsChan=null;commsRoom='';
   if(commsRaw){commsRaw.getTracks().forEach(t=>t.stop());commsRaw=null}
   if(commsCtx){try{commsCtx.close()}catch(e){}commsCtx=null}
@@ -4773,7 +4787,7 @@ function commsClosePeer(id){
 function commsPeer(id,name){
   if(commsPeers[id])return commsPeers[id];
   const pc=new RTCPeerConnection({iceServers:COMMS_ICE});
-  const peer={id:id,name:name||('Operative '+id.slice(0,3)),pc:pc,audio:null};
+  const peer={id:id,name:name||('Operative '+id.slice(0,3)),pc:pc,audio:null,t0:Date.now(),ice:[],relay:false,next:0};
   commsPeers[id]=peer;
   if(commsSend)commsSend.getTracks().forEach(t=>{try{pc.addTrack(t,commsSend)}catch(e){}});
   pc.onicecandidate=e=>{if(e.candidate)commsSendMsg({type:'ice',to:id,candidate:e.candidate.toJSON?e.candidate.toJSON():e.candidate})};
@@ -4782,6 +4796,7 @@ function commsPeer(id,name){
     if(!peer.audio){
       const au=new Audio();au.autoplay=true;au.playsInline=true;au.srcObject=stream;au.muted=commsDeafened;au.volume=commsTeamVol;
       document.body.appendChild(au);peer.audio=au;commsAudio.push(au);
+      const start=()=>{const pr=au.play();if(pr)pr.catch(()=>{commsStatus('Click anywhere to hear your friend.');document.addEventListener('pointerdown',start,{once:true})})};start();
     }
     try{
       if(commsCtx){const src=commsCtx.createMediaStreamSource(stream);const an=commsCtx.createAnalyser();an.fftSize=512;src.connect(an);commsMeters[id]=an}
@@ -4790,10 +4805,8 @@ function commsPeer(id,name){
   };
   pc.onconnectionstatechange=()=>{
     commsRenderPeople();commsDockSync();
-    if(pc.connectionState==='failed'){
-      commsStatus('A teammate connection dropped. Reconnecting...');
-      setTimeout(()=>{commsClosePeer(id);commsSendMsg({type:'hello'})},900);
-    }
+    if(pc.connectionState==='connected'){peer.relay=false;commsStatus('Connected to '+peer.name+'. '+(commsMicEnabled()?'You can talk now.':'Hold "Hold to talk" or turn on Open mic.'))}
+    else if(pc.connectionState==='failed')commsRelayOn(peer,true);
   };
   commsRenderPeople();commsDockSync();
   return peer;
@@ -4807,34 +4820,97 @@ async function commsOffer(id){
 }
 async function commsHandle(p){
   if(!p||!p.from||p.from===commsId)return;
-  if(p.type==='hello'){
-    if(commsPeers[p.from]){return}
-    commsPeer(p.from,p.name);
-    commsSendMsg({type:'hello'});
+  // Calls and match voice are for two people only.
+  if(commsPrivate()&&!commsPeers[p.from]&&Object.keys(commsPeers).some(k=>!commsStale(commsPeers[k])))return;
+  let peer=commsPeers[p.from];
+  if(p.type==='hello'||(p.type==='here'&&p.to===commsId)){
+    if(peer&&(peer.relay||peer.pc.connectionState==='connected'||Date.now()-peer.t0<12000)){if(p.type==='hello')commsSendMsg({type:'here',to:p.from});return}
+    if(peer)commsClosePeer(p.from);
+    if(commsPrivate())Object.keys(commsPeers).forEach(commsClosePeer);
+    peer=commsPeer(p.from,p.name);
+    if(commsRing){commsRing.stop();commsRing=null}
+    if(p.type==='hello')commsSendMsg({type:'here',to:p.from});
     if(commsId<p.from)commsOffer(p.from);
-    commsStatus('Teammate joined. Connecting...');
+    commsStatus(peer.name+' joined. Connecting...');
   }else if(p.type==='offer'&&p.to===commsId){
-    const peer=commsPeer(p.from,p.name);
-    try{await peer.pc.setRemoteDescription(p.sdp);const ans=await peer.pc.createAnswer();await peer.pc.setLocalDescription(ans);commsSendMsg({type:'answer',to:p.from,sdp:peer.pc.localDescription})}catch(e){}
+    if(peer&&peer.pc.signalingState!=='stable'||peer&&peer.pc.remoteDescription){commsClosePeer(p.from);peer=null}
+    peer=peer||commsPeer(p.from,p.name);
+    try{await peer.pc.setRemoteDescription(p.sdp);commsIce(peer);const ans=await peer.pc.createAnswer();await peer.pc.setLocalDescription(ans);commsSendMsg({type:'answer',to:p.from,sdp:peer.pc.localDescription})}catch(e){}
   }else if(p.type==='answer'&&p.to===commsId){
-    const peer=commsPeers[p.from];
-    if(peer){try{await peer.pc.setRemoteDescription(p.sdp)}catch(e){}}
+    if(peer){try{await peer.pc.setRemoteDescription(p.sdp);commsIce(peer)}catch(e){}}
   }else if(p.type==='ice'&&p.to===commsId){
-    const peer=commsPeers[p.from];
-    if(peer&&p.candidate){try{await peer.pc.addIceCandidate(p.candidate)}catch(e){}}
+    if(peer&&p.candidate){peer.ice.push(p.candidate);commsIce(peer)}
+  }else if(p.type==='relay'&&p.to===commsId){
+    if(peer)commsRelayOn(peer,false);
+  }else if(p.type==='au'){
+    if(peer&&!peer.relay&&peer.pc.connectionState!=='connected')commsRelayOn(peer,false);
+    if(peer&&peer.relay)commsRelayPlay(peer,p.d);
   }else if(p.type==='bye'){
+    if(peer)commsStatus(peer.name+' left the call.');
     commsClosePeer(p.from);
   }
 }
+// Network candidates can arrive before the offer or answer they belong to.
+function commsIce(peer){if(!peer.pc.remoteDescription)return;peer.ice.splice(0).forEach(c=>{peer.pc.addIceCandidate(c).catch(()=>{})})}
+function commsPrivate(){return commsRoom.length>=14}
+function commsStale(p){return !p.relay&&p.pc.connectionState!=='connected'&&Date.now()-p.t0>12000}
+// Keeps saying hello until someone is there, and falls back to relayed sound
+// when two networks will not connect directly.
+function commsCheck(){
+  const list=Object.keys(commsPeers).map(k=>commsPeers[k]);
+  if(!list.some(p=>p.relay||p.pc.connectionState==='connected'))commsSendMsg({type:'hello'});
+  list.forEach(p=>{if(!p.relay&&p.pc.connectionState!=='connected'&&Date.now()-p.t0>7000)commsRelayOn(p,true)});
+}
+/* ---- Relayed sound: 8 kHz, 8-bit, only while someone is speaking ---- */
+let commsWatch=0,commsWho='',commsRing=null,commsTap=null,commsBuf=[],commsHang=0;
+function commsRelayOn(p,tell){
+  if(p.relay)return;
+  p.relay=true;if(tell)commsSendMsg({type:'relay',to:p.id});
+  if(commsCtx&&commsCtx.state!=='running'){commsCtx.resume().catch(()=>{});commsStatus('Click anywhere to start the sound.');document.addEventListener('pointerdown',()=>{if(commsCtx)commsCtx.resume()},{once:true})}
+  else commsStatus('Connected to '+p.name+' through the game server. '+(commsMicEnabled()?'You can talk now.':'Hold "Hold to talk" or turn on Open mic.'));
+  commsRenderPeople();
+}
+function commsRelayTap(raw){
+  if(commsTap){try{commsTap.disconnect()}catch(e){}}
+  const src=commsCtx.createMediaStreamSource(raw),sp=commsCtx.createScriptProcessor(4096,1,1),step=commsCtx.sampleRate/8000;
+  let at=0;
+  sp.onaudioprocess=e=>{
+    if(!commsChan||!commsMicEnabled()||!Object.keys(commsPeers).some(k=>commsPeers[k].relay)){commsBuf=[];return}
+    const d=e.inputBuffer.getChannelData(0);let sum=0;for(let i=0;i<d.length;i++)sum+=d[i]*d[i];
+    if(Math.sqrt(sum/d.length)>.008)commsHang=Date.now()+600;
+    if(Date.now()>commsHang){commsBuf=[];return}
+    for(;at<d.length;at+=step){
+      const a=Math.floor(at),b=Math.min(d.length,Math.floor(at+step));let v=0;for(let i=a;i<b;i++)v+=d[i];
+      v=Math.max(-1,Math.min(1,v/Math.max(1,b-a)*commsMicVol));
+      commsBuf.push(Math.round((Math.sign(v)*Math.log(1+255*Math.abs(v))/Math.log(256)+1)*127.5));
+    }
+    at-=d.length;
+    while(commsBuf.length>=1600)commsSendMsg({type:'au',d:btoa(String.fromCharCode.apply(null,commsBuf.splice(0,1600)))});
+  };
+  src.connect(sp);sp.connect(commsCtx.destination);commsTap=sp;
+}
+function commsRelayPlay(p,d){
+  if(!commsCtx||commsDeafened||typeof d!=='string'||d.length>4000)return;
+  try{
+    const s=atob(d),b=commsCtx.createBuffer(1,s.length,8000),o=b.getChannelData(0);
+    for(let i=0;i<s.length;i++){const y=s.charCodeAt(i)/127.5-1;o[i]=Math.sign(y)*(Math.pow(256,Math.abs(y))-1)/255}
+    if(!p.out){p.out=commsCtx.createGain();const an=commsCtx.createAnalyser();an.fftSize=512;p.out.connect(an);p.out.connect(commsCtx.destination);commsMeters[p.id]=an}
+    p.out.gain.value=commsTeamVol;
+    const n=commsCtx.createBufferSource();n.buffer=b;n.connect(p.out);
+    if(p.next<commsCtx.currentTime)p.next=commsCtx.currentTime+.15;
+    if(p.next>commsCtx.currentTime+1.5)return;
+    n.start(p.next);p.next+=b.duration;p.heard=(p.heard||0)+1;
+  }catch(e){}
+}
 function commsRenderPeople(){
   const box=$('#commsPeople');if(!box)return;
-  const rows=[{id:'me',name:S.name||'You',local:true}].concat(Object.keys(commsPeers).map(k=>({id:k,name:commsPeers[k].name,state:commsPeers[k].pc.connectionState})));
+  const rows=[{id:'me',name:S.name||'You',local:true}].concat(Object.keys(commsPeers).map(k=>({id:k,name:commsPeers[k].name,state:commsPeers[k].relay?'connected':commsPeers[k].pc.connectionState})));
   box.innerHTML=rows.map(r=>'<span class="comms-person'+(r.local?' me':'')+'" data-cid="'+r.id+'"><i class="cp-dot" aria-hidden="true"></i><b>'+seedEsc(r.name||'Teammate')+'</b><small>'+(r.local?'you':(r.state||'connecting'))+'</small></span>').join('');
 }
 function commsDockSync(){
   const dock=$('#commsDock');if(!dock)return;
   dock.hidden=!commsChan;
-  const rm=$('#commsDockRoom');if(rm)rm.textContent=commsRoom||'ROOM';
+  const rm=$('#commsDockRoom');if(rm)rm.textContent=commsPrivate()?'Voice':commsRoom||'ROOM';
   const pp=$('#commsDockPeople');if(pp)pp.textContent=(1+Object.keys(commsPeers).length)+' in room';
 }
 function commsLoop(){
@@ -4854,7 +4930,7 @@ function commsLoop(){
 // Small public surface used by the UI and by automated tests.
 window.TLP_COMMS={
   join:commsJoin,leave:commsLeave,
-  status:()=>({room:commsRoom,id:commsId,connected:!!commsChan,muted:commsMuted,deafened:commsDeafened,open:commsOpen,pttHeld:commsPTTHeld,micEnabled:commsMicEnabled(),peers:Object.keys(commsPeers).map(k=>({id:k,name:commsPeers[k].name,state:commsPeers[k].pc.connectionState,audio:!!commsPeers[k].audio}))}),
+  status:()=>({room:commsRoom,id:commsId,connected:!!commsChan,muted:commsMuted,deafened:commsDeafened,open:commsOpen,pttHeld:commsPTTHeld,micEnabled:commsMicEnabled(),peers:Object.keys(commsPeers).map(k=>({id:k,name:commsPeers[k].name,state:commsPeers[k].relay?'connected':commsPeers[k].pc.connectionState,audio:!!commsPeers[k].audio,relay:commsPeers[k].relay,heard:commsPeers[k].heard||0}))}),
   setMute:commsSetMute,setDeafen:commsSetDeafen,
   pttDown:()=>{commsPTTHeld=true;commsApplyMic()},
   pttUp:()=>{commsPTTHeld=false;commsApplyMic()}
@@ -4878,7 +4954,7 @@ function initComms(){
     ptt.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter'){commsPTTHeld=false;commsApplyMic()}});
   }
   const inp=$('#commsRoom');
-  if(inp)inp.addEventListener('input',()=>{const v=String(inp.value||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);if(v!==inp.value){const p=inp.selectionStart;inp.value=v;try{inp.setSelectionRange(Math.min(p==null?v.length:p,v.length),Math.min(p==null?v.length:p,v.length))}catch(e){}}});
+  if(inp)inp.addEventListener('input',()=>{const v=String(inp.value||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,24);if(v!==inp.value){const p=inp.selectionStart;inp.value=v;try{inp.setSelectionRange(Math.min(p==null?v.length:p,v.length),Math.min(p==null?v.length:p,v.length))}catch(e){}}});
   const micSel=$('#commsMic');if(micSel)micSel.onchange=()=>{if(commsChan)commsStartMic(micSel.value)};
   const spkSel=$('#commsSpk');if(spkSel)spkSel.onchange=()=>{commsAudio.forEach(a=>{if(a.setSinkId)try{a.setSinkId(spkSel.value)}catch(e){}})};
   const mv=$('#commsMicVol');if(mv)mv.oninput=()=>{commsMicVol=(+mv.value||0)/100;if(commsGain)commsGain.gain.value=commsMicVol};
@@ -4889,33 +4965,21 @@ function initComms(){
 }
 initComms();
 
-/* ==== Friend call notifications ==== */
-// A friend's call room travels through presence, so it can reach the game
-// without loading chat. Do-not-disturb, away and invisible states suppress it.
-const _seenCalls={};
-function commsMyStatus(){try{return window.TLP_PRESENCE?TLP_PRESENCE.status():'online'}catch(e){return 'online'}}
-function openCommsRoom(room){
+/* ==== Calls between two friends ==== */
+// Joins a private voice room with the microphone open, as people expect of a call.
+function openCommsRoom(room,name){
+  if(commsChan){if(commsRoom===room){const m=$('#commsModal');if(m)m.hidden=false;return Promise.resolve()}commsLeave()}
   const m=$('#commsModal');if(m)m.hidden=false;
-  const inp=$('#commsRoom');if(inp)inp.value=String(room||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);
-  if(typeof commsJoin==='function')commsJoin();
+  commsWho=name||'';commsOpen=true;commsMuted=false;
+  const o=$('#commsOpen');if(o)o.checked=true;
+  const inp=$('#commsRoom');if(inp)inp.value=String(room||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,24);
+  return commsJoin();
 }
-function showCallToast(f){
-  const el=$('#callToast');if(!el)return;
-  el.innerHTML='<span class="ct-ico" aria-hidden="true">&#128222;</span><div class="ct-copy"><b>'+seedEsc(f.name)+' is calling</b><small>Live Comms &middot; room '+seedEsc(f.call)+'</small></div><button class="btn sm" type="button" id="ctJoin">Join</button><button class="ct-x" type="button" id="ctX" aria-label="Dismiss call">&#215;</button>';
-  el.hidden=false;
-  const j=$('#ctJoin');if(j)j.onclick=()=>{el.hidden=true;openCommsRoom(f.call)};
-  const x=$('#ctX');if(x)x.onclick=()=>{el.hidden=true};
-  clearTimeout(showCallToast._t);
-  showCallToast._t=setTimeout(()=>{el.hidden=true},12000);
+async function startCall(room,to,name){
+  await openCommsRoom(room,name);
+  if(!commsChan||!to||!window.TLP_LIVE)return;
+  try{await TLP_PRESENCE.start()}catch(e){}
+  if(!TLP_PRESENCE.me()){commsStatus('Sign in to call a friend.');return}
+  commsStatus('Calling '+name+'...');
+  commsRing=TLP_LIVE.invite({to:to,kind:'call',code:commsRoom},a=>{commsRing=null;if(a!=='yes')commsStatus({no:name+' declined the call.',busy:name+' is busy right now.',none:name+' did not answer.',refused:'The call could not be sent. Check that you are still friends.'}[a]||'')});
 }
-function checkFriendCalls(){
-  if(['dnd','away','invisible','sleeping','busy'].indexOf(commsMyStatus())>=0)return;
-  if(!window.TLP_PRESENCE||!TLP_PRESENCE.friends)return;
-  let list=[];try{list=TLP_PRESENCE.friends()}catch(e){return}
-  const hit=list.filter(f=>f.online&&f.call&&!_seenCalls[f.call])[0];
-  if(!hit)return;
-  _seenCalls[hit.call]=1;
-  showCallToast(hit);
-}
-setInterval(checkFriendCalls,6000);
-try{if(window.TLP_PRESENCE&&TLP_PRESENCE.onChange)TLP_PRESENCE.onChange(checkFriendCalls)}catch(e){}

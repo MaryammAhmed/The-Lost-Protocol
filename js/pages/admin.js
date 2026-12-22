@@ -87,7 +87,57 @@ function table(head, rows) {
 
 /*
  * Tab implementations. Each is an async function that returns HTML; show() * injects the result into #panel. Read only tabs fetch on demand so switching * tabs always reflects current server data rather than a stale cache. */
+/* ==== Live games: watch both boards and send challenges ==== */
+const LG_CMDS = [['time_more', '+30 seconds'], ['time_less', '-30 seconds'], ['double', 'Double points'], ['heart', 'Extra heart'], ['fog', 'Fog'], ['mirror', 'Mirror palette'], ['budget', 'Block budget'], ['swap', 'New puzzle'], ['pause', 'Pause'], ['resume', 'Resume'], ['end', 'End match']];
+const LG = {
+  ch: null, code: '', m: null, p: {}, timer: 0, end: 0,
+  stop() { if (this.ch) { try { A().supabase.removeChannel(this.ch); } catch (e) {} } clearInterval(this.timer); this.ch = null; this.code = ''; this.m = null; this.p = {}; },
+  watch(code) {
+    this.stop(); this.code = code;
+    this.ch = A().supabase.channel((window.TLP_LIVE_PREFIX || 'tlp-') + 'match-' + code, { config: { broadcast: { self: false } } });
+    this.ch.on('broadcast', { event: 'm' }, ({ payload }) => {
+      if (!payload) return;
+      if (payload.t === 'm') { this.m = payload; this.end = Date.now() + payload.left; }
+      if (payload.t === 'p') this.p[payload.role === 'host' ? 'host' : 'guest'] = Object.assign({ seen: Date.now() }, payload);
+    });
+    this.ch.subscribe((s) => { if (s === 'SUBSCRIBED') this.send('watch'); });
+    $('#panel').innerHTML = '<button type="button" class="row-btn" data-lg="list">Back to live games</button><h3 id="lgHead">Connecting...</h3><div class="lg-boards" id="lgBoards"></div><h4>Send a challenge to both players</h4><div class="lg-cmds">' + LG_CMDS.map((c) => '<button type="button" class="row-btn" data-lg="cmd" data-cmd="' + c[0] + '">' + c[1] + '</button>').join('') + '</div>';
+    this.timer = setInterval(() => this.draw(), 250);
+  },
+  async send(kind) {
+    const r = await A().supabase.from('live_commands').insert({ room: this.code, kind });
+    if (r.error) { say('Could not send: ' + r.error.message, true); return; }
+    if (this.ch) this.ch.send({ type: 'broadcast', event: 'm', payload: { t: 'cmd' } });
+    if (kind !== 'watch') say('Sent: ' + (LG_CMDS.find((c) => c[0] === kind) || ['', kind])[1] + '.');
+  },
+  draw() {
+    const box = $('#lgBoards'), M = this.m; if (!box) { this.stop(); return; }
+    if (!M) return;
+    const k = M.round + '-' + M.seeds[M.round], secs = Math.ceil((M.frozen ? M.left : Math.max(0, this.end - Date.now())) / 1000);
+    const st = { lobby: 'In the lobby', count: 'Starting', play: secs + ' seconds left', between: 'Between rounds', over: 'Finished' }[M.phase];
+    $('#lgHead').textContent = (M.kind === 'duel' ? 'Duel' : 'Co-op') + ', round ' + (M.round + 1) + ' of ' + M.seeds.length + ': ' + (M.paused ? 'paused' : M.frozen ? 'waiting for a player' : st);
+    const html = ['host', 'guest'].map((w) => {
+      const p = this.p[w]; if (!p) return '<div class="lg-board">Waiting for a player</div>';
+      const r = (p.res || {})[k], pts = M.seeds.reduce((n, s, i) => { const q = (p.res || {})[i + '-' + s]; return n + (q ? q.pts * (M.dbl[i + '-' + s] ? 2 : 1) : 0); }, 0);
+      return '<div class="lg-board"><b>' + esc(p.name) + '</b><br>' + (+pts || 0) + ' points, ' + ((p.miss || {})[k] | 0) + ' failed runs this round, ' + (Date.now() - p.seen > 6000 ? 'disconnected' : r ? (r.out ? 'out of hearts' : 'solved') : p.run ? 'running' : 'building') +
+        '<div class="lg-track">' + Array.from({ length: 9 }, (_, i) => '<i class="' + (i === +p.pos ? 'on' : '') + '">' + i + '</i>').join('') + '</div><ol>' + ((p.lines || []).slice(0, 40).map((l) => '<li style="--d:' + (+l[0] || 0) + '">' + esc(l[2]) + '</li>').join('') || '<li>No blocks yet</li>') + '</ol></div>';
+    }).join('');
+    if (box._h !== html) { box._h = html; box.innerHTML = html; }
+  }
+};
+
 const TABS = {
+  // Live duels and co-op games. Rooms and commands need migration 20261222010000.
+  async live() {
+    LG.stop();
+    const r = await A().supabase.from('live_rooms').select('code,kind,status,host_name,guest_name,updated_at').neq('status', 'over').gt('updated_at', new Date(Date.now() - 60000).toISOString()).order('updated_at', { ascending: false }).limit(50);
+    if (r.error) {
+      if (!/PGRST205|42P01/.test(String(r.error.code))) throw r.error;
+      return '<h3>Live games</h3><p>Watching games needs one database step. Run <code>supabase/migrations/20261222010000_live_play.sql</code> in the Supabase SQL editor, then open this tab again. Players can already play live without it.</p>';
+    }
+    return '<h3>Live games</h3><p>Pick a game to watch it and send challenges. Players are told when you are watching.</p><button type="button" class="row-btn" data-lg="list">Refresh</button>' +
+      (r.data.map((x) => '<div class="lg-room"><span><b>' + esc(x.host_name || 'Player 1') + '</b> and <b>' + esc(x.guest_name || 'waiting for a friend') + '</b><br>' + (x.kind === 'duel' ? 'Duel' : 'Co-op') + '</span><button type="button" class="row-btn" data-lg="watch" data-code="' + esc(x.code) + '">Watch</button></div>').join('') || '<p>Nobody is playing live right now.</p>');
+  },
   // Snapshot counts plus a diagnostics dump. Every fetch is allowed to fail
   // independently so one broken source does not blank the whole overview.
   async overview() {
@@ -356,15 +406,20 @@ async function show(name) {
   document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === name));
   const panel = $('#panel');
   panel.textContent = 'Loading...'; say('');
-  try { panel.innerHTML = await TABS[name](); }
-  catch (e) { panel.textContent = ''; say('Could not load: ' + (e && e.message ? e.message : 'unknown error'), true); }
+  // A slow tab must not replace the one opened after it.
+  const turn = show.turn = (show.turn || 0) + 1;
+  try { const html = await TABS[name](); if (turn === show.turn) panel.innerHTML = html; }
+  catch (e) { if (turn !== show.turn) return; panel.textContent = ''; say('Could not load: ' + (e && e.message ? e.message : 'unknown error'), true); }
 }
 
 // One delegated click handler for tabs, story versions, streak previews, CSV
 // buttons and every row action. Keeps listeners off freshly rendered markup.
 document.addEventListener('click', async (e) => {
   const t = e.target;
-  if (t.matches('.tabs button')) return show(t.dataset.tab);
+  if (t.matches('.tabs button')) { LG.stop(); return show(t.dataset.tab); }
+  if (t.dataset.lg === 'list') return show('live');
+  if (t.dataset.lg === 'watch') return LG.watch(t.dataset.code);
+  if (t.dataset.lg === 'cmd') return LG.send(t.dataset.cmd);
   if (t.closest('.stver button')) {
     const v = t.closest('.stver button').dataset.ver;
     if (v && v !== storyVer) { storyVer = v; try { localStorage.setItem('tlp-admin-ver', storyVer); } catch (e) {} show('story'); }
