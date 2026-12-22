@@ -29,7 +29,7 @@ table.t td.rk{font:800 16px var(--serif)}
 .lbtools{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch;margin:0 0 12px}
 .lbsearch{flex:1 1 250px;display:flex;align-items:center;gap:9px;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--mut)}
 .lbsearch:focus-within{border-color:var(--a);box-shadow:0 0 0 3px color-mix(in srgb,var(--a) 18%,transparent)}
-.lbsearch input#indSearch{flex:1;min-width:0;min-height:0;padding:0;border:0;border-radius:0;box-shadow:none;background:transparent;color:var(--fg);font:15px var(--sans);outline:none}
+.lbsearch input{flex:1;min-width:0;border:0;background:transparent;color:var(--fg);font:15px var(--sans);outline:none}
 .lbsearch input::-webkit-search-decoration{-webkit-appearance:none}
 .lbbtn,.today{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:transparent;color:inherit;font:700 14px var(--sans);cursor:pointer}
 .lbbtn{background:var(--a);border-color:transparent;color:var(--ink,#0b0f14)}

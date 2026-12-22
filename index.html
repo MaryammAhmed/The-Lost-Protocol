@@ -15,13 +15,14 @@
 <meta property="og:description" content="Learn programming by playing. Play it in your browser, nothing to install.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,800;1,9..144,500;1,9..144,800&family=DM+Sans:wght@400;500;700&family=Caveat:wght@600&display=swap" rel="stylesheet">
-<script src="js/theme.js?v=16"></script>
-<link rel="stylesheet" href="css/style.css?v=36">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,800;1,9..144,500;1,9..144,800&family=DM+Sans:wght@400;500;700&family=Caveat:wght@600&display=swap" rel="stylesheet">
+<script src="js/theme.js?v=15"></script>
+<link rel="stylesheet" href="css/style.css?v=35">
 <link rel="stylesheet" href="css/pages/wheel.css?v=9">
 <link rel="stylesheet" href="css/pages/home.css?v=16">
-<link rel="stylesheet" href="css/pages/about-me.css?v=1">
-<link rel="stylesheet" href="css/premium.css?v=13">
+<link rel="stylesheet" href="css/pages/about-us.css?v=6">
+<link rel="stylesheet" href="css/premium.css?v=12">
+<link rel="stylesheet" href="css/facility.css?v=2">
 </head>
 <body class="page-home" data-music="home" data-activity="On the home page">
 <canvas id="rain"></canvas>
@@ -71,12 +72,12 @@
       <span class="kick">welcome, player</span>
       <h1 class="glitch" data-text="The Lost Protocol">The Lost <em>Protocol</em></h1>
       <p class="lead">An interactive educational game that teaches programming through puzzles and missions. Challenges and rewards keep you going, and instant visual feedback shows what every decision does. Open it in your browser and start playing.</p>
-      <a class="btn big hero-play" href="webgame.html">Play now</a>
       <div class="facts"><span><b>5</b>sections</span><span><b>20</b>chapters</span><span><b>5</b>guardians</span><span><b>0</b>coding experience needed</span></div>
       <p class="tally" id="tally"></p>
       <p class="home-who" id="homeWho"></p>
     </div>
     <div class="home-cta">
+      <div id="homeLife"></div>
       <section class="todaycard" id="today" aria-labelledby="todayTitle" hidden>
         <div class="tc-head"><span id="todayTitle">Today</span><small id="tcWho"></small></div>
         <div class="tc-stats">
@@ -85,8 +86,12 @@
         </div>
         <a class="tc-go" id="tcGo" href="webgame.html?continue=1"><span id="tcGoLabel">Start the first mission</span><i aria-hidden="true">-></i></a>
       </section>
-      <div id="homeLife"></div>
       <div id="home-wotd"></div>
+      <div class="label">Ready to play?</div>
+      <a class="playcard" href="webgame.html">
+        <div class="pc-main"><span class="pill live">Playable now</span><h3 class="glitch" data-text="Play in your browser">Play in your browser</h3><p>Five sections, twenty chapters and five guardians to defeat, plus optional Bonus sections: four Mastery missions and a sixth guardian. Nothing to install: open it, drag the blocks and start solving.</p></div>
+        <span class="pc-cta"><span class="lbl">Play now</span><i>-></i></span>
+      </a>
     </div>
   </div>
   <div class="guards-stage" aria-hidden="true">
@@ -190,19 +195,19 @@
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="js/config.js?v=13"></script>
-<script src="js/tlp-auth.js?v=20"></script>
-<script src="js/tlp-common.js?v=24"></script>
+<script src="js/config.js?v=15"></script>
+<script src="js/tlp-auth.js?v=22"></script>
+<script src="js/tlp-common.js?v=22"></script>
 <script src="js/tlp-arabic.js?v=53"></script>
 <script src="js/tlp-background.js?v=14"></script>
 <script src="js/tlp-presence.js?v=26"></script>
 <script src="js/streak.js?v=14"></script>
 <script src="js/music.js?v=13"></script>
-<script src="js/tlp-wotd.js?v=14"></script>
-<script src="js/tlp-avatar.js?v=32"></script>
-<script src="js/tlp-economy.js?v=22"></script>
+<script src="js/tlp-wotd.js?v=16"></script>
+<script src="js/tlp-avatar.js?v=33"></script>
+<script src="js/tlp-economy.js?v=20"></script>
 <script src="js/tlp-lifeline.js?v=13"></script>
-<script src="js/script.js?v=18"></script>
-<script src="js/tlp-look.js?v=15"></script>
+<script src="js/script.js?v=21"></script>
+<script src="js/tlp-look.js?v=13"></script>
 </body>
 </html>

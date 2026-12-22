@@ -86,13 +86,7 @@ header nav .logo {
   color: var(--fg);
   text-shadow: none;
 }
-header nav .wrap.has-menu > .themetog { margin-left: 0; }
-@media (max-width: 520px) {
-  header nav #arToggle > span { display: none; }
-  header nav .wrap.has-menu { gap: 5px; padding-inline: 12px; }
-  header nav .wrap.has-menu > .logo { font-size: 17px; }
-  header nav .econbtn { gap: 4px; padding: 0 8px; }
-}
+header nav .logo::first-letter { color: var(--a); }
 header .navlink {
   height: 42px;
   min-height: 42px;
@@ -157,10 +151,12 @@ main > .wrap:not(#home) { padding-top: clamp(26px, 4vw, 48px); padding-bottom: c
 .card, .panel, .card2, .pvcard, .pg-card, .bp, .pcard, .kcard, .mcard, .fcard, .arow, .srrow,
 .adm .admin-head, .edu .pstart, .edu .psteps, .edu .pbar2, .edu .palt, .edu .digest { transition: border-color .22s ease, background-color .22s ease, box-shadow .22s ease, transform .22s cubic-bezier(.22, 1, .36, 1); }
 .card:hover, .panel:hover, .card2:hover, .pvcard:hover, .pg-card:hover,
-.pcard:hover, .kcard:hover, .mcard:hover, .fcard:hover, .arow:hover, .srrow:hover { transform: none; border-color: color-mix(in srgb, var(--a) 26%, var(--surface-line)); box-shadow: var(--surface-shadow); }
-.card, .panel, .hero, .navlink, .btn, .logo, .ch, .todaycard { animation-name: none; }
-.card2::before, .acct-head h1::before { animation: none; }
-.acct-head h1::before { height: 2px; box-shadow: none; }
+.pcard:hover, .kcard:hover, .mcard:hover, .fcard:hover, .arow:hover, .srrow:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--a) 38%, var(--surface-line));
+  box-shadow: var(--surface-shadow), 0 12px 30px -18px color-mix(in srgb, var(--a) 34%, transparent);
+}
+.acct-head h1::before { animation: none; height: 2px; box-shadow: none; }
 .acct::before { display: none; }
 
 
@@ -217,10 +213,23 @@ main > .wrap:not(#home) { padding-top: clamp(26px, 4vw, 48px); padding-bottom: c
     0 4px 10px -4px color-mix(in srgb, var(--a) 45%, transparent);
 }
 .btn::after { display: none; }
-.tlp-ar-on .btn:has(> .ar-btn) { padding-block: 5px; line-height: 1.15; }
-.tlp-ar-on .btn > .ar-btn { margin: 0; padding: 0; }
-.btn.ghost, button.btn.ghost, a.btn.ghost { border: 1px solid var(--surface-line) !important; border-radius: 12px; background: var(--surface-2) !important; color: var(--fg) !important; }
-.btn.ghost:hover, button.btn.ghost:hover, a.btn.ghost:hover { border-color: color-mix(in srgb, var(--a) 45%, var(--surface-line)) !important; background: var(--surface-3) !important; color: var(--fg) !important; }
+.btn.ghost, button.btn.ghost, a.btn.ghost {
+  border: 1px solid color-mix(in srgb, var(--a) 22%, var(--surface-line)) !important;
+  border-radius: 12px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface-3) 88%, transparent), color-mix(in srgb, var(--surface-2) 95%, transparent)) !important;
+  color: var(--fg) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 3px 0 rgba(0, 0, 0, .28) !important;
+}
+.btn.ghost:hover, button.btn.ghost:hover, a.btn.ghost:hover {
+  border-color: color-mix(in srgb, var(--a) 55%, var(--surface-line)) !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--a) 16%, var(--surface-3)), color-mix(in srgb, var(--surface-2) 96%, transparent)) !important;
+  color: var(--fg) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 4px 0 rgba(0, 0, 0, .3), 0 8px 20px -10px color-mix(in srgb, var(--a) 42%, transparent) !important;
+}
+.btn.ghost:active, button.btn.ghost:active, a.btn.ghost:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 1px 0 rgba(0, 0, 0, .28) !important;
+}
 input:not([type="checkbox"]):not([type="radio"]):not(.blk input), select:not(.blk select), textarea {
   min-height: 44px;
   border: 1px solid var(--surface-line);

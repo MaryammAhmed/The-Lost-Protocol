@@ -225,12 +225,9 @@
     b.type = 'button';
     b.className = 'lookbtn';
     b.setAttribute('aria-label', 'Customize appearance');
-    b.innerHTML = '<span>Customize</span>';
+    b.innerHTML = ' <span>look</span>';
     b.onclick = open;
-    var panel = document.querySelector('#navPanel .navpanel-tools') || document.getElementById('navPanel');
-    var bar = panel || document.querySelector('header nav .wrap');
-    if (!bar) b.classList.add('floating');
-    (bar || document.body).appendChild(b);
+    document.body.appendChild(b);
   }
   function boot() {
     injectButton();

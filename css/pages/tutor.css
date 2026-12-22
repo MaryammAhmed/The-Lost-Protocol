@@ -1527,7 +1527,7 @@
   #tutorSend span { display: none; }
   .tutor-compose-foot { justify-content: flex-end; }
   .tutor-compose-foot span:first-child { display: none; }
-  .tutor-scroll { right: 14px; bottom: 160px; width: 34px; height: 34px; }
+  .tutor-scroll { right: 14px; bottom: 132px; width: 34px; height: 34px; }
   .tq-btn { padding: 6px 9px; font-size: 9px; }
 }
 
@@ -1537,206 +1537,58 @@
   .tmsg { animation: none !important; }
 }
 
-/* ==========================================================================
-   Chat page toolbar + message polish
-   Brings the full site toolbar (mood, theme, Arabic, customize, menu) onto
-   the tutor page and finishes the chat surface details.
-   ========================================================================== */
-
-/* ---- Full toolbar in the top bar ---- */
-.page-tutor .top {
+/* ---- Hint ladder ---- */
+.thint {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 10px;
+  gap: 7px;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px dashed color-mix(in srgb, var(--a) 22%, var(--line));
 }
 
-.page-tutor .top-brand {
-  flex: 1 1 220px;
-  min-width: 0;
-}
-
-.page-tutor .top > .tools,
-.page-tutor .top > .themetog,
-.page-tutor #arToggle,
-.page-tutor .ui-entry,
-.page-tutor #topMenuToggle,
-.page-tutor .hud {
-  flex: none;
-}
-
-.page-tutor .top > .tools {
-  display: flex !important;
-  align-items: center;
-  gap: 4px;
-}
-
-.page-tutor .top > .tools small {
+.thint-label {
   color: var(--mut);
-  font: 600 11px var(--sans);
-}
-
-.page-tutor .top > .themetog {
-  display: inline-flex !important;
-}
-
-.page-tutor #topMenuToggle {
-  display: inline-grid !important;
-  place-items: center;
-}
-
-.page-tutor .hud {
-  margin-left: auto;
-}
-
-/* ---- Quick action icons ---- */
-.tq-ico {
-  display: inline-grid;
-  place-items: center;
-  min-width: 15px;
-  height: 15px;
-  padding: 0 3px;
-  border-radius: 5px;
-  background: color-mix(in srgb, var(--a) 13%, transparent);
-  color: var(--a);
-  font: 800 8px/1 var(--sans);
-  letter-spacing: 0;
-}
-
-/* ---- Syntax highlighting ---- */
-.tmsg-code .tok-kw { color: var(--a); font-weight: 700; }
-.tmsg-code .tok-str { color: #8ee6a0; }
-.tmsg-code .tok-num { color: #ffc46b; }
-.tmsg-code .tok-com { color: var(--mut); font-style: italic; opacity: .8; }
-
-/* ---- Who row + copy answer ---- */
-.tmsg-who {
-  align-items: center;
-}
-
-.tmsg-who-main {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  min-width: 0;
-  gap: 8px;
-}
-
-.tmsg-copy-answer {
-  flex: none;
-  margin-left: auto;
-  padding: 3px 8px;
-  border: 1px solid transparent;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--mut);
-  font: 700 9.5px var(--sans);
-  letter-spacing: .06em;
+  font: 800 9px var(--sans);
+  letter-spacing: .12em;
   text-transform: uppercase;
-  cursor: pointer;
-  opacity: 0;
-  transition: opacity .15s, border-color .15s, color .15s, background .15s;
 }
 
-.tmsg:hover .tmsg-copy-answer,
-.tmsg-copy-answer:focus-visible {
-  opacity: 1;
+.thint-dots { display: inline-flex; gap: 4px; }
+
+.thint-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--fg) 16%, transparent);
+  transition: background .2s, transform .2s, box-shadow .2s;
 }
 
-.tmsg-copy-answer:hover {
-  border-color: var(--line);
-  background: color-mix(in srgb, var(--fg) 6%, transparent);
+.thint-dots i.on {
+  background: var(--a);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--a) 60%, transparent);
+  transform: scale(1.25);
+}
+
+.thint-btn {
+  margin-left: auto;
+  padding: 5px 10px;
+  border: 1px solid color-mix(in srgb, var(--a) 30%, var(--line));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--a) 7%, transparent);
   color: var(--fg);
+  font: 700 10px var(--sans);
+  cursor: pointer;
+  transition: border-color .15s, background .15s, color .15s;
 }
 
-@media (hover: none) {
-  .tmsg-copy-answer { opacity: .8; }
+.thint-btn:hover:not(:disabled) {
+  border-color: var(--a);
+  background: color-mix(in srgb, var(--a) 16%, transparent);
 }
 
-/* ---- Quiz answer marks ---- */
-.tquiz-opt.ok::after {
-  margin-left: auto;
-  color: #3ddc84;
-  font-weight: 900;
-  content: "\2713";
-}
-
-.tquiz-opt.no::after {
-  margin-left: auto;
-  color: #ef7a8c;
-  font-weight: 900;
-  content: "\2715";
-}
-
-/* ---- Focus rings ---- */
-.tsugg:focus-visible,
-.ta-btn:focus-visible,
-.tq-btn:focus-visible,
-.tl-pill:focus-visible,
-.tquiz-opt:focus-visible,
-.tmsg-copy-answer:focus-visible,
-.tutor-scroll:focus-visible {
-  outline: 2px solid var(--a);
-  outline-offset: 2px;
-}
-
-/* ---- Feed scrollbar ---- */
-.tutor-feed {
-  scrollbar-color: color-mix(in srgb, var(--a) 45%, transparent) transparent;
-}
-
-.tutor-feed::-webkit-scrollbar {
-  width: 9px;
-}
-
-.tutor-feed::-webkit-scrollbar-thumb {
-  border: 2px solid transparent;
-  border-radius: 99px;
-  background: color-mix(in srgb, var(--a) 45%, transparent) padding-box;
-}
-
-.tutor-feed::-webkit-scrollbar-thumb:hover {
-  background: var(--a) padding-box;
-}
-
-/* Keep the speaker visible while a long answer scrolls. */
-.tmsg.bot .tmsg-av {
-  position: sticky;
-  top: 8px;
-  align-self: flex-start;
-}
-
-/* ---- Small screens ---- */
-@media (max-width: 700px) {
-  .page-tutor .top {
-    gap: 6px;
-    padding: 7px 9px;
-  }
-
-  .page-tutor .top-brand {
-    flex: 1 1 100%;
-  }
-
-  .page-tutor .top > .tools small {
-    display: none;
-  }
-
-  .page-tutor .top > .tools,
-  .page-tutor .top > .themetog,
-  .page-tutor #arToggle,
-  .page-tutor .ui-entry,
-  .page-tutor #topMenuToggle,
-  .page-tutor .hud {
-    order: 1;
-  }
-}
-
-@media (max-width: 460px) {
-  .page-tutor .hud {
-    display: none;
-  }
-
-  .page-tutor .top-brand .logo {
-    font-size: 16px;
-  }
-}
+.thint-btn:disabled { opacity: .5; cursor: default; }
+.thint[data-level="1"] .thint-btn { border-color: #fbbf24; color: #fbbf24; }
+.thint[data-level="2"] .thint-btn { border-color: #fb923c; color: #fb923c; }
+.thint[data-level="3"] .thint-btn { border-color: #4ade80; color: #4ade80; }

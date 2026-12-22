@@ -1284,8 +1284,7 @@
     return !need[m](st);
   }
   function setupSiteBgBtn() {
-    // The game page offers the same backdrops under Customize.
-    if ($('#siteBgBtn') || $('.gamebar')) return;
+    if ($('#siteBgBtn')) return;
     var btn = document.createElement('button');
     btn.id = 'siteBgBtn'; btn.type = 'button';
     btn.setAttribute('aria-label', 'Choose site background');
@@ -1298,10 +1297,8 @@
     }).join('') +
       '<div class="sbg-sep"></div>' +
       '<button type="button" class="sbgi sbg-motion" id="sbgMotion"><i></i><span id="sbgMotionLbl">Motion</span></button>';
-    var panel = $('#navPanel'), host = (panel && panel.querySelector('.navpanel-tools')) || panel;
-    if (!host) { btn.classList.add('floating'); menu.classList.add('floating'); }
-    (host || document.body).appendChild(btn);
-    (host || document.body).appendChild(menu);
+    document.body.appendChild(btn);
+    document.body.appendChild(menu);
     function sync() {
       var cur = sitePref();
       menu.querySelectorAll('.sbgi[data-m]').forEach(function (b) {
@@ -1326,7 +1323,6 @@
       if (!menu.hidden) sync();
     };
     menu.onclick = function (e) {
-      e.stopPropagation();
       if (e.target.closest('#sbgMotion')) { FX.set(!FX.get()); sync(); return; }
       var b = e.target.closest('.sbgi[data-m]'); if (!b) return;
       if (siteBgLocked(b.dataset.m)) { b.classList.add('shake'); setTimeout(function () { b.classList.remove('shake'); }, 400); return; }
@@ -1356,8 +1352,8 @@
       document.body.insertBefore(bg, document.body.firstChild);
     }
     applySiteBg();
-    setupNav();
     setupSiteBgBtn();
+    setupNav();
 
     try { window.dispatchEvent(new Event('tlp-nav-ready')); } catch (e) {}
     var fxb = $('#fx'); if (fxb) fxb.onclick = function () { FX.set(!FX.get()); };
