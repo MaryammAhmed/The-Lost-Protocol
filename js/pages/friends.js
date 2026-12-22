@@ -62,7 +62,10 @@ function timeAgo(ts) {
 
 // Handle card logic.
 function card(f) {
-  const status = f.online ? 'Online' : 'Offline';
+  const meta = f.online && window.TLP_PRESENCE && TLP_PRESENCE.statuses
+    ? TLP_PRESENCE.statuses().find(s => s[0] === f.status)
+    : null;
+  const status = f.online ? (meta ? meta[1] + ' ' + meta[2] : 'Online') : 'Offline';
   const detail = f.online ? (f.activity || 'Signed in') : timeAgo(f.at);
   return '<article class="fcard' + (f.online ? ' on' : '') + '" data-pid="' + esc(f.pid) + '">' +
     '<div class="fava" aria-hidden="true">' + avatarHtml(f.avatar, 46, f.name) + '</div>' +
@@ -71,6 +74,8 @@ function card(f) {
     '<p class="fact">' + esc(detail) + '</p>' +
     '<div class="fcard-actions"><span class="flocal">' + (f.legacy ? 'On this device' : 'Synced friend') + '</span><span class="fcard-buttons">' +
     '<button class="btn sm coop-invite" type="button" data-coop="' + esc(f.pid) + '" data-name="' + esc(f.name) + '" aria-label="Invite ' + esc(f.name) + ' to co-op">Invite to co-op</button>' +
+    (f.online ? '<button class="btn ghost sm call-btn" type="button" data-call="' + esc(f.pid) + '" data-name="' + esc(f.name) + '" aria-label="Call ' + esc(f.name) + '">Call</button>' : '') +
+    (f.online && f.call ? '<button class="btn sm call-join" type="button" data-join-call="' + esc(f.call) + '" data-name="' + esc(f.name) + '">Join call</button>' : '') +
     (f.learner_id && window.TLP_CHAT && TLP_CHAT.isEnabled() ? '<button class="btn ghost sm" type="button" data-message="' + esc(f.learner_id) + '" data-name="' + esc(f.name) + '" aria-label="Message ' + esc(f.name) + '">Message</button>' : '') +
     '<button class="btn ghost sm danger" type="button" data-del="' + esc(f.pid) + '" data-name="' + esc(f.name) + '" aria-label="Remove ' + esc(f.name) + ' from friends">Remove</button>' +
     '<button class="btn ghost sm" type="button" data-block="' + esc(f.pid) + '" data-name="' + esc(f.name) + '" aria-label="Block ' + esc(f.name) + ' on this device">Block</button>' +
@@ -108,7 +113,7 @@ function renderFriends(list) {
     keep[f.pid] = 1;
     let el = existing[f.pid];
     const html = card(f);
-    const sig = [f.online ? 1 : 0, f.name, f.activity, f.at, f.legacy ? 1 : 0, JSON.stringify(f.avatar || {})].join('|');
+    const sig = [f.online ? 1 : 0, f.name, f.activity, f.at, f.legacy ? 1 : 0, f.status || '', f.call || '', JSON.stringify(f.avatar || {})].join('|');
     if (!el) {
       el = document.createElement('div');
       el.className = 'fcard-wrap enter';
@@ -388,6 +393,16 @@ function coopSeed() {
   }
   return out;
 }
+// Starts a Live Comms room for a friend and announces it through presence.
+function startFriendCall(pid, name) {
+  const room = ('C' + String(pid).replace(/[^A-Z0-9]/gi, '').slice(-4) + Math.random().toString(36).slice(2, 5)).toUpperCase().slice(0, 8);
+  try { if (window.TLP_PRESENCE && TLP_PRESENCE.setCall) TLP_PRESENCE.setCall(room); } catch (e) {}
+  location.href = 'webgame.html?comms=' + encodeURIComponent(room);
+}
+function joinFriendCall(room) {
+  if (!room) return;
+  location.href = 'webgame.html?comms=' + encodeURIComponent(room);
+}
 function openCoopTutorial(name) {
   coopPending = name || 'your friend';
   const modal = $('#coopModal');
@@ -413,8 +428,10 @@ if ($('#coopCancel')) $('#coopCancel').onclick = closeCoopTutorial;
 if ($('#coopStart')) $('#coopStart').onclick = startCoop;
 
 $('#frList').addEventListener('click', (e) => {
-  const del = e.target.closest('[data-del]'), block = e.target.closest('[data-block]'), report = e.target.closest('[data-report]'), message = e.target.closest('[data-message]'), coop = e.target.closest('[data-coop]');
-  if (coop) openCoopTutorial(coop.dataset.name || 'your friend');
+  const del = e.target.closest('[data-del]'), block = e.target.closest('[data-block]'), report = e.target.closest('[data-report]'), message = e.target.closest('[data-message]'), coop = e.target.closest('[data-coop]'), call = e.target.closest('[data-call]'), joinCall = e.target.closest('[data-join-call]');
+  if (call) startFriendCall(call.dataset.call, call.dataset.name);
+  else if (joinCall) joinFriendCall(joinCall.dataset.joinCall);
+  else if (coop) openCoopTutorial(coop.dataset.name || 'your friend');
   else if (message && window.TLP_CHAT) TLP_CHAT.openDm(message.dataset.message).catch((err) => toast(err && err.message ? err.message : 'Could not open chat.'));
   else if (del) openSafety('remove', del.dataset.del, del.dataset.name);
   else if (block) openSafety('block', block.dataset.block, block.dataset.name);
@@ -537,4 +554,34 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && !$
   } catch (e) {
     g.hidden = false; g.textContent = 'Something went wrong: ' + (e && e.message ? e.message : e);
   }
+})();
+
+// ---- Emoji picker for the chat composer ----
+(function initEmoji() {
+  var EMOJIS = ['\u{1F60A}','\u{1F602}','\u{1F389}','\u{1F525}','\u2B50','\u{1F680}','\u{1F916}','\u2764\uFE0F','\u{1F44D}','\u{1F44F}','\u{1F60E}','\u{1F914}','\u{1F634}','\u{1F3AE}','\u{1F3C6}','\u{1F4A1}','\u26A1','\u{1F4DA}','\u{1F4F0}','\u{1F3B5}','\u{1F3A7}','\u{1F579}\uFE0F','\u{1F9E9}','\u{1F41B}','\u2705','\u274C','\u{1F47E}','\u{1F319}','\u2600\uFE0F','\u{1F308}','\u{1F355}','\u{1F431}','\u{1F436}'];
+  var btn = $('#chatEmojiBtn'), box = $('#chatEmojiPalette'), input = $('#chatMessageInput');
+  if (!btn || !box || !input) return;
+  box.innerHTML = EMOJIS.map(function (e) { return '<button type="button" data-emoji="' + e + '" aria-label="' + e + '">' + e + '</button>'; }).join('');
+  function close() { box.hidden = true; btn.setAttribute('aria-expanded', 'false'); }
+  btn.onclick = function (e) {
+    e.stopPropagation();
+    var open = box.hidden;
+    box.hidden = !open;
+    btn.setAttribute('aria-expanded', String(open));
+  };
+  box.addEventListener('click', function (e) {
+    e.stopPropagation();
+    var b = e.target.closest('[data-emoji]');
+    if (!b) return;
+    var em = b.dataset.emoji;
+    var start = input.selectionStart == null ? input.value.length : input.selectionStart;
+    var end = input.selectionEnd == null ? start : input.selectionEnd;
+    input.value = input.value.slice(0, start) + em + input.value.slice(end);
+    var pos = start + em.length;
+    try { input.setSelectionRange(pos, pos); } catch (x) {}
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.focus();
+  });
+  document.addEventListener('click', function () { if (!box.hidden) close(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !box.hidden) close(); });
 })();

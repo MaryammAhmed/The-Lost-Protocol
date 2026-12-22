@@ -265,7 +265,7 @@
       if (it.era !== lastEra) {
         var e = ERA_BY_ID[it.era];
         var vibe = ERA_VIBE[it.era] || ERA_VIBE.ai;
-        html += '<div class="he-era"><div class="he-era-top"><span>' + esc(e.range) + '</span><b>' + esc(e.title) + '</b></div>' +
+        html += '<div class="he-era" data-era="' + it.era + '"><div class="he-era-top"><span>' + esc(e.range) + '</span><b>' + esc(e.title) + '</b></div>' +
           '<p class="he-vibe"><b>Then:</b> ' + esc(vibe.fashion) + '. <span>Music: ' + esc(vibe.music) + '.</span></p>' +
           '<button type="button" class="era-sound" data-era-sound="' + it.era + '">&#9654; Era sound</button></div>';
         lastEra = it.era;
@@ -434,24 +434,88 @@
       if (/\?$/.test(v)) jrSub(jrAnswer(v));
       else jrLearn(v);
     });
-    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if ($('#jrTalk')) $('#jrTalk').onclick = function () {
-      if (!SR) { jrSub('I cannot hear you in this browser, but you can type to me below.', true); $('#jrInput').focus(); return; }
-      try {
-        var rec = new SR();
-        rec.lang = 'en-US';
-        rec.interimResults = false;
-        jrSub('Listening...', true);
-        sound('click');
-        rec.onresult = function (ev) {
-          var text = ev.results[0][0].transcript;
-          jrSub('You said: ' + text, true);
-          if (/learn|remember|teach/i.test(text)) jrLearn(text.replace(/^teach me\s*/i, ''));
-          else jrSub(jrAnswer(text));
-        };
-        rec.onerror = function () { jrSub('I did not catch that. Try again or type it.', true); };
-        rec.start();
-      } catch (e) { jrSub('Microphone unavailable. Type it instead.', true); }
+    // Keeps one recognizer alive at a time, asks for the microphone first and
+    // reports real errors instead of failing silently.
+    function jrListen(onText) {
+      var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) { jrSub('I cannot hear you in this browser. Type below instead.', true); var box = $('#jrInput'); if (box) box.focus(); return; }
+      if (JR.rec) { try { JR.rec.stop(); } catch (e) {} return; }
+      var begin = function () {
+        try {
+          var rec = new SR();
+          JR.rec = rec;
+          rec.lang = (window.TLP_ARABIC && TLP_ARABIC.isActive && TLP_ARABIC.isActive()) ? 'ar-SA' : 'en-US';
+          rec.continuous = false;
+          rec.interimResults = true;
+          rec.maxAlternatives = 1;
+          var talked = false;
+          jrSub('Listening... speak now.', true);
+          sound('click');
+          rec.onstart = function () { var b = $('#jrTalk'); if (b) b.classList.add('listening'); };
+          rec.onresult = function (ev) {
+            var finalText = '', interim = '';
+            for (var i = ev.resultIndex; i < ev.results.length; i++) {
+              var t = ev.results[i][0].transcript;
+              if (ev.results[i].isFinal) finalText += t; else interim += t;
+            }
+            if (interim) jrSub('... ' + interim.trim(), true);
+            if (finalText) {
+              talked = true;
+              var text = finalText.trim();
+              jrSub('You said: ' + text, true);
+              if (onText) onText(text);
+              else if (/learn|remember|teach/i.test(text)) jrLearn(text.replace(/^teach me\s*/i, ''));
+              else jrSub(jrAnswer(text));
+            }
+          };
+          rec.onerror = function (ev) {
+            var code = ev.error || '';
+            jrSub(code === 'not-allowed' || code === 'service-not-allowed'
+              ? 'Microphone permission is blocked. Allow it in the browser, or type below.'
+              : code === 'no-speech'
+                ? 'I did not hear any speech. Try again, a little closer to the microphone.'
+                : code === 'audio-capture'
+                  ? 'No microphone was found. Check your device settings.'
+                  : code === 'network'
+                    ? 'The speech service is offline. Type it instead.'
+                    : 'I could not hear that (' + code + '). Try again or type it.', true);
+          };
+          rec.onend = function () {
+            JR.rec = null;
+            var b = $('#jrTalk'); if (b) b.classList.remove('listening');
+            if (!talked) jrSub('I am still here - type it if the microphone will not cooperate.', true);
+          };
+          rec.start();
+        } catch (e) { JR.rec = null; jrSub('Could not start listening. Type it instead.', true); }
+      };
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+          stream.getTracks().forEach(function (t) { t.stop(); });
+          setTimeout(begin, 140);
+        }).catch(function () {
+          jrSub('Microphone permission is blocked. Allow it in the browser, or type below.', true);
+        });
+      } else begin();
+    }
+    if ($('#jrTalk')) $('#jrTalk').onclick = function () { jrListen(); };
+    // Add a voice button to the call reply row on every edition.
+    var callForm = $('#jrCallForm');
+    if (callForm && !document.getElementById('jrCallTalk')) {
+      var cm = document.createElement('button');
+      cm.type = 'button'; cm.id = 'jrCallTalk'; cm.className = 'btn sm ghost';
+      cm.innerHTML = '&#127908;'; cm.setAttribute('aria-label', 'Speak your reply');
+      callForm.appendChild(cm);
+    }
+    if ($('#jrCallTalk')) $('#jrCallTalk').onclick = function () {
+      jrListen(function (text) {
+        var sub = $('#jrCallSub');
+        if (sub) sub.textContent = 'You: ' + text;
+        setTimeout(function () {
+          var reply = jrAnswer(text);
+          if (sub) sub.textContent = 'Unison Jr: ' + reply;
+          jrSpeak(reply);
+        }, 420);
+      });
     };
     if ($('#jrCall')) $('#jrCall').onclick = startCall;
     if ($('#jrHangup')) $('#jrHangup').onclick = endCall;

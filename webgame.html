@@ -17,15 +17,24 @@
 <script src="js/tlp-auth.js?v=22"></script>
 <script src="js/story.js?v=13"></script>
 <script src="js/tlp-common.js?v=22"></script>
-<script src="js/tlp-presence.js?v=22"></script>
+<script src="js/tlp-presence.js?v=26"></script>
 <script src="js/streak.js?v=14"></script>
 <script src="js/music.js?v=13"></script>
 <link rel="stylesheet" href="css/style.css?v=35">
+<<<<<<< HEAD
 <link rel="stylesheet" href="css/pages/wheel.css?v=10">
 <link rel="stylesheet" href="css/pages/webgame.css?v=32">
 <link rel="stylesheet" href="css/pages/explainers.css?v=15">
 <link rel="stylesheet" href="css/premium.css?v=13">
 <link rel="stylesheet" href="css/pages/protocol-plus.css?v=28">
+=======
+<link rel="stylesheet" href="css/pages/wheel.css?v=9">
+  <link rel="stylesheet" href="css/pages/webgame.css?v=30">
+  <link rel="stylesheet" href="css/pages/explainers.css?v=14">
+  <link rel="stylesheet" href="css/premium.css?v=12">
+  <link rel="stylesheet" href="css/pages/protocol-plus.css?v=40">
+<link rel="stylesheet" href="css/facility.css?v=2">
+>>>>>>> upstream/v2
 </head>
 <body data-music="g710" data-activity="Playing the game">
 <div id="dim"></div><div id="achs"></div>
@@ -192,6 +201,11 @@
         <button class="mini-card mini-memory" data-mini="memory" type="button"><span class="mini-ico" aria-hidden="true">&#127183;</span><b>Memory Grid</b><small>Flip pairs, clear the board.</small><span class="mini-best" id="bestMemory"></span></button>
         <button class="mini-card mini-reaction" data-mini="reaction" type="button"><span class="mini-ico" aria-hidden="true">&#9889;</span><b>Reflex Circuit</b><small>Tap the second the signal turns green.</small><span class="mini-best" id="bestReaction"></span></button>
         <button class="mini-card mini-sequence" data-mini="sequence" type="button"><span class="mini-ico" aria-hidden="true">&#127911;</span><b>Signal Echo</b><small>Watch the pattern, repeat it back.</small><span class="mini-best" id="bestSequence"></span></button>
+        <button class="mini-card mini-whack" data-mini="whack" type="button"><span class="mini-ico" aria-hidden="true">&#128027;</span><b>Bug Blaster</b><small>Tap the bugs before they vanish.</small><span class="mini-best" id="bestWhack"></span></button>
+        <button class="mini-card mini-xo" data-mini="xo" type="button"><span class="mini-ico" aria-hidden="true">&#11093;</span><b>Tic-Tac-Toe</b><small>Beat the bot, or play a friend.</small><span class="mini-best" id="bestXo"></span></button>
+        <button class="mini-card mini-rps" data-mini="rps" type="button"><span class="mini-ico" aria-hidden="true">&#9986;</span><b>Rock Paper Scissors</b><small>Best of five against R-067.</small><span class="mini-best" id="bestRps"></span></button>
+        <button class="mini-card mini-guess" data-mini="guess" type="button"><span class="mini-ico" aria-hidden="true">&#128290;</span><b>Number Hunt</b><small>Find the secret number in as few tries as you can.</small><span class="mini-best" id="bestGuess"></span></button>
+        <button class="mini-card mini-odd" data-mini="odd" type="button"><span class="mini-ico" aria-hidden="true">&#127912;</span><b>Odd One Out</b><small>Spot the different shade before it gets subtle.</small><span class="mini-best" id="bestOdd"></span></button>
       </div>
     </section>
     </div>
@@ -236,6 +250,7 @@
     </div>
   </div>
 
+  <div id="lessonBack" class="lesson-back" hidden></div>
   <div id="modeBar" class="mode-bar" hidden></div>
   <div id="coopPass" class="coop-pass" hidden>
     <div class="cp-card" role="dialog" aria-modal="true" aria-labelledby="cpTitle">
@@ -300,7 +315,7 @@
     <b>A quick tour</b>
     <div class="ly-tut-step" style="--i:0"><span>1</span><div><b>Resize</b><p>Drag the glowing gaps between columns to give any section more room.</p></div></div>
     <div class="ly-tut-step" style="--i:1"><span>2</span><div><b>Move</b><p>Send a whole column left or right, or move a single section between columns.</p></div></div>
-    <div class="ly-tut-step" style="--i:2"><span>3</span><div><b>Resize or hide</b><p>Each section can be small, normal or tall - or hidden until you need it.</p></div></div>
+    <div class="ly-tut-step" style="--i:2"><span>3</span><div><b>Resize or hide</b><p>Drag a panel's bottom-right corner to resize it like a window, or hide it until you need it.</p></div></div>
     <button type="button" class="btn sm" id="lyTutGo">Got it</button>
   </div>
   <p class="ly-lead">Drag the gaps between columns to resize. Move whole sections left or right. Everything is saved on this device.</p>
@@ -348,6 +363,7 @@
   <button class="cd-btn" id="commsDockMute" type="button" aria-label="Mute microphone">&#127908;</button>
   <button class="cd-btn cd-leave" id="commsDockLeave" type="button" aria-label="Leave voice">Leave</button>
 </div>
+<div class="call-toast" id="callToast" hidden role="status" aria-live="polite"></div>
 
 <div class="modal" id="briefModal" hidden><div class="pan brief-pan" role="dialog" aria-modal="true" aria-labelledby="briefTitle">
   <span class="hand" id="briefKicker">Mission briefing</span>
@@ -360,13 +376,13 @@
 </div></div>
 
 <script src="js/explainers.js?v=15"></script>
-<script src="js/tlp-wotd.js?v=14"></script>
+<script src="js/tlp-wotd.js?v=16"></script>
 <script src="js/tlp-arabic.js?v=53"></script>
 <script src="js/tlp-avatar.js?v=33"></script>
 <script src="js/tlp-economy.js?v=20"></script>
 <script src="js/tlp-lifeline.js?v=13"></script>
 <script src="js/tlp-extras.js?v=13"></script>
 <script src="js/tlp-seeded.js?v=1"></script>
-<script src="js/pages/webgame.js?v=67"></script>
+<script src="js/pages/webgame.js?v=77"></script>
 </body>
 </html>

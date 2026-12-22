@@ -302,7 +302,7 @@ const NARRATION_AR={
 // S is the single mutable session object: current chapter/level, the block
 // script, hint count, run flag, progress map, learner name, timing and the
 // optional challenge metadata. Everything that changes during play lives here.
-let S={ci:0,li:0,script:[],hint:0,run:false,id:0,prog:{},name:'Player',lastPts:0,lastRunPts:0,runT0:0,missionTimer:null,missionTimeLeft:0,fewestBlocksTarget:null,reverseEngineerData:null};
+let S={ci:0,li:0,script:[],hint:0,run:false,id:0,prog:{},name:'Player',lastPts:0,lastRunPts:0,runT0:0,missionTimer:null,missionTimeLeft:0,missionTotal:0,fewestBlocksTarget:null,reverseEngineerData:null};
 let modeRun=null;
 /* GENLV holds the current generated (seeded) level while a seeded challenge
    stage is active. rawLv()/lv() prefer it over the campaign table so CH and
@@ -408,6 +408,39 @@ function gamerLevelUp(level){
   setTimeout(close,4800);
 }
 loadGamer();renderGamerHud();
+/* ==== Playtime tracking ==== */
+// Accumulates active time per learner in this browser. The server-side part
+// (leaderboard playtime) is staged in the playtime migration.
+const PT_KEY='tlp-playtime:';
+let ptTotal=0,ptLast=0,ptTimer=null;
+function ptLearner(){let id='guest';try{id=localStorage.getItem('tlp-avatar-owner')||'guest'}catch(e){}return id}
+function ptLoad(){try{ptTotal=Number(localStorage.getItem(PT_KEY+ptLearner()))||0}catch(e){ptTotal=0}}
+function ptSave(){try{localStorage.setItem(PT_KEY+ptLearner(),String(Math.round(ptTotal)))}catch(e){}}
+function ptFmt(ms){ms=Math.max(0,ms||0);const h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000);return h?h+'h '+m+'m':m+'m'}
+function renderPlaytime(){
+  const el=$('#profilePlaytime');if(el)el.textContent=ptFmt(ptTotal);
+  const h=$('#heroPlaytime');if(h)h.textContent=ptFmt(ptTotal);
+}
+function ptStart(){
+  ptLoad();ptLast=Date.now();
+  if(ptTimer)clearInterval(ptTimer);
+  ptTimer=setInterval(()=>{
+    const now=Date.now();
+    if(document.visibilityState==='visible')ptTotal+=now-ptLast;
+    ptLast=now;ptSave();renderPlaytime();
+  },15000);
+  document.addEventListener('visibilitychange',()=>{
+    const now=Date.now();
+    if(document.visibilityState==='hidden'){ptTotal+=now-ptLast;ptLast=now;ptSave()}
+    else ptLast=now;
+  });
+  window.addEventListener('beforeunload',()=>{
+    if(document.visibilityState==='visible')ptTotal+=Date.now()-ptLast;
+    ptSave();
+  });
+  renderPlaytime();
+}
+ptStart();
 // Persists progress and name locally, then mirrors them to the cloud when a
 // signed in learner is active. Cloud sync is best effort and never blocks play.
 const save=()=>{try{localStorage.setItem('tlp-prog',JSON.stringify(S.prog));localStorage.setItem('tlp-name',S.name)}catch(e){}try{syncCurrentToCloud()}catch(e){}};
@@ -649,7 +682,31 @@ setInterval(()=>{if(auto&&!still&&!tweening)setHue((hue+.6)%360)},50);
 // Handle hud logic.
 function hud(){$('#pn').textContent=S.name;$('#sc').textContent=score();setLight()}
 // Loads and starts a specific chapter and mission level.
+// Expands the lesson into a full-screen two-column briefing so every step is
+// visible at once instead of scrolling inside the narrow workspace panel.
+function setLessonFull(open){
+  const card=$('#learn'),back=$('#lessonBack'),btn=$('#lessonExpand');
+  if(!card)return;
+  const isFull=card.classList.contains('lesson-full');
+  if(open&&!isFull){
+    card._home={parent:card.parentElement,next:card.nextSibling};
+    document.body.appendChild(card);
+  }
+  card.classList.toggle('lesson-full',open);
+  if(!open&&card._home&&card._home.parent){
+    card._home.parent.insertBefore(card,card._home.next);
+    card._home=null;
+  }
+  if(back)back.hidden=!open;
+  if(btn){btn.textContent=open?'Close briefing':'Expand briefing';btn.setAttribute('aria-expanded',String(open))}
+  document.body.classList.toggle('lesson-open',open);
+  if(open&&card.scrollTo)card.scrollTo(0,0);
+}
+function toggleLessonFull(){const card=$('#learn');if(card)setLessonFull(!card.classList.contains('lesson-full'))}
+function closeLessonFull(){setLessonFull(false)}
+{const _lb=$('#lessonBack');if(_lb)_lb.addEventListener('click',closeLessonFull);document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('lesson-open')){e.preventDefault();closeLessonFull()}})}
 function play(c,l,k){stopNarration();stopBossClock();stopMissionTimer();lastTrace=[];traceFull=false;S._skipActCine=!!window.__skipActCine;window.__skipActCine=false;try{if(!modeRun)sessionStorage.setItem('tlp-resume',JSON.stringify({c:c,l:l}))}catch(e){}S.ci=c;S.li=l;S.script=[];S.hint=0;S.lastPts=0;S.runT0=0;if(lv().boss)bossRound(k);try{const d=JSON.parse(localStorage.getItem('tlp-draft')||'null');if(!k&&d&&d.k===PATH+'-'+DIFF+'-'+c+'-'+l&&Array.isArray(d.s)){S.script=d.s;S.hint=typeof d.h==='number'?d.h:0;S.id=Math.max(S.id,...(function m(a){return a.flatMap(b=>[b.id,...m(b.c),...m(b.e||[])])})(d.s),0)}}catch(e){}if(!S.script.length&&lv().start)S.script=lv().start();$('#menu').hidden=true;$('#game').hidden=false;$('#game').classList.remove('level-enter');void $('#game').offsetWidth;$('#game').classList.add('level-enter');setTimeout(()=>$('#game').classList.remove('level-enter'),760);document.body.dataset.sec=GENLV?0:Math.max(0,SEC.findIndex(s=>s.ch.includes(c)||s.boss===c));track.dataset.sk=Math.random()*4|0;{const _lg=lv();track.style.setProperty('--p','0');track.style.setProperty('--g',_lg.goal!=null?_lg.goal:-5);}const firstTour=!GENLV&&!lv().boss&&!tourSeen();if(firstTour)setTimeout(()=>runTour(),320);else if(!GENLV&&pref('guide',true)&&!lv().boss)setTimeout(coachInit,0);$('#exit').hidden=false; buddySay(lv().boss?'Guardian ahead. Stay sharp!':'New mission. Let\'s restore the protocol.',lv().boss?'worried':'');$('#res').hidden=true; const L=lv();$('#learn').innerHTML=lessonCard(L,c);mountLesson(c);$('#nar').onclick=narrate;
+  {const _le=$('#lessonExpand');if(_le)_le.onclick=toggleLessonFull}
   $('#learn').style.animation='none';void $('#learn').offsetWidth;$('#learn').style.animation='';storyBrief();
   layout();track.classList.toggle('fog',DIFF==='pro'&&!!mazeP);tp('--g',L.goal?L.goal:-5);
   $('#pal').innerHTML=L.allow.map(t=>`<div class="blk pal ${t}" draggable="true" data-new="${t}" tabindex="0" role="button" aria-label="Add ${NAMES[t]} to the end of the script">${NAMES[t]}</div>`).join('');
@@ -1170,6 +1227,7 @@ let missionTimerInterval = null;
 function startMissionTimer(ms) {
   if (missionTimerInterval) clearInterval(missionTimerInterval);
   S.missionTimeLeft = ms;
+  S.missionTotal = ms;
   updateMissionTimerDisplay();
   missionTimerInterval = setInterval(() => {
     S.missionTimeLeft -= 100;
@@ -1198,11 +1256,15 @@ function updateMissionTimerDisplay() {
     el = document.createElement('div');
     el.className = 'mission-timer';
     el.setAttribute('aria-live', 'polite');
-    const hud = document.querySelector('.hud');
-    if (hud) hud.appendChild(el);
+    const host = document.querySelector('.game-stage .trk-ctl') || document.querySelector('.hud');
+    if (host) host.appendChild(el);
   }
   const sec = Math.ceil(S.missionTimeLeft / 1000);
-  el.textContent = `⏱ ${sec}s`;
+  const total = Math.max(1, Number(S.missionTotal) || Number(S.missionTimeLeft) || 1);
+  const pct = Math.max(0, Math.min(100, S.missionTimeLeft / total * 100));
+  el.innerHTML = '<span class="mt-time">&#9201; ' + sec + 's</span><i class="mt-bar"><b></b></i>';
+  const fill = el.querySelector('.mt-bar b');
+  if (fill) fill.style.width = pct.toFixed(1) + '%';
   el.classList.toggle('warn', S.missionTimeLeft <= 5000);
 }
 // Handle fail mission logic.
@@ -1315,7 +1377,25 @@ function victoryAvatar(){
     return '<div class="victory-avatar" aria-hidden="true"><span class="'+cls+'">'+TLP_AVATAR.svg(cfg,96)+'</span></div>';
   }catch(e){return ''}
 }
-function finish(st,n){hideToast();try{localStorage.removeItem('tlp-draft')}catch(e){}try{sessionStorage.removeItem('tlp-resume')}catch(e){}try{localStorage.removeItem('tlp-bossend'+S.ci)}catch(e){}const L=CH[S.ci].L,last=S.li===L.length-1,all=CH.every(c=>!c.L||done(CH.indexOf(c)));
+// Brief, non-blocking victory flourish with a two-stage fanfare.
+function victoryFx(st){
+  try{
+    if(document.documentElement.classList.contains('reduce-fx'))return;
+    if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    const cfg=window.TLP_AVATAR?TLP_AVATAR.get():null;
+    const av=(window.TLP_AVATAR&&cfg)?TLP_AVATAR.svg(cfg,92):'';
+    const ov=document.createElement('div');
+    ov.className='victory-fx';
+    ov.setAttribute('aria-hidden','true');
+    ov.innerHTML='<div class="vf-rays"></div><div class="vf-card"><span class="vf-kick">mission clear</span><div class="vf-avatar">'+av+'</div><div class="vf-stars">'+'&#9733;'.repeat(Math.max(1,Math.min(3,st||1)))+'</div><h2>Protocol restored</h2></div>';
+    document.body.appendChild(ov);
+    snd('win');
+    setTimeout(()=>{try{snd('ach')}catch(e){}},420);
+    setTimeout(()=>ov.classList.add('out'),1200);
+    setTimeout(()=>ov.remove(),1750);
+  }catch(e){}
+}
+function finish(st,n){hideToast();victoryFx(st);try{localStorage.removeItem('tlp-draft')}catch(e){}try{sessionStorage.removeItem('tlp-resume')}catch(e){}try{localStorage.removeItem('tlp-bossend'+S.ci)}catch(e){}const L=CH[S.ci].L,last=S.li===L.length-1,all=CH.every(c=>!c.L||done(CH.indexOf(c)));
   let title='Mission complete',txt=`You used ${n} block${n>1?'s':''}. ${st===3?'Perfect, that is the tidiest solution.':'Can you solve it with fewer blocks for three stars?'}`,go='Next mission',nx=()=>play(S.ci,S.li+1);
   const curBonus=isBonus(lv()),nextIsBonus=!last&&isBonus(L[S.li+1]);
   if(last&&lv().boss){
@@ -1545,7 +1625,7 @@ function initBinaryLab(){
   binaryArabicDraw=draw;draw();
 }
 // Handle lesson card logic.
-function lessonCard(L,c){const gen=!!(L.gen||GENLV);const ex=(!L.boss&&!gen&&window.TLP_EXPLAIN)?TLP_EXPLAIN.html(c):'';const sub=L.genSub!=null?L.genSub:((window.TLP_SEEDED&&TLP_SEEDED.familyNames[L.family])||'Seeded');const hand=gen?`<span class="hand">${L.genLabel||(modeRun?modeRun.title:'Challenge')} · ${sub}</span>`:`<span class="hand">${CH[c].n} · ${CH[c].t}</span>`;return `${S.li===0&&!gen?sectionArt(c):''}${hand}<span class="diff">${L.df}</span><h2>${L.t}</h2>${ex}<p>${L.learn}</p>${gen?'':binaryLab(c)}<div class="mis"><b>Mission:</b> ${L.mis}</div><button class="btn ghost sm" id="nar">Narrate lesson</button><ul class="goals" id="goals"></ul>`}
+function lessonCard(L,c){const gen=!!(L.gen||GENLV);const ex=(!L.boss&&!gen&&window.TLP_EXPLAIN)?TLP_EXPLAIN.html(c):'';const sub=L.genSub!=null?L.genSub:((window.TLP_SEEDED&&TLP_SEEDED.familyNames[L.family])||'Seeded');const hand=gen?`<span class="hand">${L.genLabel||(modeRun?modeRun.title:'Challenge')} · ${sub}</span>`:`<span class="hand">${CH[c].n} · ${CH[c].t}</span>`;return `${S.li===0&&!gen?sectionArt(c):''}${hand}<span class="diff">${L.df}</span><h2>${L.t}</h2>${ex}<p>${L.learn}</p>${gen?'':binaryLab(c)}<div class="mis"><b>Mission:</b> ${L.mis}</div><button class="btn ghost sm" id="nar">Narrate lesson</button><button class="btn ghost sm lesson-expand" id="lessonExpand" type="button" aria-expanded="false">Expand briefing</button><ul class="goals" id="goals"></ul>`}
 // Handle mount lesson logic.
 function mountLesson(c){const f=$('#ex');if(f&&window.TLP_EXPLAIN)TLP_EXPLAIN.mount(f,c);initBinaryLab()}
 // Handle narration label logic.
@@ -3596,6 +3676,13 @@ async function initGameSession(){
   const want=Number(params.get('bonus')||0);
   const wantContinue=params.get('continue')==='1';
   const wantWatch=params.get('watch');
+  const wantComms=params.get('comms');
+  if(wantComms)setTimeout(function(){
+    const m=$('#commsModal');if(m)m.hidden=false;
+    const inp=$('#commsRoom');
+    if(inp)inp.value=String(wantComms).toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);
+    commsStatus('Press Join voice to accept the call.');
+  },600);
   try{
     if(wantWatch){
       contHandled=true;
@@ -3741,26 +3828,26 @@ initGameSession();
 /* ==== Workspace layout studio ==== */
 // Lets a learner resize, reorder and reset the three game columns. The layout
 // is stored locally and re-applied on every visit.
-const LY_KEY='tlp-layout-v1';
+function lyKey(){let id='guest';try{id=localStorage.getItem('tlp-avatar-owner')||'guest'}catch(e){}return 'tlp-layout-v2:'+id}
 const LY_PANELS=['learn','stage','memory','workspace'];
 const LY_PANEL_NAMES={learn:'Lesson',stage:'Stage',memory:'Memory boxes',workspace:'Blocks & script'};
-const LY_DEFAULT={order:[0,1,2],cols:[.95,1.35,1.15],panels:{learn:{col:0,pos:0,h:'m',hidden:false},stage:{col:1,pos:0,h:'m',hidden:false},memory:{col:1,pos:1,h:'s',hidden:false},workspace:{col:2,pos:0,h:'m',hidden:false}}};
-let LY=null,LY_COLS=[],LY_CARDS={},lyDrag=null,lyDragged=null;
+const LY_DEFAULT={order:[0,1,2],cols:[.85,1.2,1.45],panels:{learn:{col:0,pos:0,h:'m',hidden:false},stage:{col:1,pos:0,h:'m',hidden:false},memory:{col:1,pos:1,h:'s',hidden:false},workspace:{col:2,pos:0,h:'m',hidden:false}}};
+let LY=null,LY_COLS=[],LY_CARDS={},lyDrag=null,lyDragged=null,lyApplying=false,lyResizeObs=null;
 function lyLoad(){
   const out=JSON.parse(JSON.stringify(LY_DEFAULT));
   try{
-    const raw=JSON.parse(localStorage.getItem(LY_KEY)||'null');
+    const raw=JSON.parse(localStorage.getItem(lyKey())||localStorage.getItem('tlp-layout-v1')||'null');
     if(raw&&Array.isArray(raw.order)&&raw.order.length===3&&raw.order.every(n=>n>=0&&n<3)&&Array.isArray(raw.cols)&&raw.cols.length===3&&raw.cols.every(n=>isFinite(n)&&n>0)){
       out.order=raw.order.slice();out.cols=raw.cols.map(Number);
       if(raw.panels)LY_PANELS.forEach(pid=>{
         const p=raw.panels[pid];
-        if(p&&typeof p==='object')out.panels[pid]={col:Math.max(0,Math.min(2,+p.col||0)),pos:Math.max(0,+p.pos||0),h:['s','m','l'].indexOf(p.h)>=0?p.h:'m',hidden:!!p.hidden};
+        if(p&&typeof p==='object')out.panels[pid]={col:Math.max(0,Math.min(2,+p.col||0)),pos:Math.max(0,+p.pos||0),h:['s','m','l'].indexOf(p.h)>=0?p.h:'m',hidden:!!p.hidden,wpx:Math.max(0,+p.wpx||0),hpx:Math.max(0,+p.hpx||0)};
       });
     }
   }catch(e){}
   return out;
 }
-function lySave(){try{localStorage.setItem(LY_KEY,JSON.stringify(LY))}catch(e){}}
+function lySave(){try{localStorage.setItem(lyKey(),JSON.stringify(LY))}catch(e){}}
 function lyVisible(){const g=$('#game');return g&&!g.hidden}
 function lyApply(){
   const game=$('#game');if(!game||!LY)return;
@@ -3775,6 +3862,7 @@ function lyApply(){
 // Moves each workspace card into its chosen column, position and size.
 function lyApplyPanels(){
   const game=$('#game');if(!game||!LY)return;
+  lyApplying=true;
   const cols=[...game.querySelectorAll(':scope > .col')];
   LY_PANELS.forEach(pid=>{
     const cfg=LY.panels[pid],card=LY_CARDS[pid];
@@ -3784,9 +3872,17 @@ function lyApplyPanels(){
     card.hidden=!!cfg.hidden;
     card.classList.remove('ly-h-s','ly-h-m','ly-h-l');
     card.classList.add('ly-h-'+(cfg.h||'m'));
+    if(cfg.wpx||cfg.hpx){
+      card.style.width=cfg.wpx?Math.max(180,cfg.wpx)+'px':'';
+      card.style.height=cfg.hpx?Math.max(120,cfg.hpx)+'px':'';
+      card.style.flex='0 0 auto';
+    }else{
+      card.style.width='';card.style.height='';card.style.flex='';
+    }
     const sibs=[...target.children].filter(x=>x.classList.contains('card')&&x!==card&&x.id!=='boss');
     target.insertBefore(card,sibs[cfg.pos]||null);
   });
+  setTimeout(()=>{lyApplying=false},60);
 }
 function lyEnsureSplitters(){
   const game=$('#game');if(!game)return;
@@ -3909,6 +4005,7 @@ function lyOpenPanel(){
   try{dismissTour()}catch(e){}
   document.body.classList.add('ly-mode');
   lySetDraggable(true);
+  lySetResize(true);
   lyEnsureSplitters();
   const modal=$('#layoutModal');
   if(modal)modal.hidden=false;
@@ -3921,6 +4018,7 @@ function lyOpenPanel(){
 function lyClosePanel(){
   document.body.classList.remove('ly-mode');
   lySetDraggable(false);
+  lySetResize(false);
   const modal=$('#layoutModal');if(modal)modal.hidden=true;
   const game=$('#game');
   if(game)game.querySelectorAll('.ly-split').forEach(x=>{x.style.display='none'});
@@ -3978,6 +4076,30 @@ function lyWireDrag(){
     });
   });
 }
+// Native window-style resizing while the layout studio is open.
+function lySetResize(on){
+  LY_PANELS.forEach(pid=>{
+    const card=LY_CARDS[pid];
+    if(card)card.classList.toggle('ly-resizable',!!on);
+  });
+  if(on&&!lyResizeObs&&window.ResizeObserver){
+    lyResizeObs=new ResizeObserver(entries=>{
+      if(lyApplying||!document.body.classList.contains('ly-mode'))return;
+      entries.forEach(en=>{
+        const card=en.target,pid=card.dataset.pid;
+        if(!pid||!LY.panels[pid])return;
+        const r=card.getBoundingClientRect();
+        LY.panels[pid].wpx=Math.round(r.width);
+        LY.panels[pid].hpx=Math.round(r.height);
+      });
+      lySave();
+    });
+    LY_PANELS.forEach(pid=>{
+      const card=LY_CARDS[pid];
+      if(card){card.dataset.pid=pid;lyResizeObs.observe(card)}
+    });
+  }
+}
 function lyInit(){
   LY_COLS=[...document.querySelectorAll('#game > .col')];
   if(LY_COLS.length!==3)return;
@@ -3997,6 +4119,11 @@ function lyInit(){
   const tg=$('#lyTutGo');
   if(tg)tg.onclick=()=>{const tut=$('#lyTut');if(tut)tut.hidden=true;try{localStorage.setItem('tlp-layout-tut','1')}catch(e){};lyRenderPanel()};
   window.addEventListener('resize',()=>{lyApply();lyPlaceSplitters()});
+  window.addEventListener('storage',e=>{
+    if(e.key!==lyKey())return;
+    LY=lyLoad();lyApply();lyRenderPanel();
+  });
+  window.addEventListener('tlp-auth-ready',()=>{LY=lyLoad();lyApply();lyRenderPanel()});
 }
 lyInit();
 
@@ -4060,7 +4187,7 @@ function renderProfileCard(){
   if(stats){
     const stars=Object.values(S.prog).reduce((a,b)=>a+(+b||0),0),cleared=Object.keys(S.prog).length;
     let sparks=0;try{if(window.TLP_ECONOMY&&TLP_ECONOMY.state)sparks=TLP_ECONOMY.state().sparks||0}catch(e){}
-    stats.innerHTML='<span><small>XP</small><b>'+GAMER.xp+'</b></span><span><small>Next rank</small><b>'+(next?next.xp+' XP':'Max')+'</b></span><span><small>Best combo</small><b>x'+(GAMER.bestCombo||0)+'</b></span><span><small>Stars</small><b>'+stars+'</b></span><span><small>Missions cleared</small><b>'+cleared+'</b></span><span><small>Sparks</small><b>'+sparks+'</b></span>';
+    stats.innerHTML='<span><small>XP</small><b>'+GAMER.xp+'</b></span><span><small>Next rank</small><b>'+(next?next.xp+' XP':'Max')+'</b></span><span><small>Best combo</small><b>x'+(GAMER.bestCombo||0)+'</b></span><span><small>Stars</small><b>'+stars+'</b></span><span><small>Missions cleared</small><b>'+cleared+'</b></span><span><small>Sparks</small><b>'+sparks+'</b></span><span><small>Playtime</small><b id="profilePlaytime">'+ptFmt(ptTotal)+'</b></span>';
   }
 }
 // ---- Collections: wardrobe unlocks, achievements and prize drops ----
@@ -4197,7 +4324,12 @@ const MINI_KEY='tlp-mini-best';
 const MINI_META={
   memory:{title:'Memory Grid',help:'Flip two cards at a time. Matching pairs stay face up. Fewer flips is better.',bestLabel:v=>v?v+' moves':'-',better:(a,b)=>a<b},
   reaction:{title:'Reflex Circuit',help:'Five rounds. Tap the pad the instant it turns green - not before.',bestLabel:v=>v?v+' ms':'-',better:(a,b)=>a<b},
-  sequence:{title:'Signal Echo',help:'Watch the pads light up, then repeat the pattern. It grows by one every round.',bestLabel:v=>v?'Level '+v:'-',better:(a,b)=>a>b}
+  sequence:{title:'Signal Echo',help:'Watch the pads light up, then repeat the pattern. It grows by one every round.',bestLabel:v=>v?'Level '+v:'-',better:(a,b)=>a>b},
+  whack:{title:'Bug Blaster',help:'Bugs crawl out of the grid. Tap as many as you can before the timer runs out.',bestLabel:v=>v?v+' hits':'-',better:(a,b)=>a>b},
+  xo:{title:'Tic-Tac-Toe',help:'Get three in a row. Beat the bot, or switch to two players on one device. Fewest moves wins the best score.',bestLabel:v=>v?v+' moves':'-',better:(a,b)=>a<b},
+  rps:{title:'Rock Paper Scissors',help:'Best of five against R-067. Rock beats scissors, scissors beats paper, paper beats rock.',bestLabel:v=>v?v+' rounds won':'-',better:(a,b)=>a>b},
+  guess:{title:'Number Hunt',help:'The robot picked a number from 1 to 100. Find it in as few guesses as possible.',bestLabel:v=>v?v+' tries':'-',better:(a,b)=>a<b},
+  odd:{title:'Odd One Out',help:'One tile has a different shade. Find it - every round gets harder.',bestLabel:v=>v?'Round '+v:'-',better:(a,b)=>a>b}
 };
 let MINI_BEST={},miniKind=null,miniTimers=[];
 try{MINI_BEST=JSON.parse(localStorage.getItem(MINI_KEY)||'{}')||{}}catch(e){}
@@ -4205,11 +4337,22 @@ function miniLater(fn,ms){const t=setTimeout(fn,ms);miniTimers.push(t);return t}
 function miniClear(){miniTimers.forEach(clearTimeout);miniTimers=[]}
 function miniBestValue(kind){return Number(MINI_BEST[kind])||0}
 function renderMiniBests(){
-  const map={memory:'bestMemory',reaction:'bestReaction',sequence:'bestSequence'};
+  const map={memory:'bestMemory',reaction:'bestReaction',sequence:'bestSequence',whack:'bestWhack',xo:'bestXo',rps:'bestRps',guess:'bestGuess',odd:'bestOdd'};
   Object.keys(map).forEach(function(kind){
     const el=document.getElementById(map[kind]);
     if(el)el.textContent=MINI_META[kind].bestLabel(miniBestValue(kind));
   });
+}
+function miniCelebrate(text){
+  const stage=$('#miniStage');
+  if(!stage)return;
+  const el=document.createElement('div');
+  el.className='mini-clear';
+  el.innerHTML='<b>&#9733; '+seedEsc(text)+' &#9733;</b>';
+  stage.appendChild(el);
+  snd('win');
+  setTimeout(()=>el.classList.add('out'),900);
+  setTimeout(()=>el.remove(),1400);
 }
 function miniFinish(kind,value){
   const meta=MINI_META[kind],old=miniBestValue(kind);
@@ -4244,6 +4387,11 @@ function restartMini(){
   if(miniKind==='memory')startMemory();
   else if(miniKind==='reaction')startReaction();
   else if(miniKind==='sequence')startSequence();
+  else if(miniKind==='whack')startWhack();
+  else if(miniKind==='xo')startXO();
+  else if(miniKind==='rps')startRPS();
+  else if(miniKind==='guess')startGuess();
+  else if(miniKind==='odd')startOdd();
 }
 function startMemory(){
   const stage=$('#miniStage');
@@ -4263,7 +4411,7 @@ function startMemory(){
         miniLater(function(){
           a.classList.add('done');b.classList.add('done');
           up=[];lock=false;matched++;score();
-          if(matched===8){$('#miniStatus').textContent='Board cleared!';miniFinish('memory',moves)}
+          if(matched===8){$('#miniStatus').textContent='Board cleared!';miniFinish('memory',moves);miniCelebrate('Board cleared!')}
         },260);
       }else{
         miniLater(function(){a.classList.remove('up');b.classList.remove('up');up=[];lock=false},700);
@@ -4307,6 +4455,7 @@ function startReaction(){
       $('#miniScore').textContent='avg '+avg+' ms';
       $('#miniStatus').textContent='Average '+avg+' ms';
       miniFinish('reaction',avg);
+      miniCelebrate('Reflex complete!');
     }else{
       timer=miniLater(round,850);
     }
@@ -4364,8 +4513,183 @@ function startSequence(){
   });
   next();
 }
-function initMini(){
-  document.querySelectorAll('[data-mini]').forEach(function(b){b.onclick=()=>openMini(b.dataset.mini)});
+function startWhack(){
+  const stage=$('#miniStage');
+  stage.innerHTML='<div class="whack-grid">'+Array.from({length:9},function(_,i){return '<button type="button" class="whack-hole" data-h="'+i+'" aria-label="Hole '+(i+1)+'"><span class="whack-bug" aria-hidden="true">&#128027;</span></button>'}).join('')+'</div><p class="whack-timer" id="whackTimer">20s</p>';
+  let score=0,left=20,over=false;
+  const holes=[...stage.querySelectorAll('.whack-hole')];
+  const timer=$('#whackTimer');
+  const spawn=function(){
+    if(over)return;
+    holes.forEach(h=>h.classList.remove('up'));
+    const n=Math.floor(Math.random()*holes.length);
+    holes[n].classList.add('up');
+    miniLater(spawn,700+Math.random()*500);
+  };
+  holes.forEach(h=>h.onclick=function(){
+    if(over||!h.classList.contains('up'))return;
+    h.classList.remove('up');h.classList.add('hit');
+    miniLater(()=>h.classList.remove('hit'),200);
+    score++;
+    $('#miniScore').textContent=score+' hits';
+    snd('tick');
+  });
+  const tick=function(){
+    if(over)return;
+    left--;
+    if(timer)timer.textContent=left+'s';
+    if(left<=0){over=true;holes.forEach(h=>h.classList.remove('up'));$('#miniStatus').textContent='Time!';miniFinish('whack',score);miniCelebrate(score+' bugs blasted!');return}
+    miniLater(tick,1000);
+  };
+  spawn();
+  miniLater(tick,1000);
+}
+function startXO(){
+  const stage=$('#miniStage');
+  stage.innerHTML='<div class="xo-head"><span id="xoMsg">X to move</span><button class="btn ghost sm" id="xo2p" type="button" aria-pressed="false">2 players</button></div><div class="xo-grid">'+Array.from({length:9},function(_,i){return '<button type="button" class="xo-cell" data-i="'+i+'" aria-label="Cell '+(i+1)+'"></button>'}).join('')+'</div>';
+  let board=Array(9).fill(''),turn='X',over=false,two=false,xMoves=0;
+  const lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  const winner=function(){
+    for(const ln of lines){const a=board[ln[0]],b=board[ln[1]],d=board[ln[2]];if(a&&a===b&&b===d)return a}
+    return board.every(Boolean)?'tie':null;
+  };
+  const paint=function(){
+    stage.querySelectorAll('.xo-cell').forEach(function(el,i){
+      el.textContent=board[i];
+      el.className='xo-cell'+(board[i]?' '+board[i].toLowerCase():'');
+      el.disabled=!!board[i]||over;
+    });
+    const msg=$('#xoMsg');
+    if(!over&&msg)msg.textContent=(two?turn:(turn==='X'?'You (X)':'Bot (O)'))+' to move';
+  };
+  const end=function(w){
+    over=true;
+    const msg=$('#xoMsg');
+    if(msg)msg.textContent=w==='tie'?'Draw. Nobody wins.':(two?w+' wins!':(w==='X'?'You win!':'The bot wins.'));
+    if(w==='X'&&!two)miniFinish('xo',xMoves);
+    paint();
+  };
+  const bot=function(){
+    const empty=board.map(function(v,i){return v?null:i}).filter(function(v){return v!=null});
+    const pick=function(p){
+      for(const ln of lines){
+        const vals=[board[ln[0]],board[ln[1]],board[ln[2]]];
+        if(vals.filter(function(x){return x===p}).length===2&&vals.indexOf('')>=0)return ln[vals.indexOf('')];
+      }
+      return -1;
+    };
+    let m=pick('O');
+    if(m<0)m=pick('X');
+    if(m<0&&!board[4])m=4;
+    if(m<0)m=empty[Math.floor(Math.random()*empty.length)];
+    if(m!=null){
+      board[m]='O';
+      const w=winner();
+      if(w)end(w);else{turn='X';paint()}
+    }
+  };
+  stage.querySelectorAll('.xo-cell').forEach(function(el){
+    el.onclick=function(){
+      const i=+el.dataset.i;
+      if(over||board[i])return;
+      board[i]=turn;
+      if(turn==='X')xMoves++;
+      snd('tick');
+      const w=winner();
+      if(w){end(w);return}
+      turn=turn==='X'?'O':'X';
+      paint();
+      if(!two&&turn==='O')setTimeout(bot,320);
+    };
+  });
+  const t=$('#xo2p');
+  if(t)t.onclick=function(){
+    two=!two;
+    t.setAttribute('aria-pressed',String(two));
+    t.textContent=two?'vs bot':'2 players';
+    board=Array(9).fill('');turn='X';over=false;xMoves=0;
+    paint();
+  };
+  paint();
+}
+function startRPS(){
+  const stage=$('#miniStage');
+  const moves=[['rock','&#9994;'],['paper','&#9995;'],['scissors','&#9996;']];
+  stage.innerHTML='<div class="rps-score"><span>You <b id="rpsYou">0</b></span><span>R-067 <b id="rpsBot">0</b></span></div><div class="rps-face" id="rpsFace" aria-hidden="true">&#129302;</div><div class="rps-btns">'+moves.map(function(m){return '<button type="button" class="rps-btn" data-m="'+m[0]+'" aria-label="'+m[0]+'">'+m[1]+'</button>'}).join('')+'</div><p class="rps-msg" id="rpsMsg">Best of five - pick a move.</p>';
+  let you=0,bot=0,round=0;
+  stage.querySelectorAll('.rps-btn').forEach(function(b){
+    b.onclick=function(){
+      if(round>=5)return;
+      const mv=b.dataset.m,bv=moves[Math.floor(Math.random()*3)][0];
+      round++;
+      const win=(mv==='rock'&&bv==='scissors')||(mv==='paper'&&bv==='rock')||(mv==='scissors'&&bv==='paper');
+      if(mv===bv){}else if(win)you++;else bot++;
+      $('#rpsYou').textContent=you;$('#rpsBot').textContent=bot;
+      const face=$('#rpsFace');
+      if(face){face.innerHTML=mv===bv?'&#129302;':win?'&#128512;':'&#128128;';face.classList.remove('pop');void face.offsetWidth;face.classList.add('pop')}
+      $('#rpsMsg').textContent=(mv===bv?'Tie - both chose '+bv+'.':(win?'You win the round! ':'R-067 wins the round. ')+bv+' vs '+mv+'.')+(round>=5?(you>bot?' You win the match!':you<bot?' R-067 takes it.':' A perfect tie.'):'');
+      snd(win?'chime':'tick');
+      if(round>=5&&you>bot)miniFinish('rps',you);
+    };
+  });
+}
+function startGuess(){
+  const target=Math.floor(Math.random()*100)+1;
+  const stage=$('#miniStage');
+  stage.innerHTML='<div class="guess-wrap"><p class="guess-hint" id="guessHint">Pick a number from 1 to 100.</p><div class="guess-row"><input id="guessIn" type="number" min="1" max="100" inputmode="numeric" aria-label="Your guess"><button class="btn sm" id="guessGo" type="button">Guess</button></div><p class="guess-log" id="guessLog">No guesses yet.</p></div>';
+  let tries=0;
+  const go=function(){
+    const inp=$('#guessIn');
+    const hint=$('#guessHint');
+    const v=Math.round(Number(inp&&inp.value));
+    if(!v||v<1||v>100||!inp){if(hint)hint.textContent='Type a number from 1 to 100.';return}
+    tries++;
+    if(v===target){
+      if(hint)hint.textContent='Got it in '+tries+' tries!';
+      const g=$('#guessGo');if(g)g.disabled=true;
+      inp.disabled=true;
+      miniFinish('guess',tries);
+    }else if(hint)hint.textContent=v<target?'Higher than '+v+'.':'Lower than '+v+'.';
+    const log=$('#guessLog');if(log)log.textContent='Guesses: '+tries;
+    inp.value='';
+    inp.focus();
+  };
+  const b=$('#guessGo');if(b)b.onclick=go;
+  const inp=$('#guessIn');
+  if(inp)inp.addEventListener('keydown',function(e){if(e.key==='Enter')go()});
+}
+function startOdd(){
+  const stage=$('#miniStage');
+  let round=0;
+  const next=function(){
+    round++;
+    const n=3+Math.min(4,Math.floor((round-1)/2));
+    const size=n*n;
+    const odd=Math.floor(Math.random()*size);
+    const hue=Math.floor(Math.random()*360);
+    const diff=Math.max(5,20-round*2);
+    const baseL=52;
+    stage.innerHTML='<p class="odd-hint" id="oddHint">Round '+round+' - find the different shade.</p><div class="odd-grid" style="grid-template-columns:repeat('+n+',1fr)">'+Array.from({length:size},function(_,i){return '<button type="button" class="odd-cell" data-i="'+i+'" style="--c:hsl('+hue+' 62% '+(i===odd?baseL+diff:baseL)+'%)" aria-label="Tile '+(i+1)+'"></button>'}).join('')+'</div>';
+    stage.querySelectorAll('.odd-cell').forEach(function(b){
+      b.onclick=function(){
+        const hint=$('#oddHint');
+        if(+b.dataset.i===odd){
+          if(hint)hint.textContent='Correct! Round '+round+' cleared.';
+          miniFinish('odd',round);
+          snd('chime');
+          setTimeout(next,650);
+        }else{
+          b.classList.add('wrong');
+          if(hint)hint.textContent='Not that one - look again.';
+          snd('err');
+          setTimeout(function(){b.classList.remove('wrong')},400);
+        }
+      };
+    });
+  };
+  next();
+}
+function initMini(){  document.querySelectorAll('[data-mini]').forEach(function(b){b.onclick=()=>openMini(b.dataset.mini)});
   const close=$('#miniClose'),done=$('#miniDone'),again=$('#miniRestart');
   if(close)close.onclick=closeMini;
   if(done)done.onclick=closeMini;
@@ -4615,3 +4939,34 @@ function initComms(){
   commsApplyMic();
 }
 initComms();
+
+/* ==== Friend call notifications ==== */
+// A friend's call room travels through presence, so it can reach the game
+// without loading chat. Do-not-disturb, away and invisible states suppress it.
+const _seenCalls={};
+function commsMyStatus(){try{return window.TLP_PRESENCE?TLP_PRESENCE.status():'online'}catch(e){return 'online'}}
+function openCommsRoom(room){
+  const m=$('#commsModal');if(m)m.hidden=false;
+  const inp=$('#commsRoom');if(inp)inp.value=String(room||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);
+  if(typeof commsJoin==='function')commsJoin();
+}
+function showCallToast(f){
+  const el=$('#callToast');if(!el)return;
+  el.innerHTML='<span class="ct-ico" aria-hidden="true">&#128222;</span><div class="ct-copy"><b>'+seedEsc(f.name)+' is calling</b><small>Live Comms &middot; room '+seedEsc(f.call)+'</small></div><button class="btn sm" type="button" id="ctJoin">Join</button><button class="ct-x" type="button" id="ctX" aria-label="Dismiss call">&#215;</button>';
+  el.hidden=false;
+  const j=$('#ctJoin');if(j)j.onclick=()=>{el.hidden=true;openCommsRoom(f.call)};
+  const x=$('#ctX');if(x)x.onclick=()=>{el.hidden=true};
+  clearTimeout(showCallToast._t);
+  showCallToast._t=setTimeout(()=>{el.hidden=true},12000);
+}
+function checkFriendCalls(){
+  if(['dnd','away','invisible','sleeping','busy'].indexOf(commsMyStatus())>=0)return;
+  if(!window.TLP_PRESENCE||!TLP_PRESENCE.friends)return;
+  let list=[];try{list=TLP_PRESENCE.friends()}catch(e){return}
+  const hit=list.filter(f=>f.online&&f.call&&!_seenCalls[f.call])[0];
+  if(!hit)return;
+  _seenCalls[hit.call]=1;
+  showCallToast(hit);
+}
+setInterval(checkFriendCalls,6000);
+try{if(window.TLP_PRESENCE&&TLP_PRESENCE.onChange)TLP_PRESENCE.onChange(checkFriendCalls)}catch(e){}

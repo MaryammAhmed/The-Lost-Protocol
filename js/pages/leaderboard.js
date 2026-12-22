@@ -290,3 +290,16 @@ window.addEventListener('focus', loadInd);
 document.addEventListener('tlp-avatar-change', loadInd);
 // Register global listener to keep UI state synchronized.
 document.addEventListener('visibilitychange', function () { if (document.hidden) saveLb(); else loadInd(); });
+
+// Shows the signed-in device's playtime. Per-account playtime in every row
+// needs the staged server schema (see supabase/migrations playtime file).
+(function showPlaytime(){
+  var el=document.getElementById('lbPlaytime');
+  if(!el)return;
+  var id='guest';
+  try{id=localStorage.getItem('tlp-avatar-owner')||'guest'}catch(e){}
+  var ms=0;
+  try{ms=Number(localStorage.getItem('tlp-playtime:'+id))||0}catch(e){}
+  var h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000);
+  el.textContent='Your playtime on this account: '+(h?h+'h ':'')+m+'m';
+})();

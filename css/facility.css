@@ -1,0 +1,65 @@
+/* ==========================================================================
+   The Lost Protocol - facility design layer
+   Applied after the base themes. It sets the Lost Protocol palette without
+   deleting the mood system: the mood hue now tints the accents instead of
+   rebuilding every colour. Ink and foreground values are chosen so text on
+   the accent fills keeps a readable contrast ratio.
+   The Archives and History Lab keep their period newspaper identity.
+   ========================================================================== */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@500;600&display=swap');
+
+body:not(.page-archives):not(.page-history) {
+  /* Surfaces */
+  --bg: #09090D;
+  --fg: #F2F2F5;
+  --mut: #A5A5B2;
+  --line: #30323D;
+  --panel: #1B1D27;
+  --panel-2: #151720;
+  --panel-3: #232633;
+
+  /* Accents: crimson family with cyan technology */
+  --a: color-mix(in oklab, #E94B5A 88%, hsl(var(--h) 85% 62%));
+  --b: color-mix(in oklab, #27C9D8 84%, hsl(calc(var(--h) + 40) 85% 66%));
+  --ink: #0B0C10;
+
+  /* Status */
+  --ok: #43C98A;
+  --bad: #F05B67;
+  --warn: #F0B64D;
+  --info: #66BDEB;
+
+  /* Typography */
+  --serif: 'Space Grotesk', 'Rajdhani', system-ui, sans-serif;
+  --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
+
+  background-color: var(--bg);
+  color: var(--fg);
+}
+
+/* Light theme keeps the same identity with darker accents and white ink. */
+:root[data-theme="light"] body:not(.page-archives):not(.page-history) {
+  --bg: #EEF1F6;
+  --fg: #12141A;
+  --mut: #5A5E6B;
+  --line: rgba(18, 20, 26, .16);
+  --panel: #FFFFFF;
+  --panel-2: #F6F8FB;
+  --panel-3: #E7EBF2;
+  --a: #B32233;
+  --b: #0E7F8A;
+  --ink: #FFFFFF;
+}
+
+/* Technical text uses the monospaced face. */
+body:not(.page-archives):not(.page-history) code,
+body:not(.page-archives):not(.page-history) pre,
+body:not(.page-archives):not(.page-history) kbd,
+body:not(.page-archives):not(.page-history) samp {
+  font-family: var(--mono);
+}
+
+/* Action buttons keep their full label instead of being squeezed narrower
+   than their content. Layouts that need wrapping already allow it. */
+.btn { min-width: max-content; }

@@ -889,7 +889,7 @@
 
   .tutor-profile { grid-column: 1; grid-row: 1; }
   .tutor-lang-box { grid-column: 2; grid-row: 1; align-self: center; }
-  .tutor-topics { grid-column: 1 / -1; grid-row: 2; overflow: hidden; }
+  .tutor-topics { grid-column: 1 / -1; grid-row: 2; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
   .tutor-topics .lab { display: none; }
   .tutor-topic-grid { display: flex; width: max-content; gap: 6px; }
   .tt-chip { flex: none; padding: 7px 10px; }

@@ -14,10 +14,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,800;1,9..144,500;1,9..144,800&family=DM+Sans:wght@400;500;700&family=Caveat:wght@600&display=swap" rel="stylesheet">
 <script src="js/theme.js?v=15"></script>
-<link rel="stylesheet" href="css/style.css?v=34">
-<link rel="stylesheet" href="css/pages/friends.css?v=20">
+<link rel="stylesheet" href="css/style.css?v=35">
+<link rel="stylesheet" href="css/pages/friends.css?v=21">
 <link rel="stylesheet" href="css/pages/chat.css?v=2">
 <link rel="stylesheet" href="css/premium.css?v=12">
+<link rel="stylesheet" href="css/facility.css?v=2">
 </head>
 <body data-music="home" data-activity="Browsing friends">
 <canvas id="rain"></canvas>
@@ -136,7 +137,8 @@
           <div class="chat-messages" id="chatMessages" role="log" aria-label="Messages" aria-live="polite" aria-relevant="additions" tabindex="0"></div>
           <div class="chat-older-wrap"><button class="btn ghost" id="chatOlder" type="button" hidden>Load earlier messages</button></div>
           <form class="chat-composer" id="chatComposer" hidden>
-            <div class="chat-composer-row"><textarea id="chatMessageInput" maxlength="1000" rows="1" placeholder="Write a message. Links are not allowed." aria-label="Message"></textarea><button class="btn" id="chatSend" type="submit">Send</button></div>
+            <div class="chat-emoji-palette" id="chatEmojiPalette" hidden aria-label="Emoji picker"></div>
+            <div class="chat-composer-row"><button class="chat-emoji-btn" id="chatEmojiBtn" type="button" aria-label="Insert emoji" aria-expanded="false">&#128522;</button><textarea id="chatMessageInput" maxlength="1000" rows="1" placeholder="Write a message. Links are not allowed." aria-label="Message"></textarea><button class="btn" id="chatSend" type="submit">Send</button></div>
             <div class="chat-composer-meta"><span>Text only. Never share passwords or personal details.</span><span id="chatInputCount">0/1000</span></div>
           </form>
           <div class="chat-forming" id="chatForming" hidden><b>Group not open yet</b><br><span id="chatFormingText"></span></div>
@@ -205,10 +207,10 @@
 <script src="js/tlp-arabic.js?v=53"></script>
 <script src="js/tlp-background.js?v=14"></script>
 <script src="js/tlp-avatar.js?v=33"></script>
-<script src="js/tlp-presence.js?v=22"></script>
+<script src="js/tlp-presence.js?v=26"></script>
 <script src="js/tlp-chat.js?v=2"></script>
 <script src="js/music.js?v=13"></script>
-<script src="js/pages/friends.js?v=19"></script>
+<script src="js/pages/friends.js?v=20"></script>
 <script src="js/tlp-look.js?v=13"></script>
 </body>
 </html>

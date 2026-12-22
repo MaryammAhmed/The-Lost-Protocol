@@ -741,3 +741,61 @@
 @media (prefers-reduced-motion: reduce) {
   .eq i { animation: none; }
 }
+
+/* ==========================================================================
+   Era accents and a stronger front page
+   ========================================================================== */
+.hist-hero {
+  position: relative;
+  margin-bottom: 10px;
+  padding: clamp(22px, 5vw, 48px) 0 clamp(14px, 3vw, 24px);
+  border-top: 3px double color-mix(in srgb, var(--a) 45%, var(--line));
+  border-bottom: 1px solid color-mix(in srgb, var(--a) 30%, var(--line));
+}
+
+.hist-hero::before {
+  position: absolute;
+  top: 8px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-between;
+  color: var(--mut);
+  font: 800 8px var(--sans);
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  content: "THE HISTORY LAB" "\00a0\00a0\00a0\00a0\00a0\00a0\00a0\00a0\00a0\00a0\00a0 RESTORED BY R-067";
+  opacity: .7;
+}
+
+.hist-hero h1 { text-wrap: balance; }
+
+.he-era { --era-c: var(--a); border-bottom-color: color-mix(in srgb, var(--era-c) 55%, var(--line)); }
+.he-era[data-era="origin"] { --era-c: #d9a05a; }
+.he-era[data-era="classic"] { --era-c: #e07a3f; }
+.he-era[data-era="web"] { --era-c: #38e8c8; }
+.he-era[data-era="mobile"] { --era-c: #f0abfc; }
+.he-era[data-era="ai"] { --era-c: #5eead4; }
+
+.he-era-top span { color: var(--era-c); }
+.he-era-top b { letter-spacing: -.01em; }
+.he-vibe span { color: color-mix(in srgb, var(--era-c) 75%, var(--mut)); }
+.era-sound { border-color: color-mix(in srgb, var(--era-c) 45%, var(--line)); }
+.era-sound:hover { border-color: var(--era-c); background: color-mix(in srgb, var(--era-c) 14%, transparent); }
+
+.hbar-seg { --era-c: var(--a); }
+.hbar-seg[data-era="origin"] { --era-c: #d9a05a; }
+.hbar-seg[data-era="classic"] { --era-c: #e07a3f; }
+.hbar-seg[data-era="web"] { --era-c: #38e8c8; }
+.hbar-seg[data-era="mobile"] { --era-c: #f0abfc; }
+.hbar-seg[data-era="ai"] { --era-c: #5eead4; }
+.hbar-seg.on b { color: var(--era-c); }
+
+.he {
+  transition: transform .25s cubic-bezier(.2,.8,.2,1), box-shadow .25s;
+}
+
+.he:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 34px 70px -50px #000;
+}

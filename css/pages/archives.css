@@ -729,3 +729,10 @@ html[data-theme="light"] .ar-vault { background: rgba(60, 45, 30, .78); }
   .ar-order-grip { display: none; }
   .ar-order-btns { grid-column: 2 / -1; justify-self: end; }
 }
+
+/* Larger hit area for the page dots without changing their visual size. */
+.ar-dots { gap: 0; }
+.ar-dots button { position: relative; width: 26px; height: 26px; border: 0; background: transparent; }
+.ar-dots button::before { position: absolute; top: 50%; left: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border: 1px solid rgba(239, 230, 210, .5); border-radius: 50%; content: ""; }
+.ar-dots button.on { background: transparent; }
+.ar-dots button.on::before { background: #efe6d2; }

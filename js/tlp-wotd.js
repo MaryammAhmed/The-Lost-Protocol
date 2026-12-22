@@ -407,7 +407,7 @@
     '@keyframes wotdIn{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:none}}',
     '.wotd-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}',
     '.wotd-label{font:700 11px var(--sans,system-ui);letter-spacing:.12em;text-transform:uppercase;color:var(--a,#5ac8e8)}',
-    '.wotd-dismiss{border:0;background:none;color:var(--mut,#aab);cursor:pointer;font-size:14px;padding:2px 6px;border-radius:6px;transition:color .15s}',
+    '.wotd-dismiss{border:0;background:none;color:var(--mut,#aab);cursor:pointer;font-size:16px;padding:8px 10px;border-radius:8px;transition:color .15s}',
     '.wotd-dismiss:hover{color:var(--fg,#f3efe8)}',
     '.wotd-word{font:800 clamp(22px,4vw,30px) var(--serif,"Fraunces",Georgia,serif);font-style:italic;color:var(--fg,#f3efe8);line-height:1.1;margin-bottom:4px}',
     '.wotd-ph{font:400 14px var(--sans,system-ui);color:var(--mut,#aab);font-style:normal}',
