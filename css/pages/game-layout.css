@@ -287,3 +287,13 @@ body:has(#game:not([hidden])) #game :is(#nar, #lessonExpand) { margin: 4px 6px 4
 .tlp-ar-on .command-deck #msg#msg#msg { max-height: none; }
 html[data-theme="light"] body:has(#game:not([hidden])) .command-deck { background: color-mix(in srgb, var(--card, #fff) 94%, transparent) !important; }
 html[data-theme="light"] .command-deck #deckBuddy, html[data-theme="light"] .command-deck #deckBuddy * { color: var(--mut) !important; }
+
+/* Layout studio: when other panels share the board's column, the column scrolls and the board keeps its size. */
+@media (min-width: 901px) {
+  body:has(#game:not([hidden])) #game > .col:has(> .game-stage):has(> #learn) { overflow-y: auto !important; }
+  body:has(#game:not([hidden])) #game > .col:has(> .game-stage):has(> #learn) > .game-stage { flex: 0 0 auto !important; min-height: 280px !important; }
+  body:has(#game:not([hidden])) #game > .col:has(> .game-stage):has(> #learn) > :is(#learn, .coach) { flex: 0 0 auto !important; max-height: none !important; }
+}
+#modeTut .tut-pan { position: relative; }
+#modeTut .tut-close.tut-close { position: absolute !important; top: 14px !important; right: 14px !important; left: auto !important; margin: 0 !important; }
+#modeTut .tut-pan > :is(h2, .hand) { padding-inline-end: 48px; }
