@@ -302,7 +302,7 @@ const NARRATION_AR={
 // S is the single mutable session object: current chapter/level, the block
 // script, hint count, run flag, progress map, learner name, timing and the
 // optional challenge metadata. Everything that changes during play lives here.
-let S={ci:0,li:0,script:[],hint:0,run:false,id:0,prog:{},name:'Player',lastPts:0,lastRunPts:0,runT0:0,missionTimer:null,missionTimeLeft:0,fewestBlocksTarget:null,reverseEngineerData:null};
+let S={ci:0,li:0,script:[],hint:0,run:false,id:0,prog:{},name:'Player',lastPts:0,lastRunPts:0,runT0:0,missionTimer:null,missionTimeLeft:0,missionTotal:0,fewestBlocksTarget:null,reverseEngineerData:null};
 let modeRun=null;
 /* GENLV holds the current generated (seeded) level while a seeded challenge
    stage is active. rawLv()/lv() prefer it over the campaign table so CH and
@@ -408,6 +408,39 @@ function gamerLevelUp(level){
   setTimeout(close,4800);
 }
 loadGamer();renderGamerHud();
+/* ==== Playtime tracking ==== */
+// Accumulates active time per learner in this browser. The server-side part
+// (leaderboard playtime) is staged in the playtime migration.
+const PT_KEY='tlp-playtime:';
+let ptTotal=0,ptLast=0,ptTimer=null;
+function ptLearner(){let id='guest';try{id=localStorage.getItem('tlp-avatar-owner')||'guest'}catch(e){}return id}
+function ptLoad(){try{ptTotal=Number(localStorage.getItem(PT_KEY+ptLearner()))||0}catch(e){ptTotal=0}}
+function ptSave(){try{localStorage.setItem(PT_KEY+ptLearner(),String(Math.round(ptTotal)))}catch(e){}}
+function ptFmt(ms){ms=Math.max(0,ms||0);const h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000);return h?h+'h '+m+'m':m+'m'}
+function renderPlaytime(){
+  const el=$('#profilePlaytime');if(el)el.textContent=ptFmt(ptTotal);
+  const h=$('#heroPlaytime');if(h)h.textContent=ptFmt(ptTotal);
+}
+function ptStart(){
+  ptLoad();ptLast=Date.now();
+  if(ptTimer)clearInterval(ptTimer);
+  ptTimer=setInterval(()=>{
+    const now=Date.now();
+    if(document.visibilityState==='visible')ptTotal+=now-ptLast;
+    ptLast=now;ptSave();renderPlaytime();
+  },15000);
+  document.addEventListener('visibilitychange',()=>{
+    const now=Date.now();
+    if(document.visibilityState==='hidden'){ptTotal+=now-ptLast;ptLast=now;ptSave()}
+    else ptLast=now;
+  });
+  window.addEventListener('beforeunload',()=>{
+    if(document.visibilityState==='visible')ptTotal+=Date.now()-ptLast;
+    ptSave();
+  });
+  renderPlaytime();
+}
+ptStart();
 // Persists progress and name locally, then mirrors them to the cloud when a
 // signed in learner is active. Cloud sync is best effort and never blocks play.
 const save=()=>{try{localStorage.setItem('tlp-prog',JSON.stringify(S.prog));localStorage.setItem('tlp-name',S.name)}catch(e){}try{syncCurrentToCloud()}catch(e){}};
@@ -1194,6 +1227,7 @@ let missionTimerInterval = null;
 function startMissionTimer(ms) {
   if (missionTimerInterval) clearInterval(missionTimerInterval);
   S.missionTimeLeft = ms;
+  S.missionTotal = ms;
   updateMissionTimerDisplay();
   missionTimerInterval = setInterval(() => {
     S.missionTimeLeft -= 100;
@@ -1222,11 +1256,15 @@ function updateMissionTimerDisplay() {
     el = document.createElement('div');
     el.className = 'mission-timer';
     el.setAttribute('aria-live', 'polite');
-    const hud = document.querySelector('.hud');
-    if (hud) hud.appendChild(el);
+    const host = document.querySelector('.game-stage .trk-ctl') || document.querySelector('.hud');
+    if (host) host.appendChild(el);
   }
   const sec = Math.ceil(S.missionTimeLeft / 1000);
-  el.textContent = `⏱ ${sec}s`;
+  const total = Math.max(1, Number(S.missionTotal) || Number(S.missionTimeLeft) || 1);
+  const pct = Math.max(0, Math.min(100, S.missionTimeLeft / total * 100));
+  el.innerHTML = '<span class="mt-time">&#9201; ' + sec + 's</span><i class="mt-bar"><b></b></i>';
+  const fill = el.querySelector('.mt-bar b');
+  if (fill) fill.style.width = pct.toFixed(1) + '%';
   el.classList.toggle('warn', S.missionTimeLeft <= 5000);
 }
 // Handle fail mission logic.
@@ -4141,7 +4179,7 @@ function renderProfileCard(){
   if(stats){
     const stars=Object.values(S.prog).reduce((a,b)=>a+(+b||0),0),cleared=Object.keys(S.prog).length;
     let sparks=0;try{if(window.TLP_ECONOMY&&TLP_ECONOMY.state)sparks=TLP_ECONOMY.state().sparks||0}catch(e){}
-    stats.innerHTML='<span><small>XP</small><b>'+GAMER.xp+'</b></span><span><small>Next rank</small><b>'+(next?next.xp+' XP':'Max')+'</b></span><span><small>Best combo</small><b>x'+(GAMER.bestCombo||0)+'</b></span><span><small>Stars</small><b>'+stars+'</b></span><span><small>Missions cleared</small><b>'+cleared+'</b></span><span><small>Sparks</small><b>'+sparks+'</b></span>';
+    stats.innerHTML='<span><small>XP</small><b>'+GAMER.xp+'</b></span><span><small>Next rank</small><b>'+(next?next.xp+' XP':'Max')+'</b></span><span><small>Best combo</small><b>x'+(GAMER.bestCombo||0)+'</b></span><span><small>Stars</small><b>'+stars+'</b></span><span><small>Missions cleared</small><b>'+cleared+'</b></span><span><small>Sparks</small><b>'+sparks+'</b></span><span><small>Playtime</small><b id="profilePlaytime">'+ptFmt(ptTotal)+'</b></span>';
   }
 }
 // ---- Collections: wardrobe unlocks, achievements and prize drops ----

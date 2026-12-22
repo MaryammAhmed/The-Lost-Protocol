@@ -3503,3 +3503,55 @@ body:has(#game:not([hidden])) #game > .col {
 @media (prefers-reduced-motion: reduce) {
   .victory-fx, .vf-card, .vf-avatar svg, .vf-rays, .mini-clear { animation: none !important; }
 }
+
+/* ==========================================================================
+   Mission timer: a stage-header chip with a time bar, never over the HUD
+   ========================================================================== */
+.trk-ctl .mission-timer {
+  position: static;
+  z-index: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+  padding: 4px 10px 4px 12px;
+  border: 1px solid color-mix(in srgb, var(--a) 38%, var(--line));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  box-shadow: none;
+  color: var(--a);
+  font: 800 12px var(--sans);
+  animation: timerIn .3s;
+}
+
+.mt-time { white-space: nowrap; }
+
+.mt-bar {
+  position: relative;
+  display: block;
+  width: 64px;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--fg) 14%, transparent);
+}
+
+.mt-bar b {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--b), var(--a));
+  transition: width .2s linear;
+}
+
+.trk-ctl .mission-timer.warn {
+  border-color: #fb7185;
+  background: color-mix(in srgb, #fb7185 14%, transparent);
+  color: #fb7185;
+  animation: timerWarn .5s ease-in-out infinite;
+}
+
+@media (max-width: 600px) {
+  .trk-ctl .mission-timer { width: 100%; margin-left: 0; justify-content: space-between; }
+  .mt-bar { flex: 1; width: auto; }
+}
