@@ -354,6 +354,7 @@ function renderGamerHud(){
 }
 // The little companion in the command deck reacts to what happens.
 function buddySay(text,mood){
+  document.dispatchEvent(new CustomEvent('tlp-buddy',{detail:{text,mood}}));
   const line=$('#dbLine'),face=$('#deckBuddy');
   if(!line||!face)return;
   line.textContent=text;

@@ -1,0 +1,90 @@
+/*
+ * Stylesheet: Immersive 3D Layer
+ * Styles the canvases, speech bubbles, corner robot, card tilt and click
+ * sparks created by js/tlp-3d.js. Rules that replace 2D artwork only apply
+ * once that module has started (html.has-3d, .stage3d), so a browser without
+ * WebGL keeps the original interface.
+ */
+
+/* ---- Canvases ---- */
+.b3-canvas { display: block; width: 100%; height: 100%; }
+#b3World { position: fixed; inset: 0; z-index: 0; width: 100%; height: 100%; pointer-events: none; }
+/* The player's own background choice wins, and a mission needs the GPU for its stage. */
+body[data-sitebg]:not([data-sitebg="auto"]) #b3World,
+body:has(#game:not([hidden])) #b3World { display: none; }
+html.has-3d body:is(:not([data-sitebg]), [data-sitebg="auto"]) :is(#bgGrid, #ambOrbs) { display: none !important; }
+
+/* ---- Large heroes ---- */
+.b3-holder { position: relative; }
+.b3-holder > .b3-canvas { position: absolute; inset: 0; z-index: 3; cursor: pointer; }
+.b3-home { height: clamp(230px, 38vh, 340px); margin-bottom: 10px; }
+.has-3d .hero-stage :is(.hero-bot, .hero-spark, .hero-scan) { display: none; }
+
+/* ---- Speech ---- */
+.b3-say {
+  position: absolute; z-index: 6; top: 10px; left: 50%; translate: -50% 0;
+  width: max-content; max-width: min(300px, 92%); padding: 10px 14px;
+  border: 2px solid color-mix(in srgb, var(--b) 70%, #fff); border-radius: 18px;
+  background: #f7fbff; color: #131a2c; font: 700 14px/1.4 var(--sans, system-ui, sans-serif); text-align: center;
+  box-shadow: 0 5px 0 color-mix(in srgb, var(--b) 60%, #0b1020), 0 14px 30px rgba(0, 0, 0, .35); pointer-events: none;
+}
+.b3-say[hidden] { display: none; }
+.b3-say.pop { animation: b3Pop .32s cubic-bezier(.2, 1.7, .4, 1); }
+@keyframes b3Pop { from { scale: .6; opacity: 0; } }
+.b3-home .b3-say { top: 0; left: auto; right: 0; translate: none; max-width: min(210px, 42%); text-align: start; }
+
+.hero-stage .b3-say { top: auto; bottom: 0; }
+
+/* ---- Corner robot ---- */
+#b3 { position: fixed; z-index: 60; right: 14px; bottom: 76px; width: 128px; height: 150px; pointer-events: none; transition: translate .35s cubic-bezier(.3, 1.4, .5, 1), opacity .2s; }
+#b3.away { translate: 0 60px; opacity: 0; visibility: hidden; }
+#b3.away .b3-canvas, #b3.off .b3-canvas { display: none; }
+#b3.off { width: 48px; height: 48px; }
+#b3 .b3-say { top: auto; right: 0; bottom: calc(100% + 4px); left: auto; translate: none; max-width: min(250px, 70vw); text-align: start; }
+#b3 > button { position: absolute !important; min-width: 0; min-height: 0; margin: 0; pointer-events: auto; }
+#b3 > .b3-hit { inset: 10px 18px 0; padding: 0; border: 0 !important; background: none !important; box-shadow: none !important; cursor: pointer; }
+#b3 > .b3-x { top: 0; right: 0; width: 26px; height: 26px; padding: 0; font-size: 16px; line-height: 1; opacity: 0; }
+#b3:is(:hover, :focus-within) > .b3-x { opacity: 1; }
+@media (hover: none) { #b3 > .b3-x { opacity: .75; } }
+#b3.off > .b3-x { display: none; }
+#b3.off > .b3-hit { inset: 0; border-radius: 50% !important; background: var(--a) !important; }
+#b3.off > .b3-hit::before { content: "🤖"; font-size: 24px; }
+@media (max-width: 700px) { #b3 { right: 6px; width: 92px; height: 110px; } }
+
+/* ---- Card tilt and click sparks ---- */
+.b3-tilt { transform: perspective(800px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(-4px) !important; transition: transform .08s linear !important; }
+.b3-bit { position: fixed; z-index: 9999; width: 8px; height: 8px; border-radius: 3px; pointer-events: none; }
+
+/* ---- Mission stage ----
+ * The 2D track stays in place for the engine and for screen readers. It is
+ * transparent, and each piece sits over its 3D platform (--sx, --sy, --ss). */
+.game-stage.stage3d { position: relative; overflow: hidden !important; justify-content: flex-start !important; }
+.stage3d > .b3-stage { position: absolute; inset: 0; z-index: 0; }
+.stage3d > .b3-say { z-index: 7; top: auto; bottom: 10px; }
+.stage3d > .trk-ctl { position: relative; z-index: 5; }
+#game#game#game .stage3d .track.track.track {
+  display: block !important; flex: 1 1 auto !important; width: 100% !important; max-width: none !important; height: auto !important;
+  min-height: 250px !important; aspect-ratio: auto !important; margin: 0 !important; border: 0 !important; background: none !important;
+  box-shadow: none !important; overflow: visible !important; animation: none !important;
+}
+#game#game#game .stage3d .track.track.track::before, #game#game#game .stage3d .track.track.track::after { display: none !important; }
+#game#game#game .stage3d .track.track.track > :is(i, .bot, .chip) {
+  position: absolute !important; left: var(--sx) !important; top: var(--sy) !important; right: auto !important; bottom: auto !important;
+  width: var(--ss) !important; height: var(--ss) !important; margin: 0 !important; transform: none !important; animation: none !important;
+}
+#game#game#game .stage3d .track > :is(i, .chip, .wall, .ghost), #game#game#game .stage3d .bot > :not(.bub) { opacity: 0 !important; }
+.stage3d .bot::after { display: none !important; }
+
+/* ---- Colour-coded keys ----
+ * --key is the face colour read by the button rule in protocol-plus.css. */
+/* The faces stay dark in both themes, so the text on them stays light. */
+.mode-card { --key: color-mix(in srgb, var(--mode-color, var(--a)) 34%, #141b30); --fg: #fff; --mut: #d3dbee; }
+.mode-card :is(.mode-icon, .mode-kicker, .mode-commands *) { color: color-mix(in srgb, var(--mode-color, var(--a)) 45%, #fff) !important; }
+.arcade-marquee { --mut: #d3dbee; background: linear-gradient(180deg, #120a20, #1a0f2e); }
+.command-deck #hint.btn { color: #8fe3ff !important; }
+.hub-tab { --key: color-mix(in srgb, var(--tab) 40%, #151c31); }
+.hub-tab.on { --key: color-mix(in srgb, var(--tab) 78%, #000); }
+#tabHome { --tab: #ef5d73; } #tabCampaign { --tab: #f08a24; } #tabArcade { --tab: #8b6cf6; } #tabMulti { --tab: #1fa7d6; }
+#tabProfile { --tab: #14a67c; } #tabCollections { --tab: #d65ac0; } #tabRewards { --tab: #c99a10; }
+.command-deck .bar-top .btn.ghost.ghost { --edge: #05070f; background: linear-gradient(180deg, #3a4663, #28324b) !important; border-color: #7687ad !important; box-shadow: 0 5px 0 var(--edge), inset 0 2px 0 rgba(255, 255, 255, .22) !important; color: #fff !important; }
+.command-deck .bar-top .btn.ghost.ghost:active { box-shadow: 0 1px 0 var(--edge), inset 0 3px 6px rgba(0, 0, 0, .4) !important; }
